@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
+import { extname } from 'node:path'
+import { chromium } from 'playwright-core'
+
+const folder = new URL('../dist/', import.meta.url)
+const types = {
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+}
+const server = createServer(async (req, res) => {
+  const path = req.url.split('?')[0]
+  if (!/^\/sitefold\/[a-zA-Z0-9._-]*$/.test(path)) return res.writeHead(404).end()
+  const file = path.slice(10) || 'index.html'
+  try {
+    const body = await readFile(new URL(file, folder))
+    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'text/plain' }).end(body)
+  } catch {
+    res.writeHead(404).end()
+  }
+})
+server.listen(0, '127.0.0.1')
+await once(server, 'listening')
+const browser = await chromium.launch({
+  channel: process.env.CHROME_CHANNEL || 'chrome',
+  headless: true,
+})
+try {
+  const ctx = await browser.newContext()
+  const page = await ctx.newPage()
+  const errors = []
+  page.setDefaultTimeout(7500)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('http://127.0.0.1:' + server.address().port + '/sitefold/')
+  await page.locator('.sf-board').waitFor()
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active)
+  const initial = await page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .filter((a) => a.name.endsWith('.js'))
+      .map((a) => a.name),
+  )
+  assert.ok(!initial.some((name) => name.includes('Scene-')))
+  await ctx.setOffline(true)
+  await page.reload()
+  await page.locator('.sf-board').waitFor()
+  await page.getByRole('button', { name: '3D view', exact: true }).click()
+  await page.locator('.sf-scene canvas, .sf-scene-iso').waitFor()
+  await page.getByRole('button', { name: 'Estimate', exact: true }).click()
+  await page.locator('.sf-est-grand').waitFor()
+  await page.getByRole('button', { name: 'Floor plan', exact: true }).click()
+  const second = await ctx.newPage()
+  second.setDefaultTimeout(4500)
+  await second.goto(page.url())
+  await second.locator('.sf-board').waitFor()
+  async function rename(p, name) {
+    await p.locator('.sf-project>button').click()
+    await p.getByRole('button', { name: 'Project details' }).click()
+    await p.getByLabel('Project name').fill(name)
+    await p.getByRole('button', { name: 'Save changes' }).click()
+    await p.locator('.sf-project>button').filter({ hasText: name }).waitFor()
+  }
+  await rename(page, 'Stored')
+  await rename(second, 'Unsaved')
+  await second.locator('.sf-storage-alert').waitFor()
+  await page.reload()
+  await page.locator('.sf-project>button').filter({ hasText: 'Stored' }).waitFor()
+  console.log('Passed concurrent edit guard')
+  const limited = await ctx.newPage()
+  await limited.setViewportSize({ width: 320, height: 568 })
+  await limited.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }))
+  await limited.goto(page.url())
+  await limited.getByRole('button', { name: 'Download backup' }).waitFor()
+  console.log('Passed blocked local storage at phone width')
+  assert.deepEqual(errors, [])
+  console.log('Passed offline reload, deferred 3D module and estimate from a subdirectory')
+} finally {
+  await browser.close()
+  server.close()
+}

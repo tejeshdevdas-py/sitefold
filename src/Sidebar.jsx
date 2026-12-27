@@ -1,0 +1,308 @@
+import { useState } from 'react'
+import {
+  Sofa,
+  CookingPot,
+  BedDouble,
+  Bath,
+  Monitor,
+  DoorOpen,
+  Utensils,
+  WashingMachine,
+  Trees,
+  Square,
+  Layers,
+  ChevronDown,
+  Plus,
+  Pencil,
+  Trash2,
+  ScanLine,
+  ArrowLeft,
+  RotateCw,
+  Copy,
+  Camera,
+  CircleHelp,
+  Ruler,
+} from 'lucide-react'
+import { Icon, Menu, Choice, Field } from './ui.jsx'
+import { types, furniture } from './model.js'
+import { area, areaText, bounds, wallArea, lengthText, perimeter, dist } from './geometry.js'
+import { scaleRoom, replace } from './operations.js'
+const icons = {
+  living: Sofa,
+  kitchen: CookingPot,
+  bedroom: BedDouble,
+  bathroom: Bath,
+  office: Monitor,
+  hall: DoorOpen,
+  dining: Utensils,
+  laundry: WashingMachine,
+  balcony: Trees,
+  other: Square,
+}
+export function FloorMenu({ project, floor, switchFloor, open, removeFloor }) {
+  const [shown, show] = useState(false)
+  const call = (f) => () => {
+    show(false)
+    f()
+  }
+  return (
+    <div className="sf-floor">
+      <button onClick={() => show(!shown)}>
+        <Layers size={18} />
+        <span>{floor.name}</span>
+        <ChevronDown size={16} />
+      </button>
+      {shown && (
+        <Menu close={() => show(false)}>
+          {project.floors.map((f) => (
+            <Choice
+              key={f.id}
+              active={f === floor}
+              icon={Layers}
+              onClick={call(() => switchFloor(f.id))}
+            >
+              {f.name}
+            </Choice>
+          ))}
+          <hr />
+          <Choice icon={Plus} onClick={call(() => open('floor'))}>
+            New floor
+          </Choice>
+          <Choice icon={Pencil} onClick={call(() => open('renameFloor'))}>
+            Rename floor
+          </Choice>
+          {project.floors.length > 1 && (
+            <Choice icon={Trash2} danger onClick={call(removeFloor)}>
+              Delete floor
+            </Choice>
+          )}
+        </Menu>
+      )}
+    </div>
+  )
+}
+export function Sidebar(props) {
+  const {
+    floor,
+    units,
+    setUnits,
+    open,
+    addRoom,
+    select,
+    sel,
+    modify,
+    remove,
+    editNote,
+    saveRoom,
+    duplicate,
+    request,
+  } = props
+  const rooms = floor.rooms,
+    r = rooms.find((a) => a.id === sel.room),
+    item = r?.items.find((i) => i.id === sel.item),
+    o = r?.openings.find((i) => i.id === sel.opening),
+    dim = floor.dimensions.find((d) => d.id === sel.dim)
+  const total = rooms.reduce((s, r) => s + area(r.points), 0)
+  const box = r && bounds(r.points)
+  const change = (part) => saveRoom({ ...r, ...part })
+  const obj = (part) => change({ items: replace(r.items, { ...item, ...part }) })
+  const door = (part) => change({ openings: replace(r.openings, { ...o, ...part }) })
+  const sub = item || o
+  const back = () => select(sub ? { room: r.id } : {})
+  return (
+    <aside className="sf-sidebar">
+      <div className="sf-side-top">
+        <FloorMenu {...props} />
+        <Icon title="Add floor" icon={Plus} onClick={() => open('floor')} />
+      </div>
+      {!r && !dim ? (
+        <>
+          <div className="sf-list-title">
+            <h3>
+              Rooms <span>{rooms.length}</span>
+            </h3>
+            <button className="sf-link" onClick={() => addRoom()}>
+              <Plus size={16} /> Add room
+            </button>
+          </div>
+          <div className="sf-room-list">
+            {rooms.map((a) => {
+              const I = icons[a.kind]
+              return (
+                <button key={a.id} onClick={() => select({ room: a.id })}>
+                  <span style={{ background: a.color }}>
+                    <I size={17} />
+                  </span>
+                  <strong>{a.name}</strong>
+                  <em>{areaText(area(a.points), units)}</em>
+                </button>
+              )
+            })}
+            {!rooms.length && <p>No rooms on this floor yet.</p>}
+          </div>
+          <div className="sf-area-summary">
+            <div>
+              <span>Total area</span>
+              <strong>{areaText(total, units)}</strong>
+            </div>
+            {!!total && (
+              <div className="sf-area-bar">
+                {rooms.map((r) => (
+                  <i
+                    key={r.id}
+                    style={{ width: (area(r.points) * 100) / total + '%', background: r.color }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="sf-side-end">
+            <button className="sf-secondary" onClick={() => open('walk')}>
+              <Ruler size={17} />
+              Measure walls
+            </button>
+            <button className="sf-secondary" onClick={() => open('capture')}>
+              <ScanLine size={17} />
+              Trace a plan
+            </button>
+            <div>
+              <button className="sf-link" onClick={() => open('help')}>
+                <CircleHelp size={16} />
+                Help
+              </button>
+              <div className="sf-units">
+                {['m', 'ft'].map((u) => (
+                  <button key={u} className={units === u ? 'active' : ''} onClick={() => setUnits(u)}>
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="sf-inspector" key={sel.item || sel.opening || sel.room || sel.dim}>
+          <button className="sf-link" onClick={back}>
+            <ArrowLeft size={16} />
+            {sub ? r.name : 'All rooms'}
+          </button>
+          <h2>{item ? furniture[item.type][0] : o ? o.type : dim ? 'Measurement' : 'Room details'}</h2>
+          {dim ? (
+            <p>{lengthText(dist(dim.a, dim.b), units)}</p>
+          ) : item ? (
+            <>
+              <div className="sf-pair">
+                <Field label="Width" unit={units} value={item.w} onChange={(w) => obj({ w })} />
+                <Field label="Depth" unit={units} value={item.d} onChange={(d) => obj({ d })} />
+              </div>
+              <Field
+                label="Rotation"
+                unit="deg"
+                value={item.angle}
+                min={-360}
+                max={360}
+                onChange={(angle) => obj({ angle })}
+              />
+              <button className="sf-secondary" onClick={() => obj({ angle: (item.angle + 90) % 360 })}>
+                <RotateCw size={17} />
+                Rotate 90°
+              </button>
+              <p>Drag on the plan to reposition.</p>
+            </>
+          ) : o ? (
+            <>
+              <label>
+                Opening
+                <select value={o.type} onChange={(e) => door({ type: e.target.value })}>
+                  <option value="door">Door</option>
+                  <option value="window">Window</option>
+                  <option value="passage">Open passage</option>
+                </select>
+              </label>
+              <Field
+                label="Width"
+                unit={units}
+                value={o.width}
+                min={0.15}
+                onChange={(width) => door({ width })}
+              />
+              {o.type === 'door' && (
+                <button className="sf-secondary" onClick={() => door({ flip: !o.flip })}>
+                  <RotateCw size={16} />
+                  Flip hinge
+                </button>
+              )}
+              <p>Drag along a wall to move this opening.</p>
+            </>
+          ) : (
+            <>
+              <Field label="Name" value={r.name} onChange={(name) => change({ name })} />
+              <label>
+                Room type
+                <select
+                  value={r.kind}
+                  onChange={(e) => change({ kind: e.target.value, color: types[e.target.value][1] })}
+                >
+                  {Object.entries(types).map(([k, [n]]) => (
+                    <option key={k} value={k}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="sf-pair">
+                <Field
+                  label="Width"
+                  unit={units}
+                  value={box.w}
+                  onChange={(w) => saveRoom(scaleRoom(r, w, box.d))}
+                />
+                <Field
+                  label="Depth"
+                  unit={units}
+                  value={box.d}
+                  onChange={(d) => saveRoom(scaleRoom(r, box.w, d))}
+                />
+              </div>
+              <Field
+                label="Ceiling height"
+                unit={units}
+                value={r.height}
+                max={100}
+                onChange={(height) => change({ height })}
+              />
+              <div className="sf-insights">
+                {[
+                  ['Floor', areaText(area(r.points), units)],
+                  ['Perimeter', lengthText(perimeter(r.points), units)],
+                  ['Net walls', areaText(wallArea(r, floor), units)],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    {k}
+                    <b>{v}</b>
+                  </div>
+                ))}
+              </div>
+              <button className="sf-secondary" onClick={() => editNote(r, {})}>
+                <Camera size={16} />
+                Add field note
+              </button>
+              <button className="sf-secondary" onClick={() => duplicate(r)}>
+                <Copy size={16} />
+                Duplicate room
+              </button>
+              <p>
+                Drag corners to reshape. Drag the selected room or its label to move it. Width and depth
+                scale the entire outline.
+              </p>
+            </>
+          )}
+          <button className="sf-link danger" onClick={remove}>
+            <Trash2 size={16} />
+            Delete {item ? 'item' : o ? o.type : dim ? 'measurement' : 'room'}
+          </button>
+        </div>
+      )}
+    </aside>
+  )
+}

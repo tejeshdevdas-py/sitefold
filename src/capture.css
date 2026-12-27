@@ -1,0 +1,558 @@
+.sf-cap {
+  --cap-green: #087c68;
+  --cap-ink: #152524;
+  --cap-muted: #5d6d6d;
+  --cap-line: #dfe6e5;
+  background: #fff;
+  color: var(--cap-ink);
+  font:
+    500 14px/1.45 'Inter Variable',
+    Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.012em;
+  position: fixed;
+  margin: auto;
+  padding: 0;
+  width: min(1130px, 94vw);
+  max-width: none;
+  height: min(758px, 92dvh);
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 20px 70px #15252438;
+  overscroll-behavior: contain;
+}
+.sf-cap::backdrop {
+  background: #0d201e70;
+  backdrop-filter: blur(3px);
+}
+.sf-cap *,
+.sf-cap {
+  box-sizing: border-box;
+}
+.sf-cap [hidden] {
+  display: none !important;
+}
+.sf-cap :is(h2, h3, p, ul, ol) {
+  margin: 0;
+  padding: 0;
+  letter-spacing: inherit;
+}
+.sf-cap h2 {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-weight: 650;
+}
+.sf-cap h3 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.sf-cap p {
+  font-weight: 400;
+  color: var(--cap-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sf-cap small {
+  font-size: 12px;
+  color: var(--cap-muted);
+  display: block;
+}
+.sf-cap button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  border: 1px solid var(--cap-line);
+  border-radius: 9px;
+  min-height: 40px;
+  padding: 0 14px;
+  width: auto;
+  font:
+    600 13px/1.3 'Inter Variable',
+    Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.012em;
+  color: inherit;
+  background: white;
+  box-shadow: 0 1px 2px #101f1e0a;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    transform 0.14s;
+}
+.sf-cap button svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  stroke-width: 1.85;
+}
+.sf-cap button:disabled {
+  opacity: 0.48;
+  cursor: default;
+  box-shadow: none;
+}
+.sf-cap :is(button, input):focus-visible {
+  outline: 3px solid #39b99b6b;
+  outline-offset: 1px;
+}
+.sf-cap button.sf-cap-primary {
+  background: var(--cap-green);
+  color: #fff;
+  border-color: var(--cap-green);
+}
+.sf-cap button:is(.sf-cap-icon, .sf-cap-link) {
+  border: none;
+  background: transparent;
+  color: var(--cap-muted);
+  padding: 0;
+  box-shadow: none;
+}
+.sf-cap button.sf-cap-icon {
+  width: 36px;
+  min-height: 36px;
+  flex: none;
+  border-radius: 7px;
+}
+.sf-cap button.sf-cap-link {
+  color: var(--cap-green);
+  min-height: 34px;
+  padding: 0 10px;
+}
+.sf-cap button[aria-pressed='true'] {
+  color: var(--cap-green);
+  background: #e2f5ee;
+}
+@media (hover: hover) {
+  .sf-cap button:enabled:hover {
+    background: #edf3f2;
+  }
+  .sf-cap button.sf-cap-primary:enabled:hover {
+    background: #066d5c;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sf-cap button:enabled:active {
+    transform: scale(0.97);
+  }
+}
+.sf-cap-frame {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.sf-cap-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 21px;
+  border-bottom: 1px solid var(--cap-line);
+  background: white;
+  flex: none;
+}
+.sf-cap-head h2 {
+  margin-right: auto;
+}
+.sf-cap-badge,
+.sf-cap-file {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: #e3f4ee;
+  color: var(--cap-green);
+  border-radius: 10px;
+}
+.sf-cap-badge svg {
+  width: 21px;
+  height: 21px;
+}
+.sf-cap-head ol,
+.sf-cap-head li {
+  list-style: none;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cap-muted);
+}
+.sf-cap-head ol {
+  margin-right: 12px;
+}
+.sf-cap-head li span {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #edf2f2;
+  font-size: 11px;
+}
+.sf-cap-head [aria-current] {
+  color: var(--cap-green);
+  font-weight: 650;
+}
+.sf-cap-head [aria-current] span {
+  background: var(--cap-green);
+  color: white;
+}
+.sf-cap-start {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 32px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 16px;
+  overflow: auto;
+  background: #fafbfb;
+}
+.sf-cap-drop {
+  width: min(100%, 560px);
+  display: flex;
+  padding: clamp(24px, 6vh, 52px) 25px;
+  flex-direction: column;
+  border: 1.5px dashed #bbd0ca;
+  border-radius: 16px;
+  text-align: center;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+}
+.sf-cap-drop[data-drag='true'] {
+  background: #edf9f5;
+  border-color: var(--cap-green);
+}
+.sf-cap-drop h3 {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.sf-cap-drop p {
+  max-width: 365px;
+}
+.sf-cap-file {
+  width: 70px;
+  height: 70px;
+  border-radius: 22px;
+  margin-bottom: 8px;
+}
+.sf-cap-drop .sf-cap-buttons {
+  margin-top: 12px;
+}
+.sf-cap-buttons {
+  display: flex;
+  gap: 8px;
+}
+.sf-cap-buttons button {
+  flex: auto;
+  padding: 0 12px;
+}
+.sf-cap-buttons label {
+  min-width: 0;
+}
+.sf-cap-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 302px;
+  min-height: 0;
+  flex: 1;
+  position: relative;
+}
+.sf-cap-board {
+  background:
+    radial-gradient(#bacac84d 1px, transparent 1px) 0 0/16px 16px,
+    #eff3f2;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sf-cap-plan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: calc(100% - 55px);
+  cursor: crosshair;
+  touch-action: none;
+}
+.sf-cap-plan[data-panning='true'] {
+  cursor: grabbing;
+}
+.sf-cap-plan * {
+  pointer-events: none;
+}
+.sf-cap-plan:focus-visible {
+  outline: 2px solid #087c68;
+  outline-offset: -3px;
+}
+.sf-cap-plan g[data-anchor]:focus-visible {
+  outline: 3px solid #189f83;
+  outline-offset: 4px;
+}
+.sf-cap-zoom {
+  font-size: 12px;
+  pointer-events: none;
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  background: #153934df;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.sf-cap-camera {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 16px;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.sf-cap-camera video {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  border-radius: 10px;
+  background: #142a26;
+  object-fit: contain;
+}
+.sf-cap-tools {
+  display: flex;
+  position: absolute;
+  bottom: 14px;
+  padding: 4px;
+  gap: 1px;
+  background: white;
+  border: 1px solid var(--cap-line);
+  box-shadow:
+    0 2px 6px #15252412,
+    0 8px 26px #1525240c;
+  border-radius: 11px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.sf-cap-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-left: 1px solid var(--cap-line);
+  overflow: hidden;
+}
+.sf-cap-fields {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 23px 20px;
+  overflow: auto;
+}
+.sf-cap-fields > * {
+  flex-shrink: 0;
+}
+.sf-cap-fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.sf-cap-fields input {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #ced8d6;
+  color: var(--cap-ink);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px #15252408;
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+}
+.sf-cap-summary {
+  display: flex;
+  justify-content: space-between;
+  color: var(--cap-muted);
+  font-size: 13px;
+}
+.sf-cap-summary strong {
+  color: var(--cap-green);
+  font-variant-numeric: tabular-nums;
+}
+.sf-cap-side ul {
+  list-style: none;
+}
+.sf-cap-side li {
+  border-top: 1px solid var(--cap-line);
+  display: flex;
+  align-items: center;
+  padding: 9px 0;
+}
+.sf-cap-side li span {
+  overflow-wrap: anywhere;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sf-cap-side li small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.sf-cap-footer {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+  flex: none;
+  background: #fff;
+  bottom: 0;
+  position: sticky;
+  border-top: 1px solid var(--cap-line);
+  padding: 16px;
+}
+.sf-cap-footer .sf-cap-primary {
+  flex: 1;
+}
+.sf-cap p[role='alert'] {
+  color: #983429;
+  font-size: 13px;
+  background: #fff2ef;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.sf-cap-side > p[role='alert'] {
+  margin: 0 14px 8px;
+  max-height: 72px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  flex: none;
+}
+.sf-cap-confirm {
+  position: absolute;
+  inset: 0;
+  background: #1123216b;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+}
+.sf-cap-confirm > div {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 6px 24px #172b2733;
+  padding: 22px;
+  display: grid;
+  gap: 14px;
+  max-width: 360px;
+}
+
+@media (max-width: 850px) {
+  .sf-cap {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .sf-cap-head {
+    padding: 9px 12px;
+    gap: 8px;
+  }
+  .sf-cap-head h2 {
+    font-size: 18px;
+  }
+  .sf-cap-head ol {
+    display: none;
+  }
+  .sf-cap-work {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+  .sf-cap-fields {
+    padding: 14px;
+    gap: 9px;
+  }
+  .sf-cap-fields input {
+    font-size: 16px;
+  }
+  .sf-cap-side button {
+    min-height: 42px;
+    padding-inline: 8px;
+  }
+  .sf-cap-footer {
+    padding: 10px;
+  }
+  .sf-cap-start {
+    padding: 18px;
+  }
+  .sf-cap-drop {
+    padding: 28px 14px;
+  }
+  .sf-cap-drop h3 {
+    font-size: 21px;
+  }
+  .sf-cap-tools {
+    bottom: 7px;
+  }
+  .sf-cap-tools .sf-cap-icon {
+    min-height: 40px;
+    width: 40px;
+  }
+}
+
+@media (max-width: 640px) and (orientation: portrait), (max-width: 535px) {
+  .sf-cap-work {
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1fr) min(320px, 44dvh);
+  }
+  .sf-cap-side {
+    border: 0;
+    border-top: 1px solid var(--cap-line);
+  }
+  .sf-cap-fields {
+    padding: 12px 15px;
+    gap: 7px;
+  }
+  .sf-cap-fields h3 {
+    font-size: 16px;
+  }
+  .sf-cap-fields p {
+    font-size: 13px;
+    line-height: 1.36;
+  }
+  .sf-cap-fields label {
+    margin: 0;
+    gap: 3px;
+    flex: 1;
+  }
+  .sf-cap-footer {
+    padding: 9px 14px max(9px, env(safe-area-inset-bottom));
+  }
+  .sf-cap-start .sf-cap-buttons {
+    width: 100%;
+    max-width: 270px;
+    flex-direction: column;
+  }
+  .sf-cap-start .sf-cap-buttons button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 355px) {
+  .sf-cap-tools .sf-cap-icon {
+    min-height: 38px;
+    width: 37px;
+  }
+}

@@ -1,0 +1,131 @@
+# Sitefold 0.1.0 improvement log
+
+This log groups 111 development and verification passes by area. They shipped together in one release. The 128 varied floor plans in the round-trip test count as one pass. Each entry describes a change or an extra check and what was observed.
+
+Checks used Node.js and headless Chrome. Phone sizes used touch emulation and camera tests used synthetic media. The local timing figures describe individual workloads on one machine. They vary with hardware, runtime and load. Run `npm test`, `npm run build`, `npm run test:browser` and `npm run bench` to check the release. Earlier measurements were taken during development. The snapping benchmark retains both implementations for a direct comparison.
+
+## Plan capture
+
+1. Reserved space below the drawing for the toolbar. The small-screen ruler was covered before. Bounding-box checks now show the whole fit view above the buttons at all four sizes.
+2. Kept capture actions outside the scrolling fields. All seven trace buttons and the side panel fit the 320-pixel layout.
+3. Kept validation messages visible below scrolling fields. An overlapping room raised a visible error inside the viewport in each layout.
+4. Added clipboard image paste. A synthetic PNG pasted into the chooser opened the scale view.
+5. Restricted imports to supported raster file types. A selected SVG was rejected by the file handler before image decoding.
+6. Added a hard cap on the encoded image. A high-entropy 3000 × 2000 PNG yielded a 1920 × 1280 JPEG data URL below six million characters.
+7. Removed the redundant full-resolution copy for quarter turns. Rotation swapped the sample aspect, and resetting restored the original.
+8. Added bounds validation for calibration. Zero, negative, nonfinite, tiny and excessively large scales fail the geometry tests.
+9. Rechecked completed rooms after a change of scale. A proposed 1600-unit reference was blocked for both metres and feet.
+10. Rejected impossible paper dimensions even when two negative lengths produce a positive ratio. The correction button disabled for negative dimensions and produced an 11 to 8.5 image after correction.
+11. Rejected nonfinite and folded paper anchors. Unit tests cover collapsed, reversed, crossed and nonfinite sets.
+12. Added two-tap rectangles. Two opposite corners yielded the four expected corners and 36.0 m² in the sample. All four drag directions passed geometry tests.
+13. Added point redo. Removing then restoring the second calibration point re-enabled tracing.
+14. Added the keyboard redo shortcut. Ctrl+Shift+Z restored the fourth room corner and changing the path cleared stale redo data.
+15. Displayed the closing wall length. The sample rectangle now showed all four dimension labels before saving.
+16. Protected an unfinished trace during recalibration. The rotate and straighten actions were disabled and returning to tracing kept all four corners.
+17. Separated closing the wizard from replacing the image. Discarding via Image returned to the file chooser in each layout.
+18. Made the underlying form inert during discard confirmation. The browser reported the inert attribute and Keep editing preserved the trace.
+19. Avoided duplicate automatic room names after removals. A test with Room 3 and ROOM 4 chose Room 5.
+20. Applied the project room limit before import. A synthetic floor with 500 rooms rejected one more.
+21. Unified the winding and unit conversion calculations with the editor. Clockwise metre coordinates, reversed input and feet-calibrated traces all passed the project reader.
+22. Cached completed-room geometry separately from the active trace. The two-room browser run preserved both shared corners and correct areas while tracing an adjacent room.
+23. Added desktop camera preview in browsers that expose the camera API. A synthetic video frame opened at the scale step and the test confirmed no microphone was requested.
+24. Released the camera track on capture and on late permission. The mock track reached the ended state both after a photo and after canceling before access arrived.
+25. Provided a route back to image import on denied camera permission. A simulated refusal showed a recoverable inline message.
+26. Added keyboard point placement. A focused plan accepted two points from arrows and Enter without pointer events.
+27. Added per-point keyboard adjustments. Moving the focused calibration handle by ten pixels changed its SVG coordinate.
+28. Added a magnified view while adjusting a point. The browser displayed the loupe during the keyboard adjustment.
+29. Added a zoom indicator. One zoom-in showed 140% and fitting the plan hid it again.
+30. Filtered snap candidates by precomputed room extents. In a synthetic 500-room benchmark, 2,000 lookups gave identical points. Median time over five local runs fell from 70.4 to 2.4 ms for the lookup loop using the updated distance function. This measures only snapping, excluding index creation and rendering.
+
+## Measured walls
+
+31. Added sequential length entry with 90° turns. Three Enter presses for 4, 3 and 4 m yielded a 3 m closing wall and 12.0 m² preview in Chromium.
+32. Preserved oblique edges and negative positions. Node measured a 135° wall within 0.00000001 m and verified that a reverse walk returns a clockwise polygon.
+33. Supported concave outlines and blocked intersections. A six-sided L shape closed at 12 m². Tests rejected a crossing, a reversed segment and a closing wall through an edge.
+34. Added bounds and unit checks. Node rejected non-finite, undersized and oversized dimensions and verified 12 ft by 10 ft as 120 ft².
+35. Made backtracking editable. Chromium restored the previous 4 m, 180° wall, blocked a double-back and accepted an explicit final wall without a duplicate start point.
+36. Checked responsive layout and dismissal. The dialog fit 320, 390 and 1440 px widths without horizontal scrolling and Escape invoked the close callback.
+37. Isolated the sketch preview from the 3D minimap CSS after a full-app check found the preview covering the close action. Repeating the flow successfully saved a 12 m² room named Porch to the plan.
+
+## Dollhouse and walkthrough
+
+38. Reused the shadow map while moving the camera. Zooming now takes one render pass instead of two. Changing wall height still regenerates shadows.
+39. Skipped duplicate resize notifications. Chrome recorded two initial passes instead of four, then zero passes at rest.
+40. Packed vertex colors into normalized bytes. Tests verify one byte per channel and a color for every vertex in all 18 furniture models.
+41. Reduced the number of segments in small rounded edges. The sample dropped from 70,306 to 51,490 visible triangles before the glazing changes.
+42. Replaced solid glass boxes with two-sided panes in one mesh. The ten sample windows lost 100 unnecessary triangles.
+43. Batched the 28 furniture contact shadows into one draw. The combined material preserves individual soft shadows under the tables and seating.
+44. Combined the seven floor slabs. The main view now needs 13 draw calls instead of 55, and the shadow pass needs three instead of nine. Visible vertex attributes fell from 7,583,344 to 4,162,308 bytes across the geometry changes.
+45. Cached room entry positions. Reselecting a room after moving restored its exact starting position. A local benchmark of 700 entries took 1 ms with caching versus 78 ms without.
+46. Skipped distance calculations for walls outside the walker’s reach. All 25,000 sampled positions agreed with the original wall check. With furniture excluded, a local run took 16 ms versus 29 ms for the original.
+47. Removed the argument-count limit from extent calculations. The unit test passed a set of 180,000 points and verified both dimensions.
+48. Added keyboard orbit, zoom and reset. The arrow key visibly changed the camera image. After Home, no color channel in the central 830 × 460 crop differed from the original by more than four levels out of 255.
+49. Added double-click entry from the dollhouse. A click pair on the sample’s main bedroom opened the walkthrough there.
+50. Added PNG export without control overlays. Both dollhouse and walkthrough downloads decoded at 1200 × 780 with distinct filenames.
+51. Drew the actual wall and window segments on the walkthrough map. The sample has 39 drawn segments and eight clear door or passage openings.
+52. Returned focus to the scene after room selection. Holding W immediately after selecting the main bedroom moved the map marker.
+53. Moved the room picker onto a second row in narrow views. At 360 pixels wide, the previously clipped Main Bedroom label now fits an approximately 187-pixel control.
+54. Kept compact back and wall controls accessible by name. Chrome located both buttons by role and name with their visible text hidden.
+55. Added recovery when a running canvas loses its WebGL context. A context-loss event switched the viewer to an isometric plan and left the back control usable.
+56. Included plan furniture in the isometric fallback. Chrome verified the furnished SVG when WebGL could not start, and the room layouts remain visible.
+57. Limited repeated detail on unusually wide items. Even 10,000-metre test inputs for sofas, wardrobes and dining sets produced fewer than 60,000 vertices per fixture.
+58. Kept the camera out of tall solid furniture while allowing movement across rugs. The collision test covers a wardrobe rotated by 45 degrees and a refrigerator.
+59. Scoped movement to the viewer and stopped movement when it loses focus. Arrow keys inside an active dialog left the walkthrough marker unchanged at all four integrated viewport sizes.
+60. Reserved vertical space for the tool strip in short windows. At 844 × 390, the fully framed dollhouse now starts below the mode buttons, and the hint no longer covers the bottom corner.
+
+## Estimates
+
+61. Indexed project, floor and room scopes for each takeoff. The mixed-scope test returns 22, 18, 15 and 3 billable units on a two-floor plan.
+62. Cached repeated measurements within a plan revision. A 13-run median for 500 copies of Willow's wall-paint line fell from 16.728 ms to 0.342 ms, with the same 626,698.13 total.
+63. Reused room geometry across overlapping scopes and flat ceilings. A point-read counter recorded one read for floor, ceiling and repeated room requests. A new takeoff after resizing returned 19 m² instead of 22 m².
+64. Added fallback scope names for unnamed levels and rooms. Node kept the valid quote at 190, then excluded both lines only when the floor was actually removed.
+65. Added a net baseboard rule. The test plan needs 28.5 m of trim after doorways and open passages, compared with a 32 m perimeter.
+66. Counted shared doors once for the whole floor while keeping them available from either room. Node found one door under each of four applicable scopes.
+67. Added window counts with room-specific filtering. The test plan has one window, with none in the adjacent den.
+68. Rounded orders for individual fixtures to whole units. A 5% spare allowance on one window yields two units.
+69. Added full-box pricing with explicit coverage. A 22 m² floor with 10% waste and 2.4 m² boxes needs 11 boxes at 18.50 for a total of 203.50.
+70. Corrected floating-point overordering at exact package boundaries. A 12 m² floor plus 10% takes six 2.2 m² boxes and seven 2.199 m² boxes.
+71. Blocked zero-coverage package orders. Chromium disabled Save changes at zero and accepted 2.2, yielding 14 boxes for the Willow living room.
+72. Switched quote aggregation to cents with one tax rounding. The 500-line test produced 50.01 after a half-cent tax. A second test excluded labor from tax and returned 81.09.
+73. Tightened estimate import checks for invalid dates and duplicate or malformed identifiers. The malformed fixture produced three unique usable IDs, rejected the impossible issue date and left invalid scopes excluded.
+74. Preserved measurement units and package units separately in CSV. Node found both m² and box on the same row, alongside quantity, rate and amount. Chromium downloaded the project-named CSV.
+75. Added explicit labels for package quantities and plural manual units. Chromium displayed 14 boxes and 24 hours, with the same billing units after changing the plan ruler.
+76. Added an editable duplication action. Chromium copied the item, coverage and price into a new draft and verified distinct IDs, then removed the copy with confirmation.
+77. Made Escape restore the original numeric value. A browser edit changed the live total, and Escape returned it to the original amount.
+78. Restored keyboard focus on dialog close. Saving a line returned active focus to its Edit button.
+79. Isolated modal keystrokes. A window-level listener received neither Ctrl+Z nor the help shortcut from an open line editor.
+80. Protected existing rates when switching currencies. Chromium kept $225.00 after cancel, then displayed €225.00 after explicit confirmation and €247.50 with 10% tax.
+81. Deferred print-only markup until the browser requests it. Chromium found no hidden print table at startup, produced a real A4 PDF, showed five print rows and removed them after printing.
+82. Included the taxable portion in the printed summary when labor is exempt. The inspected Willow print preview showed 3,735.12 taxable against a 5,055.12 subtotal.
+83. Added filtering by item, scope or measurement for long quotes. Chromium narrowed 500 items to one, verified the full total was unchanged, and restored all 500 with Clear.
+84. Kept filtered edits tied to the source line. Editing the single result for item 491 changed exactly that original item.
+85. Coalesced typing into one history and persistence update. A 10-character browser input sequence issued no intermediate writes and exactly one on blur. The next field saved on idle.
+86. Refined the compact form and line layout with box pricing enabled. Browser measurements found no horizontal overflow in either the editor or quote at 320, 390, 680, 1010 and 1440 px.
+87. Added a synchronous flush for pending edits during reload. A regression check first reproduced a lost last note, then verified three consecutive immediate reloads preserved distinct values in Chromium. Navigation, undo, redo, inline rate edits and full-app PDF output also passed.
+
+## Plan editing, exports and offline use
+
+88. Changed the floor fit to leave clear space above the top dimension. The old 1280 × 720 layout hid the middle measurement under the toolbar. The new view showed all three upper measurements.
+89. Reserved horizontal room for exterior dimensions on phones. The browser check fits the dimension labels inside the 390 px view.
+90. Moved the room drawer trigger away from the toolbar on short screens. At 320 × 568 the selection controls were available.
+91. Reduced row heights at laptop sizes. At 1280 × 720 the seven-room list, floor total and bottom actions fit the sidebar.
+92. Moved the sample dining set out of the kitchen door swing. The floor plan and furnished 3D views show clearance at the opening.
+93. Adjusted the bathroom door and label. The final plan keeps the label off the door arc.
+94. Anchored the area calculation to the first point. Tests verified a 30 cm by 50 cm outline translated 100 million metres from the origin.
+95. Replaced an allocation-heavy point-in-polygon operation with one crossing count. Tests cover interior labels, concave rooms and the sample outline.
+96. Simplified shared opening projections. The diagonal clipping tests cover partial and reversed overlaps, along with disjoint segments.
+97. Filtered wall-area deductions by owner bounds before intersecting wall segments. The median for 200 rooms and 400 openings dropped from 13.664 to 1.900 ms with 6,093 m² in both runs.
+98. Avoided allocating a wall list and calculating a square root on every candidate during wall picking. The median for 120 queries on 200 rooms dropped from 7.010 to 0.731 ms. The sum of the distances was 67.269 m in both runs.
+99. Normalized optional label fields through moves and resizes. A failed round-trip comparison exposed an extra undefined property. All 128 generated plans now return equal floor data and matching totals.
+100. Chose automatic note locations from interior points using wall, object, label and pin distances. Five notes in a 5 × 3 m room cleared the label and earlier pins.
+101. Added a mobile drawer dismissal control outside the drawer bounds. The touch-size browser check can close the panel and switch back from feet to metres.
+102. Kept photo attachments out of the project list by indexing names separately. Reload and new-project checks retrieve the selected project from IndexedDB.
+103. Remembered the last active project separately from its edit date. Reopening the browser after the backup test selected the imported project.
+104. Added a visible backup path when local storage is unavailable. The test disabled IndexedDB at 320 px and found the download action.
+105. Checked the stored revision before each write in a single transaction. In the two-tab test the second tab displayed a warning and the first tab's saved title remained after reload.
+106. Delayed the 3D engine until the hosted app needs it. The initial script list excludes the scene module. In the measured build the editor modules together were under 370 kB before compression.
+107. Included deferred modules in the offline cache. After the first online visit the test went offline, reloaded a subdirectory URL and opened both 3D and Estimate.
+108. Included runtime license notices with the self-contained HTML. The browser workflow completed without any HTTP requests.
+109. Separated drawing export from the active editor selection. The browser retrieved a standalone SVG with the room names and an actual 3,000-pixel-wide PNG of the furnished example.
+110. Added a printable site summary with measurements from the project. The browser verified seven rows and generated a PDF from the report.
+111. Added a reproducible check comparing full and indexed snapping across 2,000 points on 500 rooms. Coordinates match exactly. The release benchmark measured 57.426 ms and 2.014 ms respectively.
