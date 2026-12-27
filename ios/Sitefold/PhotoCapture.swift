@@ -110,11 +110,33 @@ private struct PhotoProgress: Sendable {
     var fraction: Double? = nil
 }
 
+private enum PhotoInput: Sendable {
+    case photo(PhotosPickerItem)
+    case file(URL)
+
+    func load() async throws -> Data? {
+        switch self {
+        case .photo(let item):
+            return try await item.loadTransferable(type: Data.self)
+        case .file(let url):
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let metadata = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+            guard metadata.isRegularFile == true, let size = metadata.fileSize,
+                  size > 0, size <= 64 * 1024 * 1024 else {
+                throw PhotoFailure("Choose individual image files up to 64 MB each.")
+            }
+            return try Data(contentsOf: url)
+        }
+    }
+}
+
 @MainActor
 private struct ExteriorInput: View {
     let onFinish: (Result<String?, Error>) -> Void
     @Environment(\.scenePhase) private var scenePhase
     @State private var selected: [PhotosPickerItem] = []
+    @State private var choosingFiles = false
     @State private var processor = PhotoProcessor()
     @State private var camera: ObjectCaptureSession?
     @State private var files: PhotoFiles?
@@ -188,7 +210,24 @@ private struct ExteriorInput: View {
                     .onChange(of: selected) { _, items in
                         guard !items.isEmpty else { return }
                         selected = []
-                        reconstruct(items: items, count: items.count)
+                        reconstruct(items: items.map(PhotoInput.photo), count: items.count)
+                    }
+                    Button { choosingFiles = true } label: {
+                        Label("Choose from Files", systemImage: "folder")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.image],
+                                  allowsMultipleSelection: true) { selection in
+                        switch selection {
+                        case .success(let urls):
+                            guard !urls.isEmpty else { return }
+                            reconstruct(items: urls.map(PhotoInput.file), count: urls.count)
+                        case .failure(let error):
+                            if (error as NSError).code != NSUserCancelledError {
+                                fail(PhotoFailure("Could not open the selected files. Save them locally and try again."))
+                            }
+                        }
                     }
                     if #available(iOS 18.0, *), ObjectCaptureSession.isSupported {
                         Button(action: startCamera) {
@@ -246,7 +285,7 @@ private struct ExteriorInput: View {
         reconstruct(items: [], count: count)
     }
 
-    private func reconstruct(items: [PhotosPickerItem], count: Int) {
+    private func reconstruct(items: [PhotoInput], count: Int) {
         guard !finished else { return }
         guard (6...limit).contains(count) else {
             return fail(PhotoFailure("Select 6–\(limit) overlapping building photos."))
@@ -360,7 +399,7 @@ private actor PhotoProcessor {
 
     func cancel() { active?.cancel() }
 
-    func build(files: PhotoFiles, items: [PhotosPickerItem], count: Int,
+    func build(files: PhotoFiles, items: [PhotoInput], count: Int,
                update: Update) async throws -> String {
         var notices: [String] = []
         if !items.isEmpty {
@@ -371,7 +410,7 @@ private actor PhotoProcessor {
                 await update(PhotoProgress(label: "Preparing photo \(index + 1) of \(count)",
                                            fraction: Double(index) / Double(count)))
                 let base = files.images.appendingPathComponent(String(format: "%04d", index))
-                guard let data = try await item.loadTransferable(type: Data.self) else {
+                guard let data = try await item.load() else {
                     throw PhotoFailure("Photo \(index + 1) is unavailable. Download the original to this device and retry.")
                 }
                 try Task.checkCancellation()

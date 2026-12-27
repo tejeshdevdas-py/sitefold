@@ -254,3 +254,4 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 210. Added a four-room USDZ fixture and native conversion and WebKit checks. Physical-device reconstruction accuracy remains unverified.
 211. Flagged incomplete photo stitching for review and added startup cleanup for interrupted captures.
 212. Retained a failed wall fit in memory for ten minutes so the plan can be corrected without taking another set of photos.
+213. Added image import from Files and instructions for trying the 40-view example without copying photos to the system library.
