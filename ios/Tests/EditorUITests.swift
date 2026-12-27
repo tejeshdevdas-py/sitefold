@@ -49,9 +49,24 @@ final class EditorUITests: XCTestCase {
         let build = editor.buttons["Align and build"].firstMatch
         XCTAssertTrue(build.waitForExistence(timeout: 15))
         build.tap()
-        XCTAssertTrue(editor.buttons["Stacked"].firstMatch.waitForExistence(timeout: 45))
-        editor.buttons["Export GLB"].firstMatch.tap()
-        XCTAssertTrue(editor.buttons["Download GLB"].firstMatch.waitForExistence(timeout: 20))
+        // WebKit can expose aria-pressed controls as toggles. Query the
+        // accessible name, then exercise the export action on the same view.
+        let stacked = editor.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Stacked")).firstMatch
+        let export = editor.buttons["Export GLB"].firstMatch
+        guard export.waitForExistence(timeout: 60) else {
+            XCTFail("Building did not open. Simulator hierarchy: \(app.debugDescription.prefix(12000))")
+            return
+        }
+        guard stacked.waitForExistence(timeout: 10) else {
+            XCTFail("Missing stacked view. Simulator hierarchy: \(app.debugDescription.prefix(12000))")
+            return
+        }
+        print("Stacked view control: \(stacked.debugDescription.prefix(300))")
+        export.tap()
+        let download = editor.buttons["Download GLB"].firstMatch
+        XCTAssertTrue(download.waitForExistence(timeout: 20))
+        XCTAssertTrue(download.isEnabled)
         #else
         throw XCTSkip("Use a fresh iPhone simulator. Test physical scans separately.")
         #endif
