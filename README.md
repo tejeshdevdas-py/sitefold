@@ -1,6 +1,6 @@
 # Sitefold
 
-Turn a drawing into an editable building, compare renovations and price changes from measured quantities. Sitefold runs locally in a browser. It includes a furnished two-storey example and works without an account or API keys.
+Scan a room or trace a drawing, compare renovations and price changes from measured quantities. Sitefold runs locally in a browser and as an iOS app with native RoomPlan capture. It includes a furnished two-storey example and works without a Sitefold account or API keys.
 
 **[Open Sitefold](https://tejeshdevdas-py.github.io/sitefold/)** · [Download the standalone app](https://github.com/tejeshdevdas-py/sitefold/releases/latest/download/Sitefold.html) · [Source releases](https://github.com/tejeshdevdas-py/sitefold/releases) · [Improvement log](docs/iterations.md) · [MIT license](LICENSE)
 
@@ -31,6 +31,16 @@ Both layouts use the current rates, waste, box coverage and taxes. Only the sele
 ![An editable floor plan with six available floor finishes](docs/floor-plan.png)
 
 Choose a room to change its floor finish. The 2D plan and 3D model use the same selection. In **Estimate → Floor finishes**, choose a material to price the combined area of all rooms using that finish. The schedule shows measured areas before waste. Each linked line recalculates after a room changes material. Other lines keep their existing scope, so check for overlapping charges when adding rates.
+
+## Scan a room with LiDAR
+
+The [iOS project and setup guide](ios/README.md) include a native RoomPlan scanner and the offline editor. It targets iOS and iPadOS 17 or later on [devices with LiDAR](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). Build and sign it with Xcode on a Mac. There is no App Store or TestFlight build.
+
+Choose **LiDAR capture → Scan with LiDAR**, allow camera access, then start the scan. Walk slowly around one room, follow the prompts and finish. Check the floor shape, openings, furniture and height before adding it. Move separately scanned rooms into place by hand. **Save scan** creates a portable JSON file from the original measurements.
+
+In the browser, choose **LiDAR capture → Import scan** to open that file. **Try a sample scan** lets you practice without hardware. The example below is synthetic. The amber mark identifies a chair to check.
+
+![Reviewing a synthetic L-shaped room with a low-confidence chair detection](docs/lidar-review.png)
 
 ## Scan a drawing
 
@@ -64,6 +74,7 @@ Use **Export → Project backup** or Ctrl/⌘ S regularly. The `.sitefold` file 
 | Output | Where to find it |
 | --- | --- |
 | Editable project | Export → Project backup |
+| Single room scan | LiDAR capture → Review room → Save scan |
 | 2D floor plan | Export → SVG, PNG or printable floor plans |
 | Textured drawing | Export → Finish plan · SVG |
 | Layered 2D CAD drawing | Export → Current floor · DXF |
@@ -81,7 +92,7 @@ DXF uses millimetres for geometry, with labels in your selected units. It includ
 ## Measurement assumptions
 
 - Coordinates use metres internally. The alternate ruler displays decimal feet. Each quote line keeps its own billing unit. Currency selection changes the denomination without performing an exchange.
-- Measurements come from supplied dimensions or a calibrated drawing. Sitefold includes no LiDAR room scan, automatic survey from an ordinary room photo, Bluetooth meter connection or cloud sync.
+- Measurements come from native RoomPlan scans, imported Sitefold scans, supplied dimensions or a calibrated drawing. The browser cannot start a live RoomPlan session. Sitefold does not survey an ordinary room photo, connect to Bluetooth meters or sync through a cloud service.
 - Room polygons define the area. Wall thickness in the drawing is a visual aid. Changing room width or depth scales one outline. Use the wall tool for coordinated changes to adjacent rooms.
 - The 3D building uses the same floor order and estimated storey heights as IFC. Walking stays on one storey. You can choose a different storey to explore it.
 - A door placed once on a shared wall affects the finish area on both sides. Wall paint estimates deduct 2.1 m high doors and passages and 1.2 m high windows, capped at ceiling height. Room heights are editable.
