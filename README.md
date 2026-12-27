@@ -1,10 +1,24 @@
 # Sitefold
 
-Scan a room or trace a drawing, compare renovations and price changes from measured quantities. Sitefold runs locally in a browser and as an iOS app with native RoomPlan capture. It includes a furnished two-storey example and works without a Sitefold account or API keys.
+Scan connected rooms, register floors by their staircases and export a furnished 3D building. Sitefold runs locally in a browser and as an iOS app with native RoomPlan capture. You can trace drawings, compare renovations and price changes from measured quantities without a Sitefold account or API keys.
 
 **[Open Sitefold](https://tejeshdevdas-py.github.io/sitefold/)** · [Download the standalone app](https://github.com/tejeshdevdas-py/sitefold/releases/latest/download/Sitefold.html) · [Source releases](https://github.com/tejeshdevdas-py/sitefold/releases) · [Improvement log](docs/iterations.md) · [MIT license](LICENSE)
 
-![Two furnished storeys with an adjustable gap and separate floor labels](docs/building.png)
+![The three floors of Juniper House connected by two flights of stairs](docs/stair-building.png)
+
+## Align floors by their staircases
+
+Open the project menu and choose **Align by stairs → Try three floors → Align and build**. Juniper House is a separate example with 15 rooms and two flights. Its upper floors start in unrelated positions and orientations. Choose **Exploded** to inspect the stairs and openings, **Stacked** to reassemble the house, or **Roof** to cover the exposed rooms.
+
+1. Capture one storey at a time. Use **New floor** for each additional survey in the same project. Put floors in bottom-to-top order using the floor menu. Sitefold keeps the lowest floor fixed.
+2. Select each stair to check its width, run and arrow. The arrow should point uphill on **both** plans. For a missing flight use **Add furniture → Stairs** and place the centre of its full footprint inside a room. Mark the same flight on both storeys. Use **Stair connection** to distinguish separate arriving and departing flights at a landing.
+3. When you import stairs next to another floor with stairs, the alignment review opens automatically. You can also choose **Align by stairs** from the project or floor menu. Check each floor pair in **Overlay**. If the stair direction or placement is ambiguous, review the alternatives before accepting. A central flight in a symmetrical room can admit two orientations.
+4. Choose **Align and build**. Sitefold rotates and moves each upper floor together with its fixtures, dimensions, notes, plan image and comparison layout. One Undo restores all original positions. Use **Project backup** for an editable copy.
+5. Choose **Export → 3D building · GLB**. The self-contained model includes all drawn floors in metres, walls, framed openings, furniture, connecting steps and an optional flat roof. Exploded spacing, camera position and floor isolation do not affect the file. Notes, images and project names are excluded from the geometry. The suggested filename uses the project name.
+
+![Reviewing two linked staircases and proposed three-floor alignment](docs/align-stairs.png)
+
+The matcher checks flight dimensions, axes, shared centres and floor outlines. It allows up to 12 eligible stairs per direction on a floor. A stack requires a match at every level. Keep each footprint inside a single room and clear of other shafts. Stair openings are drawn in 3D only. Room areas and estimates still use the full measured polygons. Each storey rises by its tallest room height. Stair counts, rails, slab thickness, opening details and flat roof geometry are illustrative. Verify actual heights, stair direction and exterior details on site. Winding or curved staircases and split levels need separate modelling.
 
 ## Explore a building
 

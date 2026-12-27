@@ -47,6 +47,8 @@ const Scene = lazy(() => import('./Scene.jsx'))
 const Compare = lazy(() => import('./Compare.jsx'))
 const PlanReview = lazy(() => import('./PlanReview.jsx'))
 const Lidar = lazy(() => import('./Lidar.jsx'))
+const StairReview = lazy(() => import('./StairReview.jsx'))
+const BuildingDownload = lazy(() => import('./BuildingDownload.jsx'))
 import AlignFloor from './AlignFloor.jsx'
 import Commands from './Commands.jsx'
 import Estimate from './Estimate.jsx'
@@ -62,7 +64,9 @@ const tabs = [
   ['notes', ClipboardList, 'Field notes'],
   ['estimate', Calculator, 'Estimate'],
 ]
+const hasStairs = (level) => level?.rooms.some((r) => r.items.some((i) => i.type === 'stairs'))
 function App({ initial, library, storageOK }) {
+  const [building, startBuilding] = useState(0)
   const [project, setProject] = useState(initial),
     [all, setAll] = useState(library)
   const [view, setView] = useState('plan'),
@@ -127,6 +131,7 @@ function App({ initial, library, storageOK }) {
     } catch {}
   }
   const go = (t) => {
+    startBuilding(0)
     setView(t)
     show(false)
     setMenu('')
@@ -153,6 +158,25 @@ function App({ initial, library, storageOK }) {
     undo.current = [...undo.current.slice(-59), project]
     redo.current = []
     setProject({ ...project, ...patch })
+  }
+  function buildFloors(floors, demo) {
+    const source = demo || project
+    // Validate a complete round trip before committing any rotations.
+    readProject({ ...source, floors })
+    if (demo) {
+      activate({ ...demo, floors })
+      undo.current = [demo]
+    } else update({ floors })
+    close()
+    reset()
+    go('scene')
+    startBuilding(building + 1)
+    toast('Aligned ' + floors.length + ' floors. Undo restores the original positions.')
+  }
+  function reviewStairs(scanned, destination) {
+    if (destination === 'new' || !hasStairs(scanned)) return
+    const i = destination === 'level' ? project.floors.length : project.floors.indexOf(floor)
+    if (hasStairs(project.floors[i - 1]) || hasStairs(project.floors[i + 1])) open('stairs')
   }
   function history(prev, next) {
     if (!prev.current.length) return
@@ -247,6 +271,7 @@ function App({ initial, library, storageOK }) {
       fresh.floors[0].rooms = combined
       activate(fresh)
     }
+    reviewStairs({ rooms }, destination)
     toast(
       (rooms.length === 1 ? 'Added one room' : 'Merged ' + rooms.length + ' rooms') +
         '. Check dimensions and door swings on site.',
@@ -276,6 +301,7 @@ function App({ initial, library, storageOK }) {
     }
     select({ room: next.id })
     request({ type: 'focus', id: next.id })
+    reviewStairs({ rooms: [next] }, destination)
     toast(
       here && floor.rooms.length
         ? 'Room added beside the plan. Drag it into position.'
@@ -532,6 +558,9 @@ function App({ initial, library, storageOK }) {
                 <Choice icon={Scan} onClick={() => open('lidar')}>
                   LiDAR capture
                 </Choice>
+                <Choice icon={Building2} onClick={() => open('stairs')}>
+                  Align by stairs
+                </Choice>
                 <Choice icon={ListChecks} onClick={() => open('review')}>
                   Plan review
                 </Choice>
@@ -659,6 +688,13 @@ function App({ initial, library, storageOK }) {
                     All spaces · IFC
                   </Choice>
                   <Choice
+                    icon={Box}
+                    disabled={!project.floors.some((f) => f.rooms.length)}
+                    onClick={() => open('glb')}
+                  >
+                    3D building · GLB
+                  </Choice>
+                  <Choice
                     icon={Calculator}
                     onClick={() => {
                       go('estimate')
@@ -728,6 +764,10 @@ function App({ initial, library, storageOK }) {
                 }
               >
                 <Scene
+                  key={project.id + '-' + building}
+                  building={building}
+                  alignStairs={() => open('stairs')}
+                  exportBuilding={() => open('glb')}
                   project={project}
                   floor={floor}
                   units={units}
@@ -817,8 +857,43 @@ function App({ initial, library, storageOK }) {
           <PlanReview project={project} floor={floor} units={units} close={close} inspect={inspect} />
         </Suspense>
       )}
+      {(modal === 'stairs' || modal === 'glb') && (
+        <Suspense
+          fallback={
+            <div className="sf-toast" role="status">
+              Preparing building…
+            </div>
+          }
+        >
+          {modal === 'stairs' ? (
+            <StairReview
+              project={project}
+              units={units}
+              close={close}
+              apply={buildFloors}
+              place={(id) => {
+                switchFloor(id)
+                request({ type: 'stairs' })
+              }}
+              draw={(id) => {
+                switchFloor(id)
+                addRoom()
+              }}
+              addFloor={() => open('floor')}
+            />
+          ) : (
+            <BuildingDownload
+              project={project}
+              units={units}
+              close={close}
+              align={() => open('stairs')}
+            />
+          )}
+        </Suspense>
+      )}
       {modal === 'align' && (
         <AlignFloor
+          stairs={() => open('stairs')}
           project={project}
           floor={floor}
           units={units}
@@ -843,6 +918,7 @@ function App({ initial, library, storageOK }) {
           inspect={inspect}
           switchFloor={switchFloor}
           exportCad={exportCad}
+          exportBuilding={() => open('glb')}
           tool={(type) => {
             go('plan')
             request({ type })

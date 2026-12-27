@@ -1,5 +1,43 @@
-import { area, clamp } from './geometry.js'
+import { area, clamp, overlaps, rect } from './geometry.js'
 import { bounds, wallSegments } from './sceneGeometry.js'
+import { alignedStairs } from './stairAlignment.js'
+import { fitsObject } from './lidar.js'
+
+// Each flight and both slab penetrations use one footprint. Never triangulate
+// a hole that crosses a wall, touches the outside ring, or intersects a second
+// stairwell. Unusable markers remain visible so the survey can be corrected.
+function connections(lower, upper) {
+  const pairs = alignedStairs(lower, upper)
+  if (!pairs.length) return []
+  const markers = new Map()
+  for (const floor of [lower, upper])
+    for (const room of floor.rooms)
+      for (const item of room.items) if (item.type === 'stairs') markers.set(item.id, { item, room })
+  const links = []
+  for (const pair of pairs) {
+    const { item: a, room: from } = markers.get(pair.lowerItemId)
+    const { item: b, room: to } = markers.get(pair.upperItemId)
+    if (!fitsObject(a, from.points) || !fitsObject(b, to.points)) continue
+    // Choose the ascent from the measured arrow if one axis is unsigned.
+    const angle = ((a.stairUncertain && !b.stairUncertain ? b : a).angle * Math.PI) / 180
+    const c = Math.cos(angle),
+      s = Math.sin(angle)
+    const x = (a.x + b.x) / 2,
+      y = (a.y + b.y) / 2
+    const w = Math.min(a.w, b.w) - 0.02,
+      d = Math.min(a.d, b.d) - 0.02
+    if (w < 0.2 || d < 0.1) continue
+    const slot = { x, y, w: w + 0.01, d: d + 0.01, angle: (angle * 180) / Math.PI }
+    if (!fitsObject(slot, from.points) || !fitsObject(slot, to.points)) continue
+    const hole = rect(-w / 2, -d / 2, w, d).map((p) => ({
+      x: x + c * p.x - s * p.y,
+      y: y + s * p.x + c * p.y,
+    }))
+    if (links.some((l) => overlaps(l.hole, hole))) continue
+    links.push({ ...pair, flight: { x, y, w, d, angle }, hole })
+  }
+  return links
+}
 
 // Elevations use the IFC convention. An empty storey reserves height, but
 // has no surfaces to render or pick. Never recenter floors independently.
@@ -7,6 +45,10 @@ export function buildingModel(floors) {
   let elevation = 0
   const levels = []
   const models = new Map()
+  const flights = floors.map((floor, i) => {
+    const next = floors[i + 1]
+    return floor.rooms.length && next?.rooms.length ? connections(floor, next) : []
+  })
   floors.forEach((floor, index) => {
     if (!floor.rooms.length) {
       elevation += 2.7
@@ -14,6 +56,10 @@ export function buildingModel(floors) {
     }
     // Duplicated floors can share mesh buffers. Exclude photos, project
     // metadata and all identifiers from this comparison.
+    const stairs = flights[index],
+      landings = flights[index - 1] || []
+    const up = new Map(stairs.map((l) => [l.lowerItemId, l.flight]))
+    const down = new Map(landings.map((l) => [l.upperItemId, l.flight]))
     const key = JSON.stringify(
       floor.rooms.map((r) => [
         r.kind,
@@ -21,7 +67,11 @@ export function buildingModel(floors) {
         r.color,
         r.height,
         r.points.map((p) => [p.x, p.y]),
-        r.items.map((i) => [i.type, i.x, i.y, i.w, i.d, i.angle]),
+        r.items.map((i) => {
+          const item = [i.type, i.x, i.y, i.w, i.d, i.angle]
+          if (i.type === 'stairs') item.push(i.stairUncertain, up.get(i.id), down.get(i.id))
+          return item
+        }),
         r.openings.map((o) => [o.type, o.width, o.t, o.edge]),
       ]),
     )
@@ -31,7 +81,16 @@ export function buildingModel(floors) {
     }
     const height = Math.max(...floor.rooms.map((r) => r.height))
     const areaSum = floor.rooms.reduce((sum, r) => sum + area(r.points), 0)
-    levels.push({ floor, index, height, area: areaSum, elevation, model: models.get(key) })
+    levels.push({
+      floor,
+      index,
+      height,
+      area: areaSum,
+      elevation,
+      model: models.get(key),
+      stairs,
+      landings,
+    })
     elevation += height
   })
   const extent = bounds([...models.values()].flatMap((m) => m.points))

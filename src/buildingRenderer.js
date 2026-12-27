@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { buildStorey, createSite } from './sceneWorld.js'
+import { buildLevels, createSite } from './sceneWorld.js'
 import { frameBuilding, bearing, elevation, placeLabels } from './building.js'
 
 function bitmap(w, h) {
@@ -70,13 +70,9 @@ export function mountBuilding(canvas, model, labels) {
   const selected = new T.MeshStandardMaterial({ color: '#028572' })
   const axes = guides(model.extent)
   site.scene.add(axes)
-  const storeys = new Map(),
-    templates = new Map()
-  for (const { model: geometry, floor } of model.levels) {
-    // Object3D clones share geometry, material and texture buffers.
-    const layer =
-      templates.get(geometry)?.clone() ?? buildStorey(floor.rooms, geometry.walls, site, false)
-    if (!templates.has(geometry)) templates.set(geometry, layer)
+  const storeys = new Map()
+  for (const [i, layer] of buildLevels(model, site).entries()) {
+    const { floor } = model.levels[i]
     layer.userData.floorId = floor.id
     layer.traverse((node) => {
       if (node.castShadow) node.userData.shadowCaster = true
@@ -139,7 +135,7 @@ export function mountBuilding(canvas, model, labels) {
     camera.updateProjectionMatrix()
     tick()
   }
-  function show(next, id, full, solo) {
+  function show(next, id, full, solo, roof = false) {
     const refit = !current || solo !== isolated || (solo && id !== active)
     current = next
     active = id
@@ -152,6 +148,8 @@ export function mountBuilding(canvas, model, labels) {
     storeys.forEach((layer) => {
       layer.visible = false
     })
+    const last = current.levels.at(-1)
+    axes.visible = last.base > last.elevation
     for (const { floor, base } of current.levels) {
       const layer = storeys.get(floor.id)
       layer.visible = true
@@ -159,9 +157,9 @@ export function mountBuilding(canvas, model, labels) {
       layer.getObjectByName('cutaway').visible = !full
       layer.getObjectByName('full').visible = full
       layer.getObjectByName('slab').material = floor.id === active ? selected : site.slab
+      const cover = layer.getObjectByName('roof')
+      if (cover) cover.visible = roof && full && !solo && !axes.visible
     }
-    const last = current.levels.at(-1)
-    axes.visible = last.base > last.elevation
     axes.scale.y = axes.material.scale = last.base
     // Expanded levels are a diagram. A displaced upper floor should not
     // cast a building-sized shadow across the ground or the floor below.
@@ -324,6 +322,7 @@ export function mountBuilding(canvas, model, labels) {
       controls.dispose()
       cancelAnimationFrame(raf)
       site.dispose()
+      selected.dispose()
       renderer.dispose()
     },
   }

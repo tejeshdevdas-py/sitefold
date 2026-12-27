@@ -58,6 +58,7 @@ private extension CapturedRoom.Object.Category {
         case .refrigerator: .fridge
         case .sink: .sink
         case .sofa: .sofa
+        case .stairs: .stairs
         case .storage: .wardrobe
         case .table: .table
         case .television: .tv

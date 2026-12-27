@@ -178,7 +178,7 @@ function opening(raw, position, lines) {
 // In the object's local coordinates the footprint is an axis-aligned box.
 // Any room boundary through its interior rules it out, including narrow notches
 // that a centre-and-corners test would miss. Flush wall contact is allowed.
-function fitsObject(object, points) {
+export function fitsObject(object, points) {
   if (!inside(object, points)) return false
   const angle = (object.angle * Math.PI) / 180
   const cos = Math.cos(angle),
@@ -267,7 +267,9 @@ export function parseLidar(value, options = {}) {
   if (!validPoly(result.points))
     throw Error('The measured floor does not form a usable room. Check the corners.')
   result.height = ceiling(usable, warnings)
-  const scanned = [...usable, ...(includeObjects ? objects : []), ...(includeOpenings ? openings : [])]
+  // Structural stair footprints still connect levels in an unfurnished import.
+  const fixtures = includeObjects ? objects : objects.filter((o) => o?.type === 'stairs')
+  const scanned = [...usable, ...fixtures, ...(includeOpenings ? openings : [])]
   const lowConfidence = scanned.filter((s) => s?.confidence === 'low').length
   const markers = []
   const uncertainOpenings = new Set()
@@ -304,10 +306,10 @@ export function parseLidar(value, options = {}) {
           '.',
       )
   }
-  if (includeObjects) {
+  if (fixtures.length) {
     let unknown = 0,
       misplaced = 0
-    for (const o of objects) {
+    for (const o of fixtures) {
       if (typeof o?.type !== 'string' || !Object.hasOwn(furniture, o.type)) {
         unknown++
         continue
@@ -323,12 +325,19 @@ export function parseLidar(value, options = {}) {
         continue
       }
       const { x, y } = position(o)
-      const fixture = item(o.type, x, y, heading(o.angle), o.w, o.d)
+      // The captured box supplies a stair axis, but no reliable ascent direction.
+      const swap = o.type === 'stairs' && o.d > o.w
+      const fixture = swap
+        ? item(o.type, x, y, heading(o.angle + 90), o.d, o.w)
+        : item(o.type, x, y, heading(o.angle), o.w, o.d)
+      if (o.type === 'stairs') fixture.stairUncertain = true
       if (fitsObject(fixture, result.points)) {
         result.items.push(fixture)
         if (o.confidence === 'low') markers.push({ x, y, label: furniture[o.type][0] })
       } else misplaced++
     }
+    if (result.items.some((a) => a.type === 'stairs'))
+      warnings.push('Select each staircase on the plan and check that its arrow points upstairs.')
     if (unknown)
       warnings.push('Skipped ' + unknown + ' unrecognized object' + (unknown === 1 ? '' : 's') + '.')
     if (misplaced)

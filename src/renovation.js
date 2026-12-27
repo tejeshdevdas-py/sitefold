@@ -48,7 +48,7 @@ export function copyFloor(source, name, includeFurniture = true) {
   for (const d of dimensions) d.id = uid()
   for (const r of rooms) {
     r.id = uid()
-    if (!includeFurniture) r.items = []
+    if (!includeFurniture) r.items = r.items.filter((a) => a.type === 'stairs')
     for (const a of [...r.items, ...r.openings]) a.id = uid()
   }
   return next

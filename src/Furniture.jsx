@@ -3,8 +3,22 @@ const box = (x, y, w, h, r = 3, fill = '#fffefa') => (
   <rect x={x} y={y} width={w} height={h} rx={r} fill={fill} />
 )
 const circle = (x, y, r, fill = '#fdfcf7') => <circle cx={x} cy={y} r={r} fill={fill} />
-function Shape({ type }) {
+function Shape({ type, uncertain }) {
   switch (type) {
+    case 'stairs':
+      return (
+        <g strokeWidth="0.8" stroke="#69837c">
+          <title>{uncertain ? 'Stairs · check ascent' : 'Stairs · arrow points up'}</title>
+          {box(0, 0, 100, 100, 0, '#f8faf6')}
+          {Array.from({ length: 11 }, (_, i) => (
+            <path key={i} d={'M' + ((i + 1) * 100) / 12 + ' 0v100'} />
+          ))}
+          <g fill={uncertain ? '#af5615' : '#05755e'} stroke="none">
+            <path d="M10 44H76V26L92 50L76 74V56H10Z" />
+            <ellipse cx="10" cy="50" rx="3.5" ry="10" />
+          </g>
+        </g>
+      )
     case 'rug':
       return (
         <>
@@ -193,7 +207,7 @@ export const Furniture = memo(function Furniture({ data: a, selected }) {
         {a.type !== 'rug' && a.type !== 'plant' && (
           <rect x="1" y="3" width="100" height="100" rx="5" stroke="none" fill="#192b3613" />
         )}
-        <Shape type={a.type} />
+        <Shape type={a.type} uncertain={a.stairUncertain} />
       </g>
       {selected && (
         <rect

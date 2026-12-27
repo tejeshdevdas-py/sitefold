@@ -25,7 +25,10 @@ scan.walls = [
 ].map { .init(a: $0.a, b: $0.b, height: 2.6, confidence: .high) }
 let door = Scan.Span(placement(1, 0), width: 0.9)
 scan.openings = [.init(a: door.a, b: door.b, type: .door, confidence: .medium)]
-scan.objects = [.init(placement(3, 2), size: [2, 0.8, 0.9], type: .sofa, confidence: .low)]
+scan.objects = [
+    .init(placement(3, 2), size: [2, 0.8, 0.9], type: .sofa, confidence: .low),
+    .init(placement(2.5, 0.8, verticalEdge: true), size: [1, 2.7, 3.2], type: .stairs, confidence: .high)
+]
 print(try Scan.json(scans: [scan]))
 
 // An adjacent room, separated by a 12 cm partition in the same AR frame.

@@ -34,6 +34,7 @@ export default function Commands({
   inspect,
   switchFloor,
   exportCad,
+  exportBuilding,
   tool,
   onRoom,
 }) {
@@ -44,6 +45,7 @@ export default function Commands({
     ['Plan review', ListChecks, () => open('review'), 'Check geometry and access'],
     ['Scan or trace plan', ScanLine, () => open('capture'), 'Image import'],
     ['LiDAR capture', Scan, () => open('lidar'), 'RoomPlan · scan or import'],
+    ['Align by stairs', Building2, () => open('stairs'), 'Match staircases between floors'],
     ['Measure walls', Ruler, () => open('walk'), 'Measurements'],
     ['Add room', SquarePlus, onRoom, 'R'],
     ['Draw walls', Pentagon, () => tool('wall'), 'W'],
@@ -60,7 +62,10 @@ export default function Commands({
       ? [['Export DXF', DraftingCompass, () => exportCad('dxf'), floor.name]]
       : []),
     ...(project.floors.some((f) => f.rooms.length)
-      ? [['Export IFC', Building2, () => exportCad('ifc'), 'All spaces']]
+      ? [
+          ['Export IFC', Building2, () => exportCad('ifc'), 'All spaces'],
+          ['Export GLB', Building2, exportBuilding, '3D building · all floors'],
+        ]
       : []),
     ['Help & shortcuts', BookOpen, () => open('help'), '?'],
     ...project.floors.flatMap((f) => [

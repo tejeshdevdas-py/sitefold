@@ -195,3 +195,15 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 163. Added alternate layouts and numbered wall pairing. Chrome required confirmation for indistinguishable doors and rejected an excessive slide before accepting a corrected match.
 164. Verified placement against an existing floor without changing its prior rooms, notes or opening identifiers. Undo removes the entire merge. Redo and reload retained the measurements.
 165. Verified import of independent scans, export and re-import of a batch, and offline review of the four-room example. The mobile bridge test also saved the original readings when one of three synthetic rooms failed validation.
+
+## Version 0.6.0
+
+166. Preserved stair measurements from RoomPlan, normalized the long axis and retained stairs on unfurnished imports. Scanned ascent remains unconfirmed until checked on the plan.
+167. Tested placing, reversing, resizing, rotating and assigning stairs on desktop and phone layouts. Confirmed arrows and connection roles survived project backup.
+168. Registered each upper level to its neighbour with rigid rotation and translation. Checked multi-shaft consensus, conflicting arrows, missing connections and symmetrical footprints.
+169. Swept 720 independent orientations of a three-floor fixture. After saving and reopening, 28,800 corresponding corners on the upper floors remained aligned and both stair flights were present.
+170. Added stack and overlay previews with alternate placements. Tested Juniper House in an independent project. Undo restores the original survey positions and Redo restores all three levels.
+171. Cut slots in upper slabs and coverings, added treads and rails at the corresponding rise, then ray-tested the openings. Rejected overlapping slots and flights crossing a concave room boundary.
+172. Reloaded binary glTF models with and without flat covers. Checked the physical elevations and both stair flights after exporting from an isolated floor in exploded view.
+173. Shared repeated fixture meshes and indexed identical vertices. The Juniper House GLB shrank from 7,819,672 to 1,410,660 bytes with 92,726 rendered triangles. The compact model passed Khronos glTF validation with zero errors and zero warnings.
+174. Imported two synthetic LiDAR surveys into separate storeys on a 390 px viewport. The editor required a placement choice for the central staircase before the merge. Verified undo, redo and a roofed GLB export.

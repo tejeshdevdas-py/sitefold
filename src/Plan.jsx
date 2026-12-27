@@ -62,6 +62,7 @@ const hints = {
   measure: 'Mark two points to measure.',
   note: 'Choose a location in a room.',
   hand: 'Drag the plan to pan.',
+  stairs: 'Place the centre of the stair flight inside a room.',
 }
 const tools = [
   ['select', MousePointer2, 'Select (V)'],
@@ -387,7 +388,7 @@ export default function Plan({
       const items = tool === 'rug' ? [a, ...r.items] : [...r.items, a]
       modify({ ...floor, rooms: replace(rooms, { ...r, items }) })
       choose('select')
-      select({ room: r.id, item: a.id })
+      select({ room: r.id, item: a.id }, tool === 'stairs')
       setPrefs({ ...prefs, furniture: true })
     }
   }
@@ -559,7 +560,11 @@ export default function Plan({
           g.r,
           g.r.notes.find((n) => n.id === g.note),
         )
-      else if (tool === 'select') select(g.selection)
+      else if (tool === 'select') {
+        const stairs =
+          g.kind === 'item' && g.r.items.some((a) => a.id === g.selection.item && a.type === 'stairs')
+        select(g.selection, stairs)
+      }
     }
   }
   const m = cam.z / fit,
@@ -614,6 +619,22 @@ export default function Plan({
             {below.rooms.map((r) => (
               <polygon key={r.id} points={asString(r.points)} />
             ))}
+            {below.rooms.flatMap((r) =>
+              r.items
+                .filter((a) => a.type === 'stairs' && a.stairRole !== 'down')
+                .map((a) => (
+                  <g
+                    key={a.id}
+                    transform={'translate(' + a.x + ' ' + a.y + ') rotate(' + a.angle + ')'}
+                  >
+                    <rect x={-a.w / 2} y={-a.d / 2} width={a.w} height={a.d} />
+                    <path
+                      strokeDasharray="none"
+                      d={`M${-a.w * 0.35} 0H${a.w * 0.35}l${-a.w * 0.12} ${-a.d * 0.2}m0 ${a.d * 0.4}L${a.w * 0.35} 0`}
+                    />
+                  </g>
+                )),
+            )}
           </g>
         )}
         {guide && !ghost?.error && (

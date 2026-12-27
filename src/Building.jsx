@@ -1,6 +1,17 @@
 import { download } from './storage.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Camera, Focus, Layers, Maximize, Minus, Plus } from 'lucide-react'
+import {
+  ArrowLeft,
+  Camera,
+  Focus,
+  Layers,
+  Maximize,
+  Minus,
+  Plus,
+  House,
+  Download,
+  Building2,
+} from 'lucide-react'
 import { areaText, factor, lengthText } from './geometry.js'
 import { bounds } from './sceneGeometry.js'
 import { buildingModel, stack } from './building.js'
@@ -55,13 +66,25 @@ function IsoBuilding({ current, IsoFloor, full, surface, active, select }) {
   )
 }
 
-export default function Building({ floors, floor, onFloor, onClose, units, tabs, IsoFloor }) {
+export default function Building({
+  floors,
+  floor,
+  onFloor,
+  onClose,
+  units,
+  tabs,
+  IsoFloor,
+  initiallyStacked,
+  alignStairs,
+  exportBuilding,
+}) {
   const model = useMemo(() => buildingModel(floors), [floors])
   const multi = model.levels.length > 1
-  const [exploded, separate] = useState(multi)
+  const [exploded, separate] = useState(multi && !initiallyStacked)
   const [spacing, setSpacing] = useState(model.gap)
   const [isolated, isolate] = useState(false)
-  const [full, setFull] = useState(false)
+  const [full, setFull] = useState(!!initiallyStacked)
+  const [roof, setRoof] = useState(false)
   const [fallback, setFallback] = useState(false)
   const [error, setError] = useState(false)
   const surface = useRef(),
@@ -94,8 +117,8 @@ export default function Building({ floors, floor, onFloor, onClose, units, tabs,
     }
   }, [model, fallback])
   useEffect(() => {
-    viewer.current?.show(current, active, full, isolated)
-  }, [current, active, full, isolated])
+    viewer.current?.show(current, active, full, isolated, roof && !exploded)
+  }, [current, active, full, isolated, roof, exploded])
   function chooseLayout(explode) {
     if (explode !== exploded) setFull(!explode)
     separate(explode)
@@ -181,6 +204,39 @@ export default function Building({ floors, floor, onFloor, onClose, units, tabs,
       >
         <Camera size={17} />
       </button>
+      <div className="sf-building-actions">
+        <button
+          type="button"
+          aria-label="Align by stairs"
+          title="Align by stairs"
+          onClick={alignStairs}
+        >
+          <Building2 size={16} /> <span>Align by stairs</span>
+        </button>
+        {!fallback && (
+          <button
+            type="button"
+            title={
+              roof && full && !exploded && !isolated ? 'Hide roof' : 'Show roof on stacked building'
+            }
+            aria-label="Roof"
+            aria-pressed={roof && full && !exploded && !isolated}
+            onClick={() => {
+              const show = !(roof && full && !exploded && !isolated)
+              if (show) {
+                chooseLayout(false)
+                setFull(true)
+              }
+              setRoof(show)
+            }}
+          >
+            <House size={16} /> <span>Roof</span>
+          </button>
+        )}
+        <button type="button" aria-label="Export GLB" title="Export GLB" onClick={exportBuilding}>
+          <Download size={16} /> <span>GLB</span>
+        </button>
+      </div>
       {error && (
         <div className="sf-scene-error" role="alert">
           Could not save this view. Try a smaller window.

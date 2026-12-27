@@ -24,7 +24,7 @@ struct Scan: Encodable {
     enum Confidence: String, Encodable { case low, medium, high }
     enum OpeningType: String, Encodable { case door, window, passage }
     enum FixtureType: String, Encodable {
-        case bath, bed, chair, stove, fridge, sink, sofa, wardrobe, table, tv, toilet, unknown
+        case bath, bed, chair, stove, fridge, sink, sofa, stairs, wardrobe, table, tv, toilet, unknown
     }
 
     struct Point: Encodable {
@@ -67,6 +67,8 @@ struct Scan: Encodable {
             let center = Point(.zero, in: transform)
             x = center.x
             y = center.y
+            // Preserve the measured box. The editor chooses the longer horizontal
+            // axis for stairs, then asks the user which end is higher.
             w = size.x
             d = size.z
             let axis = transform.0

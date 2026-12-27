@@ -330,8 +330,17 @@ function Viewer({ rooms, units, onClose, mode, change }) {
   )
 }
 
-export default function Scene({ floor, units, onClose, project, onFloor }) {
-  const [mode, change] = useState(floor.rooms.length ? 'Dollhouse' : 'Building')
+export default function Scene({
+  floor,
+  units,
+  onClose,
+  project,
+  onFloor,
+  building,
+  alignStairs,
+  exportBuilding,
+}) {
+  const [mode, change] = useState(floor.rooms.length && !building ? 'Dollhouse' : 'Building')
   const floors = useMemo(() => project?.floors ?? [floor], [project?.floors, floor])
   const selected = floor.rooms.length ? floor : floors.find((f) => f.rooms.length)
   if (!selected)
@@ -354,6 +363,9 @@ export default function Scene({ floor, units, onClose, project, onFloor }) {
         }
       >
         <Building
+          initiallyStacked={building}
+          alignStairs={alignStairs}
+          exportBuilding={exportBuilding}
           floors={floors}
           floor={selected}
           units={units}

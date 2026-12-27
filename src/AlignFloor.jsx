@@ -18,7 +18,7 @@ const positions = [
   'Bottom right',
 ]
 
-export default function AlignFloor({ project, floor, units, apply, close }) {
+export default function AlignFloor({ project, floor, units, apply, close, stairs }) {
   const others = project.floors.filter((f) => f.id !== floor.id && f.rooms.length)
   const [ref, setRef] = useState(others.at(-1)?.id)
   const target = others.find((f) => f.id === ref)
@@ -77,6 +77,9 @@ export default function AlignFloor({ project, floor, units, apply, close }) {
           </div>
         </div>
         <div className="sf-align-options">
+          <button type="button" className="sf-link" onClick={stairs}>
+            Auto-align by stairs
+          </button>
           <label>
             Reference floor
             <select

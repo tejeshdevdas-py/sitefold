@@ -385,9 +385,29 @@
   cursor: default;
   opacity: 0.5;
 }
+.sf-building-actions {
+  position: absolute;
+  top: 66px;
+  left: 16px;
+  display: flex;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 3px;
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+.sf-building-actions button {
+  padding-inline: 9px;
+  min-height: 30px;
+  font-size: 12px;
+  border: 0;
+  border-radius: 7px;
+  box-shadow: none;
+}
 .sf-building-note {
   position: absolute;
-  top: 70px;
+  top: 109px;
   left: 50%;
   transform: translateX(-50%);
   color: #577066;
@@ -428,6 +448,23 @@
   }
 }
 @container (max-width:689px) {
+  .sf-building-actions {
+    top: 58px;
+    left: 10px;
+    gap: 2px;
+  }
+  .sf-building-actions button {
+    padding-inline: 7px;
+    min-height: 32px;
+  }
+  .sf-building-actions button:not(:first-child) span {
+    display: none;
+  }
+  .sf-building-note {
+    font-size: 10px;
+    top: 99px;
+    width: 100%;
+  }
   .sf-building .sf-storey {
     left: 7px;
     width: 32px;
@@ -467,6 +504,12 @@
   }
 }
 @media (max-height: 500px) {
+  .sf-building-actions {
+    top: 50px;
+  }
+  .sf-building-actions button span {
+    display: none;
+  }
   .sf-building-dock {
     bottom: 4px;
     padding: 3px;

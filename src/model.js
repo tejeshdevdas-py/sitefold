@@ -15,6 +15,7 @@ export const types = {
   other: ['Room', '#f2e7dc'],
 }
 export const furniture = {
+  stairs: ['Stairs', 3.2, 1],
   sofa: ['Sofa', 2.45, 0.94],
   bed: ['Bed', 1.8, 2.1],
   dining: ['Dining set', 2.2, 1.9],
@@ -225,6 +226,7 @@ function readFloor(f, ids, snapshot = false) {
   if (f.underlay && !snapshot) {
     const u = f.underlay
     floor.underlay = { ...point(u), src: image(u.src), w: number(u.w, 0.01), h: number(u.h, 0.01) }
+    if (u.angle != null) floor.underlay.angle = number(u.angle)
     if (u.hidden === true) floor.underlay.hidden = true
   }
   for (const v of array(f.rooms, 500)) {
@@ -240,7 +242,7 @@ function readFloor(f, ids, snapshot = false) {
     r.items = array(v.items, 500).map((a) => {
       if (typeof a.type !== 'string' || !Object.hasOwn(furniture, a.type))
         throw Error('Invalid fixture')
-      return {
+      const fixture = {
         id: id(a.id),
         type: a.type,
         ...point(a),
@@ -248,6 +250,17 @@ function readFloor(f, ids, snapshot = false) {
         d: number(a.d, 0.01),
         angle: number(a.angle),
       }
+      if (a.type === 'stairs') {
+        if (a.stairRole != null) {
+          if (!['up', 'down', 'both'].includes(a.stairRole)) throw Error('Invalid stair connection')
+          fixture.stairRole = a.stairRole
+        }
+        if (a.stairUncertain != null) {
+          if (typeof a.stairUncertain !== 'boolean') throw Error('Invalid stair direction')
+          fixture.stairUncertain = a.stairUncertain
+        }
+      }
+      return fixture
     })
     r.notes = snapshot
       ? []

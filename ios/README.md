@@ -48,6 +48,14 @@ Independent files have no common origin. A matching door can be coincidental, es
 - Opening endpoints are matched to a parallel wall within 15 cm. Hinge directions and sill heights are not measured by this importer. Furniture uses rectangular footprints and the nearest available catalogue type. Unrecognized or misplaced objects are skipped with a notice. Amber marks indicate low [classification confidence](https://developer.apple.com/documentation/roomplan/capturedroom/confidence), not a physical error bound.
 - Check important dimensions, door swings, furniture orientations and the placement of adjacent rooms against the site before relying on estimates. A scan is a planning aid.
 
+## Join storeys
+
+Finish the current capture before changing storeys. Scan the next storey in a new session and add it as **New floor** in the same project. The native adapter preserves [RoomPlan stair objects](https://developer.apple.com/documentation/roomplan/capturedroom/object/category-swift.enum/stairs) even when furniture is unchecked in the editor. It uses the long axis of the measured box as the run. Check the direction in the stair inspector. Use **Reverse arrow** if necessary, then **Confirm ascent**. Both plans should show the same uphill direction.
+
+If only one level detected the staircase, mark its full footprint on the other plan using **Add furniture → Stairs**. From the project menu choose **Align by stairs**, review the overlays and tap **Align and build**. Use **Export → 3D building · GLB** to save or share the model with the native share sheet. Check the 32 MiB share limit for larger exports.
+
+For a field check, measure two connected storeys independently. Scan from different compass bearings. Compare the resulting outer corners, storey elevations and stair cutout with reference measurements. Check a centred staircase in a symmetrical hall and a landing with separate incoming and outgoing flights. The simulator tests synthetic data. Live stair detection and sensor accuracy still require hardware testing.
+
 ## Verification
 
 Both Linux and macOS compile `Scan.swift` with `Tests/main.swift` and pipe a synthetic rotated room into the production JavaScript importer in `Tests/check.mjs`. The macOS workflow also builds an unsigned iOS app and runs `EditorUITests` on an iPhone simulator. Use **Product → Test** with a clean simulator to exercise the embedded editor and the unsupported-device message. The browser test in `scripts/lidar.mjs` substitutes a camera response to exercise the editor and native file exchange. A simulator cannot establish physical scan accuracy.

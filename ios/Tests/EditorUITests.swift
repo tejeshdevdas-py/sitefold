@@ -12,7 +12,8 @@ final class EditorUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 25))
 
         let entry = editor.buttons.matching(NSPredicate(format: "label CONTAINS %@", "LiDAR capture"))
-        XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 25))
+        // A newly booted simulator can spend several seconds starting its WebKit process.
+        XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 60))
         let visible = entry.allElementsBoundByIndex
         try XCTUnwrap(visible.first { $0.isHittable }).tap()
         let scan = editor.buttons["Scan with LiDAR"].firstMatch
@@ -38,6 +39,19 @@ final class EditorUITests: XCTestCase {
         XCTAssertTrue(merge.waitForNonExistence(timeout: 15))
         editor.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 10))
+        editor.buttons["My project"].firstMatch.tap()
+        let stairs = editor.buttons["Align by stairs"].firstMatch
+        XCTAssertTrue(stairs.waitForExistence(timeout: 15))
+        stairs.tap()
+        let demo = editor.buttons["Try three floors"].firstMatch
+        XCTAssertTrue(demo.waitForExistence(timeout: 15))
+        demo.tap()
+        let build = editor.buttons["Align and build"].firstMatch
+        XCTAssertTrue(build.waitForExistence(timeout: 15))
+        build.tap()
+        XCTAssertTrue(editor.buttons["Stacked"].firstMatch.waitForExistence(timeout: 45))
+        editor.buttons["Export GLB"].firstMatch.tap()
+        XCTAssertTrue(editor.buttons["Download GLB"].firstMatch.waitForExistence(timeout: 20))
         #else
         throw XCTSkip("Use a fresh iPhone simulator. Test physical scans separately.")
         #endif

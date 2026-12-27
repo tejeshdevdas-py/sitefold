@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { furnish, kit } from './furniture.js'
 import { roomFinish } from './finishes.js'
+import { stairFlight } from './stairFlight.js'
 
 function canvasTexture(size, paint) {
   const tile = document.createElement('canvas')
@@ -117,7 +118,10 @@ function buildWalls(walls, cutaway) {
     }
   }
   const mesh = batch.finish()
-  if (mesh) root.add(mesh)
+  if (mesh) {
+    mesh.name = 'Walls and trim'
+    root.add(mesh)
+  }
   if (panes.length) {
     const glass = new T.MeshStandardMaterial({
       color: '#b2e0ea',
@@ -128,7 +132,9 @@ function buildWalls(walls, cutaway) {
       forceSinglePass: true,
       depthWrite: false,
     })
-    root.add(new T.Mesh(mergeGeometries(panes), glass))
+    const windows = new T.Mesh(mergeGeometries(panes), glass)
+    windows.name = 'Windows'
+    root.add(windows)
   }
   return root
 }
@@ -216,16 +222,37 @@ export function createSite(extent, height = 0) {
   }
 }
 
-export function buildStorey(rooms, walls, site, includeCeilings = true) {
+const vertices = (points) => points.map((p) => new T.Vector2(p.x, -p.y))
+function outline(room, slots) {
+  const shape = new T.Shape(vertices(room.points))
+  for (const item of room.items || []) {
+    const hole = slots.get(item.id)
+    if (hole) shape.holes.push(new T.Path(vertices(hole).reverse()))
+  }
+  return shape
+}
+
+export function buildStorey(
+  rooms,
+  walls,
+  site,
+  includeCeilings = true,
+  { level, roof = true, interactive = true } = {},
+) {
   const group = new T.Group()
   const shadows = []
   const slabs = []
+  const caps = []
   const ceilings = new T.Group()
-  const furniture = kit()
+  const furniture = new T.Group()
+  const batch = site.fixture ? null : kit()
+  const incoming = new Map(level?.landings.map((l) => [l.upperItemId, l.hole]))
+  const outgoing = new Map(level?.stairs.map((l) => [l.lowerItemId, l.hole]))
   for (const room of rooms) {
-    const shape = new T.Shape(room.points.map((p) => new T.Vector2(p.x, -p.y)))
+    const shape = outline(room, incoming)
     const surface = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2)
     const floor = new T.Mesh(surface, site.surface(room))
+    floor.name = 'Floor · ' + surfaceFinish(room)
     floor.receiveShadow = true
     slabs.push(
       new T.ExtrudeGeometry(shape, { depth: 0.135, bevelEnabled: false })
@@ -238,9 +265,20 @@ export function buildStorey(rooms, walls, site, includeCeilings = true) {
       roof.position.y = room.height
       ceilings.add(roof)
     }
+    if (level && roof && room.kind !== 'balcony') {
+      // Recess the flat roof below the wall coping. Lower storeys can extend
+      // past an upper slab, so cover setbacks while keeping stair shafts open.
+      caps.push(
+        new T.ShapeGeometry(outline(room, outgoing))
+          .rotateX(-Math.PI / 2)
+          .translate(0, room.height - 0.02, 0),
+      )
+    }
     for (const item of room.items || []) {
-      furnish(furniture, item, room.height || 2.6)
-      if (item.type === 'rug') continue
+      if (incoming.has(item.id) || outgoing.has(item.id)) continue
+      if (batch) furnish(batch, item, room.height || 2.6)
+      else furniture.add(site.fixture(item, room.height))
+      if (!site.contact || item.type === 'rug') continue
       shadows.push(
         new T.PlaneGeometry(item.w * 1.58, item.d * 1.58)
           .rotateX(-Math.PI / 2)
@@ -254,15 +292,50 @@ export function buildStorey(rooms, walls, site, includeCeilings = true) {
   base.name = 'slab'
   group.add(base)
   if (shadows.length) group.add(new T.Mesh(mergeGeometries(shadows), site.contact))
-  const items = furniture.finish()
-  if (items) group.add(items)
-  const low = buildWalls(walls, true)
+  const items = batch?.finish()
+  if (items) furniture.add(items)
+  if (furniture.children.length) {
+    furniture.name = 'Furniture'
+    group.add(furniture)
+  }
+  for (const link of level?.stairs || []) group.add(stairFlight(link.flight, level.height))
+  if (caps.length) {
+    const cover = new T.Mesh(
+      mergeGeometries(caps),
+      new T.MeshStandardMaterial({ color: '#78827e', side: T.DoubleSide }),
+    )
+    cover.name = 'roof'
+    cover.castShadow = cover.receiveShadow = true
+    group.add(cover)
+  }
+  if (interactive) {
+    const low = buildWalls(walls, true)
+    low.name = 'cutaway'
+    group.add(low)
+  }
   const high = buildWalls(walls, false)
-  low.name = 'cutaway'
   high.name = 'full'
-  ceilings.name = 'ceilings'
-  group.add(low, high, ceilings)
+  group.add(high)
+  if (!level) {
+    ceilings.name = 'ceilings'
+    group.add(ceilings)
+  }
   return group
+}
+
+// Identical storeys share the same geometry and materials, including on disk.
+export function buildLevels(model, site, options) {
+  const templates = new Map()
+  return model.levels.map((level) => {
+    const { floor, model: geometry, index, elevation } = level
+    const layer =
+      templates.get(geometry)?.clone() ??
+      buildStorey(floor.rooms, geometry.walls, site, false, { level, ...options })
+    if (!templates.has(geometry)) templates.set(geometry, layer)
+    layer.position.y = elevation
+    layer.name = 'Level ' + String(index + 1).padStart(2, '0')
+    return layer
+  })
 }
 
 export function buildWorld(rooms, walls, extent) {

@@ -13,6 +13,9 @@ import {
   Layers,
   ArrowUp,
   ArrowDown,
+  ArrowUpRight,
+  ArrowRightLeft,
+  Check,
   Move,
   ListChecks,
   ChevronDown,
@@ -30,6 +33,7 @@ import {
 } from 'lucide-react'
 import { Icon, Menu, Choice, Field } from './ui.jsx'
 import { types, furniture } from './model.js'
+import { fitsObject } from './lidar.js'
 import { area, areaText, bounds, wallArea, lengthText, perimeter, dist } from './geometry.js'
 import { scaleRoom, replace } from './operations.js'
 import { WallEditor, WallPicker } from './WallEditor.jsx'
@@ -84,6 +88,9 @@ export function FloorMenu({ project, floor, switchFloor, open, removeFloor, plac
             onClick={call(() => open('copyFloor'))}
           >
             Duplicate floor
+          </Choice>
+          <Choice icon={ArrowUpRight} onClick={call(() => open('stairs'))}>
+            Align by stairs
           </Choice>
           {project.floors.length > 1 && (
             <>
@@ -142,6 +149,7 @@ export function Sidebar(props) {
   const rooms = floor.rooms,
     r = rooms.find((a) => a.id === sel.room),
     item = r?.items.find((i) => i.id === sel.item),
+    stairs = item?.type === 'stairs',
     o = r?.openings.find((i) => i.id === sel.opening),
     dim = floor.dimensions.find((d) => d.id === sel.dim)
   const total = rooms.reduce((s, r) => s + area(r.points), 0)
@@ -261,23 +269,98 @@ export function Sidebar(props) {
             <p>{lengthText(dist(dim.a, dim.b), units)}</p>
           ) : item ? (
             <>
+              {stairs && (
+                <label>
+                  Stair connection
+                  <select
+                    value={item.stairRole ?? 'both'}
+                    onChange={(e) => obj({ stairRole: e.target.value })}
+                  >
+                    <option value="both">Above and below</option>
+                    <option value="up">To floor above</option>
+                    <option value="down">From floor below</option>
+                  </select>
+                </label>
+              )}
               <div className="sf-pair">
-                <Field label="Width" unit={units} value={item.w} onChange={(w) => obj({ w })} />
-                <Field label="Depth" unit={units} value={item.d} onChange={(d) => obj({ d })} />
+                <Field
+                  label={stairs ? 'Run' : 'Width'}
+                  unit={units}
+                  value={item.w}
+                  onChange={(w) => obj({ w })}
+                />
+                <Field
+                  label={stairs ? 'Width' : 'Depth'}
+                  unit={units}
+                  value={item.d}
+                  onChange={(d) => obj({ d })}
+                />
               </div>
-              <Field
-                label="Rotation"
-                unit="deg"
-                value={item.angle}
-                min={-360}
-                max={360}
-                onChange={(angle) => obj({ angle })}
-              />
+              <div style={stairs ? { display: 'flex', alignItems: 'center', gap: 12 } : undefined}>
+                <Field
+                  label="Rotation"
+                  unit="deg"
+                  value={item.angle}
+                  min={-360}
+                  max={360}
+                  onChange={(angle) => obj({ angle })}
+                />
+                {stairs && (
+                  <svg
+                    width="60"
+                    height="60"
+                    viewBox="-30 -30 60 60"
+                    style={{ flex: 'none' }}
+                    role="img"
+                    aria-label={'Ascent at ' + Math.round(item.angle) + ' degrees clockwise from right'}
+                  >
+                    <circle r="29" fill="#f3f6f5" stroke="#d6dddf" />
+                    <path d="M0 -29v5M29 0h-5M0 29v-5M-29 0h5" stroke="#879b99" />
+                    <g
+                      transform={'rotate(' + item.angle + ')'}
+                      fill={item.stairUncertain ? '#af5615' : '#05755e'}
+                    >
+                      <circle cx="-16" r="3.5" />
+                      <path d="M-16 -2H8V-8L21 0L8 8V2H-16Z" />
+                    </g>
+                  </svg>
+                )}
+              </div>
               <button className="sf-secondary" onClick={() => obj({ angle: (item.angle + 90) % 360 })}>
                 <RotateCw size={17} />
                 Rotate 90°
               </button>
-              <p>Drag on the plan to reposition.</p>
+              {stairs ? (
+                <>
+                  <button
+                    className="sf-secondary"
+                    onClick={() => obj({ angle: (item.angle + 180) % 360 })}
+                  >
+                    <ArrowRightLeft size={17} />
+                    Reverse arrow
+                  </button>
+                  <p>
+                    {item.stairUncertain && 'Check the scanned direction. '}
+                    Drag the marker to the centre of the flight. Point the arrow upstairs on both
+                    floors.
+                  </p>
+                  {!fitsObject(item, r.points) && (
+                    <p role="alert">
+                      This staircase crosses a wall. Move or resize it to fit the room.
+                    </p>
+                  )}
+                  {item.stairUncertain && (
+                    <button className="sf-primary" onClick={() => obj({ stairUncertain: false })}>
+                      <Check size={17} /> Confirm ascent
+                    </button>
+                  )}
+                  <button className="sf-link" onClick={() => open('stairs')}>
+                    <ArrowUpRight size={17} /> Align by stairs
+                  </button>
+                </>
+              ) : (
+                <p>Drag on the plan to reposition.</p>
+              )}
             </>
           ) : o ? (
             <>

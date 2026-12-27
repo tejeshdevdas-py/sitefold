@@ -63,29 +63,32 @@ const RoomLayer = memo(function RoomLayer({ r, active, style, prefix }) {
     </g>
   )
 })
-const Contents = memo(function Contents({ r, selected, shadows }) {
+const Contents = memo(function Contents({ r, selected, shadows, furniture }) {
   return (
     <g data-room={r.id}>
-      {r.items.map((a) => (
-        <g key={a.id} data-item={a.id}>
-          {shadows && !['rug', 'plant', 'dining'].includes(a.type) && (
-            <rect
-              x={-a.w / 2}
-              y={-a.d / 2}
-              width={a.w}
-              height={a.d}
-              rx=".07"
-              fill="#36270f"
-              opacity=".12"
-              pointerEvents="none"
-              transform={
-                'translate(' + (a.x + 0.035) + ' ' + (a.y + 0.048) + ') rotate(' + a.angle + ')'
-              }
-            />
-          )}
-          <Furniture data={a} selected={a.id === selected} />
-        </g>
-      ))}
+      {r.items.map(
+        (a) =>
+          (furniture || a.type === 'stairs') && (
+            <g key={a.id} data-item={a.id}>
+              {shadows && !['rug', 'plant', 'dining'].includes(a.type) && (
+                <rect
+                  x={-a.w / 2}
+                  y={-a.d / 2}
+                  width={a.w}
+                  height={a.d}
+                  rx=".07"
+                  fill="#36270f"
+                  opacity=".12"
+                  pointerEvents="none"
+                  transform={
+                    'translate(' + (a.x + 0.035) + ' ' + (a.y + 0.048) + ') rotate(' + a.angle + ')'
+                  }
+                />
+              )}
+              <Furniture data={a} selected={a.id === selected} />
+            </g>
+          ),
+      )}
     </g>
   )
 })
@@ -274,6 +277,7 @@ export const Drawing = memo(function Drawing({
           y={u.y}
           width={u.w}
           height={u.h}
+          transform={u.angle ? 'rotate(' + u.angle + ' ' + u.x + ' ' + u.y + ')' : undefined}
           opacity=".58"
           pointerEvents="none"
         />
@@ -283,15 +287,15 @@ export const Drawing = memo(function Drawing({
           <RoomLayer key={r.id} r={r} active={active === r} style={style} prefix={prefix} />
         ))}
       </g>
-      {prefs.furniture &&
-        rooms.map((r) => (
-          <Contents
-            key={r.id}
-            r={r}
-            shadows={style === 'finishes'}
-            selected={active === r ? sel.item : null}
-          />
-        ))}
+      {rooms.map((r) => (
+        <Contents
+          key={r.id}
+          r={r}
+          furniture={prefs.furniture}
+          shadows={style === 'finishes'}
+          selected={active === r ? sel.item : null}
+        />
+      ))}
       {rooms.map((r) => (
         <Walls key={r.id} r={r} />
       ))}

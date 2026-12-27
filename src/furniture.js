@@ -111,6 +111,29 @@ export function furnish(batch, item, ceiling) {
   }
 
   switch (type) {
+    case 'stairs': {
+      // Single-floor previews use a flat inlay until a second level is linked.
+      const ink = item.stairUncertain ? clay : teal
+      box(walnut, w, 0.024, d, 0, 0.012, 0)
+      for (let i = 0; i < 12; i++)
+        box(birch, w * 0.078, 0.012, d * 0.96, w * ((i + 0.5) / 12 - 0.5), 0.03, 0)
+      box(ink, w * 0.78, 0.006, d * 0.07, 0, 0.039, 0)
+      const angle = Math.atan2(0.2 * d, 0.12 * w)
+      for (const sign of sides)
+        box(
+          ink,
+          Math.hypot(w * 0.12, d * 0.2),
+          0.006,
+          d * 0.07,
+          w * 0.33,
+          0.04,
+          sign * d * 0.1,
+          0,
+          0,
+          sign * angle,
+        )
+      break
+    }
     case 'rug':
       box('#b88a69', w, 0.013, d, 0, 0.007, 0)
       box('#e2c6a9', w * 0.96, 0.008, d * 0.955, 0, 0.015, 0)
