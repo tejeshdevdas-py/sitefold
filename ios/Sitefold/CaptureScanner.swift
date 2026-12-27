@@ -180,6 +180,7 @@ private struct CaptureSurface: UIViewRepresentable {
 
 /// One delegate per attempt. RoomPlan owns post-processing. The session
 /// delegate reports lifecycle events only and never builds a second room.
+@objc(SitefoldScanAttempt)
 private final class ScanAttempt: NSObject, RoomCaptureViewDelegate, RoomCaptureSessionDelegate {
     enum Event {
         case started, ended
