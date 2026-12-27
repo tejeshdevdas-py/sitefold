@@ -194,6 +194,7 @@ private final class ScanAttempt: NSObject, RoomCaptureViewDelegate, RoomCaptureS
     private let receive: @MainActor (ScanAttempt, Event) -> Void
     private let lock = NSLock()
     private var processNextResult = false
+    private var decided = false
 
     init(receive: @escaping @MainActor (ScanAttempt, Event) -> Void) {
         self.receive = receive
@@ -260,15 +261,21 @@ private final class ScanAttempt: NSObject, RoomCaptureViewDelegate, RoomCaptureS
 
     func captureView(shouldPresent roomDataForProcessing: CapturedRoomData, error: Error?) -> Bool {
         // This synchronous decision can't wait for an asynchronous main-actor hop.
-        let requested = lock.withLock {
-            defer { processNextResult = false }
+        let requested: Bool? = lock.withLock {
+            guard !decided else { return nil }
+            decided = true
             return processNextResult
         }
+        guard let requested else { return false }
         if let error {
             send(.failed(error.localizedDescription))
             return false
         }
-        if !requested { send(.ended) }
+        // A Finish tap can arrive before the main actor receives the early end.
+        // Returning false means there will be no processed result to wait for.
+        if !requested {
+            send(.failed("The scan ended early. Try again in a well-lit room."))
+        }
         return requested
     }
 

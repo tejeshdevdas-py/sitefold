@@ -32,6 +32,6 @@ This is developer source. The ZIP cannot be installed directly on a phone. There
 
 ## Verification
 
-The macOS workflow compiles `Scan.swift` with `Tests/main.swift`. It pipes a synthetic rotated room into the production JavaScript importer in `Tests/check.mjs`, then builds for an unsigned iOS destination and the simulator. The browser test in `scripts/lidar.mjs` substitutes a camera response to exercise the editor and native file exchange. A simulator cannot establish physical scan accuracy.
+Both Linux and macOS compile `Scan.swift` with `Tests/main.swift` and pipe a synthetic rotated room into the production JavaScript importer in `Tests/check.mjs`. The macOS workflow also builds an unsigned iOS app and runs `EditorUITests` on an iPhone simulator. Use **Product → Test** with a clean simulator to exercise the embedded editor and the unsupported-device message. The browser test in `scripts/lidar.mjs` substitutes a camera response to exercise the editor and native file exchange. A simulator cannot establish physical scan accuracy.
 
 For a hardware check, use a measured asymmetric room. Capture a known door, a window and an off-centre object. Compare the projected dimensions and their left/right placement with the room. Test camera denial, cancellation, backgrounding and retry. Repeat offline, save the scan, import it on a second device and compare the room after reopening a project backup. Document the device, OS version and measured differences without sharing private floor plans.

@@ -170,3 +170,16 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 144. Added project review for placement, door swings, wall alignment, opening junctions and connectivity. A Chrome test followed the bathroom sink conflict directly to the door inspector.
 145. Added keyboard search, room focus and a draggable overview. Searching for the guest room switches to the correct storey and selects that room.
 146. Deferred comparison, review and whole-building code. With the local server stopped, the hosted browser test opened all three views along with CAD export, the original 3D view and estimates.
+
+## Version 0.4.0
+
+147. Added native iPhone and iPad capture with a device capability check, explicit camera permission and a new RoomPlan session per attempt. A physical room scan remains a separate hardware check.
+148. Converted processed RoomPlan geometry into a metric scan without camera imagery. Swift generated a 90° rotated synthetic room and the JavaScript importer recovered its 15 m² area, 2.6 m height, door position and sofa heading.
+149. Accepted concave floor polygons and reconstructed single closed wall loops with gaps of at most 6 cm. Tests reject ambiguous corners and disconnected rooms.
+150. Applied the same rigid transformation to the outline, openings and furniture. Rotation tests cover 25 angles using both floor polygons and wall endpoints.
+151. Projected openings onto nearby parallel walls and checked furniture footprints against concave edges. Tests include overlapping openings, a narrow notch and invalid object data.
+152. Added room review with confidence markers, wall lengths, measurement units and import filters. The sample flags a chair. Removing furniture also removes its warning.
+153. Added portable scan files and native sharing. Chrome saved and reopened a named JSON scan, rejected malformed and oversized files and validated project backups after placement.
+154. Kept independent room scans separate until positioned by the user. Browser checks cover current-floor placement, new floors and new projects, including undo and redo.
+155. Changed save feedback to show pending writes immediately. The scan test reloads the project after redo and compares the stored room and identifiers.
+156. Cached the LiDAR review module for offline use. The browser test closes the local server before opening the scanner interface and viewing the sample.
