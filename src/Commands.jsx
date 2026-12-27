@@ -5,6 +5,7 @@ import {
   MousePointer2,
   Ruler,
   ScanLine,
+  Scan,
   Pentagon,
   FolderPlus,
   ListChecks,
@@ -42,6 +43,7 @@ export default function Commands({
   const commands = [
     ['Plan review', ListChecks, () => open('review'), 'Check geometry and access'],
     ['Scan or trace plan', ScanLine, () => open('capture'), 'Image import'],
+    ['LiDAR capture', Scan, () => open('lidar'), 'RoomPlan · scan or import'],
     ['Measure walls', Ruler, () => open('walk'), 'Measurements'],
     ['Add room', SquarePlus, onRoom, 'R'],
     ['Draw walls', Pentagon, () => tool('wall'), 'W'],

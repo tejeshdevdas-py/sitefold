@@ -1,3 +1,4 @@
+import { download } from './storage.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Camera, Focus, Layers, Maximize, Minus, Plus } from 'lucide-react'
 import { areaText, factor, lengthText } from './geometry.js'
@@ -111,11 +112,7 @@ export default function Building({ floors, floor, onFloor, onClose, units, tabs,
     try {
       const blob = await (fallback ? svgSnapshot(surface.current) : viewer.current?.snapshot())
       if (!blob) throw Error('Empty image')
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = 'sitefold-building.png'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+      download(blob, 'sitefold-building.png')
     } catch {
       setError(true)
     }

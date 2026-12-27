@@ -262,13 +262,13 @@ export function parseLidar(value, options = {}) {
   result.height = ceiling(usable, warnings)
   const scanned = [...usable, ...(includeObjects ? objects : []), ...(includeOpenings ? openings : [])]
   const lowConfidence = scanned.filter((s) => s?.confidence === 'low').length
+  const markers = []
+  for (const w of usable) {
+    if (w.confidence === 'low') markers.push({ ...position(mix(w.a, w.b, 0.5)), label: 'Wall' })
+  }
   if (lowConfidence)
     warnings.push(
-      'Review ' +
-        lowConfidence +
-        ' low-confidence measurement' +
-        (lowConfidence === 1 ? '' : 's') +
-        '.',
+      'Review ' + lowConfidence + ' low-confidence detection' + (lowConfidence === 1 ? '' : 's') + '.',
     )
 
   if (includeOpenings) {
@@ -279,7 +279,11 @@ export function parseLidar(value, options = {}) {
     )
     for (const raw of ranked) {
       const o = opening(raw, position, lines)
-      if (o && fitsOpening(result, o, [result])) result.openings.push(o)
+      if (o && fitsOpening(result, o, [result])) {
+        result.openings.push(o)
+        if (raw.confidence === 'low')
+          markers.push({ ...position(mix(raw.a, raw.b, 0.5)), label: raw.type })
+      }
     }
     const skipped = openings.length - result.openings.length
     if (skipped)
@@ -311,8 +315,10 @@ export function parseLidar(value, options = {}) {
       }
       const { x, y } = position(o)
       const fixture = item(o.type, x, y, heading(o.angle), o.w, o.d)
-      if (fitsObject(fixture, result.points)) result.items.push(fixture)
-      else misplaced++
+      if (fitsObject(fixture, result.points)) {
+        result.items.push(fixture)
+        if (o.confidence === 'low') markers.push({ x, y, label: furniture[o.type][0] })
+      } else misplaced++
     }
     if (unknown)
       warnings.push('Skipped ' + unknown + ' unrecognized object' + (unknown === 1 ? '' : 's') + '.')
@@ -325,5 +331,5 @@ export function parseLidar(value, options = {}) {
           ' with invalid dimensions, position or orientation.',
       )
   }
-  return { room: result, warnings, source, lowConfidence }
+  return { room: result, warnings, source, lowConfidence, markers }
 }

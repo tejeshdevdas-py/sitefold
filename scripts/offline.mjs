@@ -55,7 +55,7 @@ try {
   assert.ok(cached.hasDocument)
   assert.ok(cached.assets.some((path) => path.includes('/Scene-')))
   assert.ok(cached.assets.some((path) => path.includes('/cad-')))
-  for (const component of ['Building', 'Compare', 'PlanReview']) {
+  for (const component of ['Building', 'Compare', 'PlanReview', 'Lidar']) {
     assert.ok(cached.assets.some((path) => path.includes('/' + component + '-')))
   }
   console.log('Controller and cache ready', cached)
@@ -77,6 +77,12 @@ try {
   await page.getByRole('button', { name: '3D view', exact: true }).click()
   await page.locator('.sf-scene canvas, .sf-scene-iso').waitFor()
   console.log('Passed offline first-visit module load')
+  await page.getByRole('button', { name: 'Floor plan', exact: true }).click()
+  await page.locator('.sf-drawer').getByRole('button', { name: 'LiDAR capture' }).click()
+  await page.getByRole('button', { name: 'Try a sample scan' }).click()
+  await page.locator('.sf-scan-plan').waitFor()
+  await page.keyboard.press('Escape')
+  console.log('Passed offline LiDAR review')
   const response = await page.reload()
   assert.ok(response.fromServiceWorker(), 'offline navigation came from the worker')
   await page.locator('.sf-board').waitFor()

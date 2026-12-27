@@ -19,6 +19,7 @@ import {
   Image,
   FileJson,
   ScanLine,
+  Scan,
   ClipboardList,
   Calculator,
   Check,
@@ -37,6 +38,7 @@ import { copyFloor, exampleProject, reorderFloor, restoreLayout, snapshot } from
 import { replace, roomError, attach } from './operations.js'
 import { furnishRooms } from './layout.js'
 import { projects, persist, download, fetchProject } from './storage.js'
+import { nativeScanner } from './native.js'
 import { Icon, Modal, Menu, Choice } from './ui.jsx'
 import { Sidebar } from './Sidebar.jsx'
 import { Notes, Report, Plate, exportGraphic, NoteEditor } from './Reports.jsx'
@@ -44,6 +46,7 @@ import Plan from './Plan.jsx'
 const Scene = lazy(() => import('./Scene.jsx'))
 const Compare = lazy(() => import('./Compare.jsx'))
 const PlanReview = lazy(() => import('./PlanReview.jsx'))
+const Lidar = lazy(() => import('./Lidar.jsx'))
 import AlignFloor from './AlignFloor.jsx'
 import Commands from './Commands.jsx'
 import Estimate from './Estimate.jsx'
@@ -222,6 +225,36 @@ function App({ initial, library, storageOK }) {
     reset()
     setSel({ room: copy.id })
   }
+  function addScan(r, destination) {
+    const here = destination === 'current'
+    if (here && floor.rooms.length >= 500) return 'This floor is full. Select another destination.'
+    if (destination === 'level' && project.floors.length >= 50)
+      return 'This project has reached 50 floors.'
+    // Independent RoomPlan sessions have unrelated origins. Leave a visible gap
+    // so doors never join existing walls until the room is positioned by hand.
+    const next = here && floor.rooms.length ? move(attach(r, floor.rooms), 0.35, 0) : r
+    const error = roomError(next, here ? floor.rooms : [])
+    if (error) return error
+    if (next.points.some((p) => Math.max(Math.abs(p.x), Math.abs(p.y)) > 10000))
+      return 'Room is outside the plan. Choose another destination.'
+    if (here) {
+      modify({ ...floor, rooms: [...floor.rooms, next] })
+      switchFloor(floor.id)
+    } else if (destination === 'level') {
+      newLevel(newFloor('Floor ' + (project.floors.length + 1), [next]))
+    } else {
+      const fresh = newProject(r.name)
+      fresh.floors[0].rooms = [next]
+      activate(fresh)
+    }
+    select({ room: next.id })
+    request({ type: 'focus', id: next.id })
+    toast(
+      here && floor.rooms.length
+        ? 'Room added beside the plan. Drag it into position.'
+        : 'Room added. Check dimensions before estimating.',
+    )
+  }
   const addRoom = (p, measured = false) => {
     setMeasured(measured)
     setOutline(p || null)
@@ -343,9 +376,7 @@ function App({ initial, library, storageOK }) {
       return
     }
     let current = true
-    const t = setTimeout(() => {
-      if (current) setState('Saving')
-    }, 180)
+    setState('Saving')
     persist(project)
       .then(() => {
         if (current) setState('Saved')
@@ -361,10 +392,8 @@ function App({ initial, library, storageOK }) {
           )
         }
       })
-      .finally(() => clearTimeout(t))
     return () => {
       current = false
-      clearTimeout(t)
     }
   }, [project])
   useEffect(() => {
@@ -470,6 +499,9 @@ function App({ initial, library, storageOK }) {
                 </Choice>
                 <Choice icon={ScanLine} onClick={() => open('capture')}>
                   Scan or trace plan
+                </Choice>
+                <Choice icon={Scan} onClick={() => open('lidar')}>
+                  LiDAR capture
                 </Choice>
                 <Choice icon={ListChecks} onClick={() => open('review')}>
                   Plan review
@@ -728,6 +760,17 @@ function App({ initial, library, storageOK }) {
       )}
       {modal === 'walk' && <WallWalk units={units} onDone={(p) => addRoom(p, true)} onClose={close} />}
       {modal === 'capture' && <Capture units={units} onClose={close} onCapture={capture} />}
+      {modal === 'lidar' && (
+        <Suspense
+          fallback={
+            <div className="sf-toast" role="status">
+              Opening scanner…
+            </div>
+          }
+        >
+          <Lidar floor={floor} units={units} close={close} addScan={addScan} />
+        </Suspense>
+      )}
       {modal === 'review' && (
         <Suspense
           fallback={
@@ -1060,7 +1103,11 @@ async function start() {
     storageOK = false
   }
   createRoot(document.querySelector('#root')).render(
-    <App library={library} storageOK={storageOK} initial={initial || exampleProject()} />,
+    <App
+      library={library}
+      storageOK={storageOK}
+      initial={initial || (nativeScanner ? newProject('My project') : exampleProject())}
+    />,
   )
   if (
     process.env.NODE_ENV === 'production' &&

@@ -1,3 +1,4 @@
+import { nativeScanner } from './native.js'
 import { useEffect, useLayoutEffect, useState, useRef, useMemo } from 'react'
 import {
   MousePointer2,
@@ -244,7 +245,7 @@ export default function Plan({
     choose('select')
     const box = bounds(room.points)
     const { width, height } = ref.current.getBoundingClientRect()
-    const zoom = Math.min((width - 86) / box.w, Math.max(80, height - 200) / box.d, 300)
+    const zoom = Math.min(Math.max(80, width - 112) / box.w, Math.max(80, height - 200) / box.d, 300)
     setFocus({ x: box.x + box.w / 2, y: box.y + box.d / 2 - (width < 620 ? 26 : 5) / zoom, z: zoom })
   }, [requestTool])
   const pos = (x, y) => {
@@ -690,8 +691,14 @@ export default function Plan({
             <ScanLine size={37} />
           </div>
           <h2>Start your floor plan</h2>
-          <p>Enter room measurements, trace a photo of a drawing, or mark the corners on the grid.</p>
-          <button className="sf-primary" onClick={() => addRoom()}>
+          <p>Measure a room, scan with LiDAR, trace a drawing or mark corners on the grid.</p>
+          {nativeScanner && (
+            <button className="sf-primary" onClick={() => open('lidar')}>
+              <Scan size={16} />
+              LiDAR capture
+            </button>
+          )}
+          <button className={nativeScanner ? 'sf-secondary' : 'sf-primary'} onClick={() => addRoom()}>
             <Plus size={17} />
             Add room
           </button>

@@ -1,3 +1,4 @@
+import { printPage } from './native.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { finishes } from './finishes.js'
@@ -610,7 +611,7 @@ export default function Estimate({ project, units, update }) {
               <ArrowDownToLine size={16} />
               Export CSV
             </button>
-            <button disabled={!canExport} onClick={() => window.print()}>
+            <button disabled={!canExport} onClick={printPage}>
               <Printer size={16} />
               Print / PDF
             </button>

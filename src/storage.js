@@ -1,3 +1,4 @@
+import { nativeShare } from './native.js'
 let db
 // Track only the revision observed by this tab. Once a different tab edits or
 // deletes the project, require an explicit reload or a backup before proceeding.
@@ -94,8 +95,10 @@ export async function persist(p, remove = false) {
   })
 }
 export function download(blob, name) {
+  const filename = name.replace(/[\\/:*?"<>|]/g, '-')
+  if (nativeShare(blob, filename)) return
   const link = document.createElement('a')
-  link.download = name.replace(/[\\/:*?"<>|]/g, '-')
+  link.download = filename
   link.href = URL.createObjectURL(blob)
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)

@@ -1,3 +1,4 @@
+import { download } from './storage.js'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -186,11 +187,7 @@ function Viewer({ rooms, units, onClose, mode, change }) {
     try {
       const blob = await viewer.current?.snapshot()
       if (!blob) throw Error()
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = walk ? 'sitefold-walk.png' : 'sitefold-dollhouse.png'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+      download(blob, walk ? 'sitefold-walk.png' : 'sitefold-dollhouse.png')
     } catch {
       setSnapshotError(true)
     }

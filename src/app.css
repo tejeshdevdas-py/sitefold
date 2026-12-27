@@ -166,6 +166,7 @@ button.active {
   gap: 3px;
 }
 .sf-save {
+  min-width: 82px;
   color: #70807f;
   font-size: 12px;
   display: flex;

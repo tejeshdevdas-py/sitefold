@@ -1,3 +1,4 @@
+import { printPage } from './native.js'
 import { useState, useRef } from 'react'
 import { Camera, ImagePlus, Trash2, MapPin, FileText, Printer, Plus } from 'lucide-react'
 import { Modal, Icon } from './ui.jsx'
@@ -216,7 +217,7 @@ export function Report({ project, units, close, onlyPlan }) {
           Close
         </button>
         <b>{onlyPlan ? 'Floor plan' : 'Site report'}</b>
-        <button className="sf-primary" onClick={() => window.print()}>
+        <button className="sf-primary" onClick={printPage}>
           <Printer size={16} /> Print / PDF
         </button>
       </header>

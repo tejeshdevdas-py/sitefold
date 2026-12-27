@@ -20,6 +20,7 @@ import {
   Pencil,
   Trash2,
   ScanLine,
+  Scan,
   ArrowLeft,
   RotateCw,
   Copy,
@@ -206,6 +207,10 @@ export function Sidebar(props) {
             <button className="sf-secondary" onClick={() => open('capture')}>
               <ScanLine size={17} />
               Scan or trace plan
+            </button>
+            <button className="sf-secondary" onClick={() => open('lidar')}>
+              <Scan size={17} />
+              LiDAR capture
             </button>
             <div>
               <button className="sf-link sf-review-link" onClick={() => open('review')}>
