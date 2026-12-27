@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -19,6 +20,8 @@ const server = createServer(async (req, res) => {
   const file = path.slice(10) || 'index.html'
   try {
     const body = await readFile(new URL(file, folder))
+    // Let the editor render before registration finishes, as on a cold host.
+    if (file === 'sw.js') await delay(350)
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'text/plain' }).end(body)
   } catch {
     res.writeHead(404).end()
@@ -38,16 +41,21 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('http://127.0.0.1:' + server.address().port + '/sitefold/')
   await page.locator('.sf-board').waitFor()
-  // An active registration may still be in the "activating" state. Wait for
-  // activation and the complete cache before disconnecting the origin.
-  await page.waitForFunction(async () => {
-    const registration = await navigator.serviceWorker.getRegistration()
-    return (
-      registration?.active?.state === 'activated' &&
-      !!navigator.serviceWorker.controller &&
-      !!(await caches.match(location.href))
-    )
+  // The polling predicate must be synchronous. A Promise is truthy even
+  // when its eventual value is false. Read the cache after activation.
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
+  const cached = await page.evaluate(async () => {
+    const cache = await caches.open((await caches.keys())[0])
+    return {
+      worker: navigator.serviceWorker.controller.scriptURL,
+      assets: (await cache.keys()).map((r) => new URL(r.url).pathname),
+      hasDocument: !!(await cache.match(location.href)),
+    }
   })
+  assert.ok(cached.hasDocument)
+  assert.ok(cached.assets.some((path) => path.includes('/Scene-')))
+  assert.ok(cached.assets.some((path) => path.includes('/cad-')))
+  console.log('Controller and cache ready', cached)
   const initial = await page.evaluate(() =>
     performance
       .getEntriesByType('resource')
@@ -56,16 +64,6 @@ try {
   )
   assert.ok(!initial.some((name) => name.includes('Scene-')))
   assert.ok(!initial.some((name) => name.includes('cad-')))
-  console.log(
-    'Controller and cache ready',
-    await page.evaluate(async () => ({
-      url: location.href,
-      worker: navigator.serviceWorker.controller.scriptURL,
-      assets: (await (await caches.open((await caches.keys())[0])).keys()).map(
-        (r) => new URL(r.url).pathname,
-      ),
-    })),
-  )
   // Stop the actual server. This tests CacheStorage without depending on
   // how a specific version of Chromium emulates a network disconnection.
   const stopped = once(server, 'close')

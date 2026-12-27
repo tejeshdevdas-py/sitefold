@@ -152,3 +152,4 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 129. Added IFC4 storeys and extruded spaces. IfcOpenShell schema and EXPRESS validation found zero errors on the test project. The tessellated volumes matched eight rooms, including a concave room and an elevated space above an empty storey.
 130. Deferred loading the hosted CAD code and included it in the offline cache. The browser downloaded a DXF after the test server shut down.
 131. Exercised the scan, furnishing, DXF and IFC downloads, and the 3D view from the portable HTML at desktop and phone widths without network requests.
+132. Fixed a timing issue in the offline test after a release-tag run read the worker URL too early. The test now delays the worker response, polls its activation state synchronously and verifies the cached document, 3D and CAD code before shutting down the server.
