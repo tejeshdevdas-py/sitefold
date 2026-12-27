@@ -78,6 +78,29 @@ const Walls = memo(function Walls({ r }) {
     />
   )
 })
+// Keep hit areas in screen pixels and underneath the openings. The active
+// room wins ties when both sides of a partition are selectable.
+const WallTargets = memo(function WallTargets({ r, active, linked }) {
+  return (
+    <g data-room={r.id} className="sf-wall-targets">
+      {r.points.map((a, i) => {
+        const b = r.points[(i + 1) % r.points.length]
+        const deg = Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 4) / Math.PI)
+        const axis = ['ns', 'nesw', 'ew', 'nwse'][(deg + 4) % 4]
+        const line = { x1: a.x, y1: a.y, x2: b.x, y2: b.y, vectorEffect: 'non-scaling-stroke' }
+        return (
+          <g key={i} data-wall={i} data-axis={axis}>
+            <line {...line} className="sf-wall-hit" />
+            <line
+              {...line}
+              className={'sf-wall-ink' + (i === active ? ' active' : linked?.has(i) ? ' linked' : '')}
+            />
+          </g>
+        )
+      })}
+    </g>
+  )
+})
 const Openings = memo(function Openings({ r, selected }) {
   return r.openings.map((o) => <Opening key={o.id} room={r} o={o} active={selected === o.id} />)
 })
@@ -195,11 +218,23 @@ const Outline = memo(function Outline({ data, unit, scale }) {
     </g>
   )
 })
-export const Drawing = memo(function Drawing({ floor, unit, scale, prefs = defaults, sel = {} }) {
+export const Drawing = memo(function Drawing({
+  floor,
+  unit,
+  scale,
+  prefs = defaults,
+  sel = {},
+  interactive = false,
+  wall,
+}) {
   const rooms = floor.rooms,
     u = floor.underlay
   const data = useMemo(() => rooms.flatMap((r) => r.points), [rooms])
   const active = rooms.find((r) => r.id === sel.room)
+  const linked = useMemo(
+    () => new Map(Array.from(wall?.linked ?? [], ([r, edges]) => [r.id, edges])),
+    [wall],
+  )
   return (
     <>
       {u && prefs.underlay && (
@@ -223,6 +258,11 @@ export const Drawing = memo(function Drawing({ floor, unit, scale, prefs = defau
       {rooms.map((r) => (
         <Walls key={r.id} r={r} />
       ))}
+      {interactive &&
+        rooms.map((r) => r !== active && <WallTargets key={r.id} r={r} linked={linked.get(r.id)} />)}
+      {interactive && active && (
+        <WallTargets r={active} active={sel.wall} linked={linked.get(active.id)} />
+      )}
       {rooms.map((r) => (
         <Openings key={r.id} r={r} selected={active === r ? sel.opening : null} />
       ))}
@@ -254,7 +294,22 @@ export const Drawing = memo(function Drawing({ floor, unit, scale, prefs = defau
             </g>
           )),
         )}
-      {active && !sel.item && !sel.opening && (
+      {active && sel.wall != null && (
+        <g pointerEvents="none">
+          {[sel.wall, (sel.wall + 1) % active.points.length].map((i) => (
+            <circle
+              key={i}
+              cx={active.points[i].x}
+              cy={active.points[i].y}
+              r={4.5 / scale}
+              fill="#01826e"
+              stroke="white"
+              strokeWidth={1.8 / scale}
+            />
+          ))}
+        </g>
+      )}
+      {active && sel.wall == null && !sel.item && !sel.opening && (
         <g>
           <polygon
             points={asString(active.points)}

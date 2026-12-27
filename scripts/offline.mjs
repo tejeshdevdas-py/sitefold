@@ -55,6 +55,7 @@ try {
       .map((a) => a.name),
   )
   assert.ok(!initial.some((name) => name.includes('Scene-')))
+  assert.ok(!initial.some((name) => name.includes('cad-')))
   console.log(
     'Controller and cache ready',
     await page.evaluate(async () => ({
@@ -78,6 +79,11 @@ try {
   const response = await page.reload()
   assert.ok(response.fromServiceWorker(), 'offline navigation came from the worker')
   await page.locator('.sf-board').waitFor()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const saved = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Current floor · DXF' }).click()
+  assert.match(await readFile(await (await saved).path(), 'utf8'), /ENDSEC/)
+  console.log('Passed deferred CAD export with the server offline')
   await page.getByRole('button', { name: '3D view', exact: true }).click()
   await page.locator('.sf-scene canvas, .sf-scene-iso').waitFor()
   await page.getByRole('button', { name: 'Estimate', exact: true }).click()

@@ -200,6 +200,7 @@ export function readProject(value) {
     if (f.underlay) {
       const u = f.underlay
       floor.underlay = { ...point(u), src: image(u.src), w: number(u.w, 0.01), h: number(u.h, 0.01) }
+      if (u.hidden === true) floor.underlay.hidden = true
     }
     for (const v of array(f.rooms, 500)) {
       const points = array(v.points, 200).map(point)

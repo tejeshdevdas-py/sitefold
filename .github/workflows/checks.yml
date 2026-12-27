@@ -15,3 +15,23 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:browser
+      - name: Package the verified app for Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'tejeshdevdas-py/sitefold'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'tejeshdevdas-py/sitefold'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: sitefold-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy demo to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

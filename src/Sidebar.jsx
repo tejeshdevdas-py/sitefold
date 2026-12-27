@@ -27,6 +27,7 @@ import { Icon, Menu, Choice, Field } from './ui.jsx'
 import { types, furniture } from './model.js'
 import { area, areaText, bounds, wallArea, lengthText, perimeter, dist } from './geometry.js'
 import { scaleRoom, replace } from './operations.js'
+import { WallEditor, WallPicker } from './WallEditor.jsx'
 const icons = {
   living: Sofa,
   kitchen: CookingPot,
@@ -107,7 +108,8 @@ export function Sidebar(props) {
   const change = (part) => saveRoom({ ...r, ...part })
   const obj = (part) => change({ items: replace(r.items, { ...item, ...part }) })
   const door = (part) => change({ openings: replace(r.openings, { ...o, ...part }) })
-  const sub = item || o
+  const wall = r && sel.wall != null
+  const sub = item || o || wall
   const back = () => select(sub ? { room: r.id } : {})
   return (
     <aside className="sf-sidebar">
@@ -163,7 +165,7 @@ export function Sidebar(props) {
             </button>
             <button className="sf-secondary" onClick={() => open('capture')}>
               <ScanLine size={17} />
-              Trace a plan
+              Scan or trace plan
             </button>
             <div>
               <button className="sf-link" onClick={() => open('help')}>
@@ -186,8 +188,28 @@ export function Sidebar(props) {
             <ArrowLeft size={16} />
             {sub ? r.name : 'All rooms'}
           </button>
-          <h2>{item ? furniture[item.type][0] : o ? o.type : dim ? 'Measurement' : 'Room details'}</h2>
-          {dim ? (
+          <h2>
+            {item
+              ? furniture[item.type][0]
+              : o
+                ? o.type
+                : dim
+                  ? 'Measurement'
+                  : wall
+                    ? 'Move wall'
+                    : 'Room details'}
+          </h2>
+          {wall ? (
+            <WallEditor
+              key={sel.wall}
+              room={r}
+              floor={floor}
+              units={units}
+              modify={modify}
+              select={select}
+              index={sel.wall}
+            />
+          ) : dim ? (
             <p>{lengthText(dist(dim.a, dim.b), units)}</p>
           ) : item ? (
             <>
@@ -271,6 +293,7 @@ export function Sidebar(props) {
                 max={100}
                 onChange={(height) => change({ height })}
               />
+              <WallPicker room={r} units={units} select={select} />
               <div className="sf-insights">
                 {[
                   ['Floor', areaText(area(r.points), units)],
@@ -292,15 +315,17 @@ export function Sidebar(props) {
                 Duplicate room
               </button>
               <p>
-                Drag corners to reshape. Drag the selected room or its label to move it. Width and depth
+                Drag a wall or corner to reshape. Drag the room or its label to move it. Width and depth
                 scale the entire outline.
               </p>
             </>
           )}
-          <button className="sf-link danger" onClick={remove}>
-            <Trash2 size={16} />
-            Delete {item ? 'item' : o ? o.type : dim ? 'measurement' : 'room'}
-          </button>
+          {!wall && (
+            <button className="sf-link danger" onClick={remove}>
+              <Trash2 size={16} />
+              Delete {item ? 'item' : o ? o.type : dim ? 'measurement' : 'room'}
+            </button>
+          )}
         </div>
       )}
     </aside>

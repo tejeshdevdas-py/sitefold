@@ -18,20 +18,27 @@ import {
   Pentagon,
   X,
   Magnet,
+  Pencil,
 } from 'lucide-react'
 import { Drawing, defaults, floorBounds, LineMeasure, asString } from './Drawing.jsx'
 import { Icon, Menu, Choice, Modal } from './ui.jsx'
-import { inside, pt, dist, mix, clamp, uid, clockwise, validPoly, overlaps, move } from './geometry.js'
 import {
-  adjustLabel,
-  replace,
-  roomError,
-  nearestWall,
-  snapPoint,
-  placeOpening,
-  dragRoom,
-} from './operations.js'
+  inside,
+  pt,
+  dist,
+  mix,
+  clamp,
+  uid,
+  clockwise,
+  validPoly,
+  overlaps,
+  move,
+  lengthText,
+} from './geometry.js'
+import { adjustLabel, replace, roomError, nearestWall, placeOpening, dragRoom } from './operations.js'
 import { furniture, item } from './model.js'
+import { wallGroup, moveWall, wallLine, wallOffset, snapToWall } from './walls.js'
+import './walls.css'
 
 const options = {
   dimensions: 'Wall dimensions',
@@ -78,7 +85,10 @@ export default function Plan({
 }) {
   const [tool, setTool] = useState('select'),
     [menu, setMenu] = useState(''),
-    [prefs, setPrefs] = useState(defaults)
+    [prefs, setPrefs] = useState(() => ({ ...defaults, underlay: !floor.underlay?.hidden }))
+  useLayoutEffect(() => {
+    setPrefs((previous) => ({ ...previous, underlay: !floor.underlay?.hidden }))
+  }, [floor.id, floor.underlay?.hidden])
   const [draft, setDraft] = useState([]),
     [hover, setHover] = useState(null),
     [ghost, setGhost] = useState(null)
@@ -101,8 +111,21 @@ export default function Plan({
   const cam = focus || defaultView,
     z = cam.z
   const vb = [cam.x - size.w / (2 * z), cam.y - size.h / (2 * z), size.w / z, size.h / z]
-  const scene = ghost ? { ...floor, rooms: replace(floor.rooms, ghost) } : floor
+  const scene = ghost?.rooms ? { ...floor, rooms: ghost.rooms } : floor
+  const selection = ghost?.selection ?? sel
+  const selectedWall = useMemo(
+    () => (sel.wall == null ? null : wallGroup(floor.rooms, sel.room, sel.wall)),
+    [floor.rooms, sel.room, sel.wall],
+  )
+  const wall = ghost?.wall ?? selectedWall
+  const guide = ghost?.guide ?? hover?.guide
+  function cancelDrag() {
+    cancelAnimationFrame(frame.current)
+    drag.current = null
+    setGhost(null)
+  }
   const choose = (t) => {
+    cancelDrag()
     setTool(t)
     setMenu('')
     setDraft([])
@@ -131,14 +154,8 @@ export default function Plan({
     return pt((x - a.left) / z + vb[0], (y - a.top) / z + vb[1])
   }
   const point = (e) => pos(e.clientX, e.clientY)
-  const snapped = (p) =>
-    snap
-      ? snapPoint(
-          p,
-          draft.length ? [...floor.rooms, { points: draft }] : floor.rooms,
-          Math.min(0.25, 8 / z),
-        )
-      : p
+  const snapped = (p, editing) =>
+    snap ? snapToWall(p, floor.rooms, draft, Math.min(0.25, 8 / z), editing) : { point: p }
   function zoom(k, p = cam, base = cam) {
     const zz = clamp(base.z * k, Math.min(fit * 0.35, 2), Math.max(420, fit * 3))
     setFocus({ ...mix(p, base, base.z / zz), z: zz })
@@ -181,8 +198,6 @@ export default function Plan({
       if (e.key === 'Escape') {
         choose('select')
         select({})
-        setGhost(null)
-        drag.current = null
       }
       if (e.key === ' ') {
         space.current = true
@@ -226,7 +241,7 @@ export default function Plan({
       r =
         rooms.find((r) => r.id === chosen(target) && inside(p, r.points)) ||
         rooms.find((r) => inside(p, r.points))
-    const v = snapped(p)
+    const v = snapped(p).point
     if (tool === 'wall') {
       if (draft.length > 2 && dist(p, draft[0]) < Math.max(0.09, 14 / z)) return finish()
       if (draft.length >= 200) return toast('Close this room before adding more than 200 walls.')
@@ -282,8 +297,7 @@ export default function Plan({
     e.currentTarget.setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, pt(e.clientX, e.clientY))
     if (pointers.current.size > 1) {
-      drag.current = null
-      setGhost(null)
+      cancelDrag()
       const [a, b] = pointers.current.values(),
         m = mix(a, b, 0.5)
       pinch.current = { base: cam, len: dist(a, b), m, p: pos(m.x, m.y) }
@@ -298,7 +312,8 @@ export default function Plan({
       op = get('opening'),
       note = get('note'),
       dim = get('dim'),
-      vertex = get('point')
+      vertex = get('point'),
+      edge = get('wall')
     const kind =
       e.button === 1 || space.current || tool === 'hand'
         ? 'pan'
@@ -316,10 +331,18 @@ export default function Plan({
                     ? 'item'
                     : op
                       ? 'opening'
-                      : get('label') && sel.room === room
-                        ? 'label'
-                        : 'room'
-    const selection = dim ? { dim } : r ? { room, item: sub, opening: op } : {}
+                      : edge != null
+                        ? 'partition'
+                        : get('label') && sel.room === room
+                          ? 'label'
+                          : 'room'
+    const selection = dim
+      ? { dim }
+      : kind === 'partition'
+        ? { room, wall: +edge }
+        : r
+          ? { room, item: sub, opening: op }
+          : {}
     drag.current = {
       id: e.pointerId,
       x: e.clientX,
@@ -327,6 +350,7 @@ export default function Plan({
       p,
       r,
       selection,
+      wall: kind === 'partition' ? wallGroup(floor.rooms, room, +edge) : null,
       vertex,
       kind,
       note,
@@ -364,12 +388,31 @@ export default function Plan({
       setFocus({ x: g.cam.x - dx, y: g.cam.y - dy, z: g.cam.z })
       return
     }
-    let next
+    if (g.kind === 'partition') {
+      const { offset, guide } = wallOffset(
+        g.wall,
+        pt(dx, dy),
+        snap && !e.altKey ? Math.min(0.25, 9 / z) : 0,
+      )
+      if (g.offset === offset) return
+      g.offset = offset
+      g.preview = null
+      cancelAnimationFrame(frame.current)
+      frame.current = requestAnimationFrame(() => {
+        g.preview = moveWall(g.wall, offset)
+        setGhost({ ...g.preview, wall: g.wall, selection: g.selection, offset, guide })
+      })
+      return
+    }
+    let next, guide
     const shift = (a) => ({ ...a, x: a.x + dx, y: a.y + dy })
     if (g.kind === 'room')
       next = snap ? dragRoom(r, floor.rooms, dx, dy, Math.min(0.25, 9 / z)) : move(r, dx, dy)
-    if (g.kind === 'point')
-      next = adjustLabel({ ...r, points: r.points.map((a, i) => (i === +g.vertex ? snapped(p) : a)) })
+    if (g.kind === 'point') {
+      const hit = snapped(p, { r, vertex: +g.vertex })
+      guide = hit.guide
+      next = adjustLabel({ ...r, points: r.points.map((a, i) => (i === +g.vertex ? hit.point : a)) })
+    }
     if (g.kind === 'item') next = { ...r, items: r.items.map((a) => (a.id === s.item ? shift(a) : a)) }
     if (g.kind === 'note') next = { ...r, notes: r.notes.map((n) => (n.id === g.note ? shift(n) : n)) }
     if (g.kind === 'label' && inside(p, r.points)) next = { ...r, label: p }
@@ -383,7 +426,9 @@ export default function Plan({
     if (next) {
       g.next = next
       cancelAnimationFrame(frame.current)
-      frame.current = requestAnimationFrame(() => setGhost(next))
+      frame.current = requestAnimationFrame(() =>
+        setGhost({ rooms: replace(floor.rooms, next), guide }),
+      )
     }
   }
   function end(e) {
@@ -391,11 +436,18 @@ export default function Plan({
     if (pointers.current.size < 2) pinch.current = null
     const g = drag.current
     if (!g || g.id !== e.pointerId) return
-    cancelAnimationFrame(frame.current)
-    drag.current = null
-    setGhost(null)
+    cancelDrag()
     if (e.type === 'pointercancel') return
-    if (g.next) {
+    if (g.wall && g.moved) {
+      if (g.wall.rooms !== floor.rooms) return
+      const result = g.preview ?? moveWall(g.wall, g.offset)
+      if (result.error) return toast(result.error)
+      if (result.rooms !== floor.rooms) {
+        setFocus(g.cam)
+        modify({ ...floor, rooms: result.rooms })
+      }
+      select(g.selection)
+    } else if (g.next) {
       const err = roomError(g.next, floor.rooms)
       if (err) return toast(err)
       setFocus(g.cam)
@@ -438,11 +490,51 @@ export default function Plan({
         onPointerUp={end}
         onPointerCancel={end}
       >
-        <Drawing floor={scene} unit={units} scale={z} prefs={prefs} sel={sel} />
+        <Drawing
+          floor={scene}
+          unit={units}
+          scale={z}
+          prefs={prefs}
+          sel={selection}
+          interactive
+          wall={wall}
+        />
+        {guide && !ghost?.error && (
+          <g pointerEvents="none" stroke="#0684c1" fill="white" strokeWidth={1.8 / z}>
+            <polyline points={asString(guide)} fill="none" strokeDasharray={5 / z + ' ' + 4 / z} />
+            {guide.map((p, i) => (
+              <circle key={i} cx={p.x} cy={p.y} r={3.5 / z} />
+            ))}
+          </g>
+        )}
+        {ghost?.wall && (
+          <g pointerEvents="none" strokeDasharray={6 / z + ' ' + 4 / z} strokeWidth={2 / z}>
+            <polyline points={asString(wallLine(wall, 0))} stroke="#586b78" fill="none" />
+            {ghost.error && (
+              <polyline
+                points={asString(wallLine(wall, ghost.offset))}
+                stroke="#c43831"
+                fill="none"
+                strokeWidth={4 / z}
+              />
+            )}
+          </g>
+        )}
+        {hover?.guide && (
+          <circle
+            pointerEvents="none"
+            cx={hover.point.x}
+            cy={hover.point.y}
+            r={4 / z}
+            fill="#0684c1"
+            stroke="white"
+            strokeWidth={1.5 / z}
+          />
+        )}
         {draft.length > 0 && (
           <g pointerEvents="none">
             <polyline
-              points={asString(hover ? [...draft, hover] : draft)}
+              points={asString(hover ? [...draft, hover.point] : draft)}
               stroke="#087e6b"
               fill="#087e6b22"
               strokeWidth={2 / z}
@@ -459,7 +551,7 @@ export default function Plan({
                 strokeWidth={2 / z}
               />
             ))}
-            {hover && <LineMeasure a={draft.at(-1)} b={hover} unit={units} scale={z} />}
+            {hover && <LineMeasure a={draft.at(-1)} b={hover.point} unit={units} scale={z} />}
           </g>
         )}
       </svg>
@@ -489,7 +581,7 @@ export default function Plan({
           </button>
           <button className="sf-secondary" onClick={() => open('capture')}>
             <Scan size={16} />
-            Trace plan
+            Scan or trace plan
           </button>
           <button className="sf-link" onClick={() => choose('wall')}>
             Draw walls
@@ -530,6 +622,28 @@ export default function Plan({
         <Icon icon={Plus} title="Zoom in" onClick={() => zoom(1.25)} />
         <Icon icon={Maximize} title="Fit plan (0)" onClick={() => setFocus(null)} />
       </div>
+      {ghost?.wall ? (
+        <div className={'sf-guide sf-wall-readout' + (ghost.error ? ' invalid' : '')}>
+          <b>
+            {ghost.offset > 0 ? '+' : ''}
+            {lengthText(ghost.offset, units)}
+          </b>
+          {ghost.error ||
+            (guide ? 'Aligned' : wall.linked.size > 1 ? wall.linked.size + ' linked rooms' : 'Offset')}
+        </div>
+      ) : (
+        wall &&
+        tool === 'select' && (
+          <div className="sf-guide sf-wall-mobile">
+            Wall {wall.index + 1} · {lengthText(wall.length, units)}
+            <button onClick={() => select(sel, true)}>
+              <Pencil size={14} />
+              Edit wall
+            </button>
+            <Icon title="Deselect wall" icon={X} size={16} onClick={() => select({})} />
+          </div>
+        )
+      )}
       {hint && (
         <div className="sf-guide">
           {hint}

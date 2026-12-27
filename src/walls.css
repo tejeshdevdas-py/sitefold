@@ -1,0 +1,124 @@
+.sf-wall-hit {
+  stroke: transparent;
+  stroke-width: 13px;
+  pointer-events: stroke;
+}
+.sf-wall-ink {
+  stroke: transparent;
+  pointer-events: none;
+  stroke-width: 4px;
+}
+.sf-wall-ink.linked {
+  stroke: #52d0b1;
+}
+.sf-wall-ink.active {
+  stroke: #00967b;
+  stroke-width: 6px;
+}
+.sf-board.select [data-axis='ew'] {
+  cursor: ew-resize;
+}
+.sf-board.select [data-axis='ns'] {
+  cursor: ns-resize;
+}
+.sf-board.select [data-axis='nwse'] {
+  cursor: nwse-resize;
+}
+.sf-board.select [data-axis='nesw'] {
+  cursor: nesw-resize;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sf-board.select [data-wall]:hover .sf-wall-ink:not(.active) {
+    stroke: #41b69e;
+  }
+}
+@media (pointer: coarse) {
+  .sf-wall-hit {
+    stroke-width: 20px;
+  }
+}
+.sf-wall-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  font-size: 13px;
+}
+.sf-wall-direction {
+  display: flex;
+  gap: 3px;
+  background: #eef2f3;
+  padding: 3px;
+  border-radius: 9px;
+}
+.sf-wall-direction button {
+  border-radius: 7px;
+  flex: 1;
+  color: #526066;
+  height: 34px;
+  font-size: 12px;
+  gap: 5px;
+}
+.sf-wall-direction button[aria-pressed='true'] {
+  background: white;
+  color: var(--deep);
+  box-shadow: var(--shadow);
+}
+.sf-wall-form input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.sf-wall-form input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.sf-wall-insights > strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--deep);
+  font-size: 13px;
+}
+.sf-wall-insights span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sf-wall-insights b {
+  white-space: nowrap;
+}
+.sf-guide.sf-wall-readout {
+  pointer-events: none;
+}
+.sf-wall-readout b {
+  white-space: nowrap;
+  color: #b0f3db;
+}
+.sf-guide.sf-wall-readout.invalid {
+  background: #92332e;
+}
+.sf-wall-readout.invalid b {
+  color: white;
+}
+.sf-guide.sf-wall-mobile {
+  display: none;
+}
+@media (max-width: 760px) {
+  .sf-guide.sf-wall-mobile {
+    display: flex;
+    top: auto;
+    bottom: 69px;
+    gap: 14px;
+    padding-inline: 12px 6px;
+  }
+  .sf-wall-mobile button {
+    height: 32px;
+  }
+  .sf-wall-mobile .sf-icon {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 760px) and (max-height: 550px) {
+  .sf-guide.sf-wall-mobile {
+    bottom: 12px;
+    gap: 8px;
+  }
+}

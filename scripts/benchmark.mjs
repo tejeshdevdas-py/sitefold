@@ -4,6 +4,7 @@ import { nearestWall } from '../src/operations.js'
 import { breakdown } from '../src/costing.js'
 import { wallSegments } from '../src/sceneGeometry.js'
 import { makeSnapper, snapPoint } from '../src/photoGeometry.js'
+import { recognizePlan } from '../src/recognition.js'
 import assert from 'node:assert/strict'
 
 const project = sample()
@@ -56,3 +57,19 @@ assert.deepEqual(points.map(full), points.map(fast))
 for (const fn of [full, fast]) {
   bench('2000 trace snaps, ' + fn.name, () => points.reduce((s, p) => s + fn(p).x, 0))
 }
+
+// Keep fixture construction and file decoding outside the timed section.
+const width = 1600,
+  height = 1000
+const data = new Uint8ClampedArray(width * height * 4).fill(255)
+for (let y = 46; y < 954; y++)
+  for (let x = 46; x < 1554; x++) {
+    if ((x - 46) % 250 >= 8 && (y - 46) % 225 >= 8) continue
+    const i = 4 * (y * width + x)
+    data[i] = data[i + 1] = data[i + 2] = 36
+  }
+bench('1600 × 1000 raster, 24 rooms', () => {
+  const rooms = recognizePlan({ data, width, height }, 0.02)
+  assert.equal(rooms.length, 24)
+  return rooms.reduce((sum, r) => sum + r.points.length, 0)
+})

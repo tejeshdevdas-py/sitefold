@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   Box,
+  DraftingCompass,
+  Building2,
   ChevronDown,
   SquareDashed,
   Undo2,
@@ -28,6 +30,7 @@ import {
 import { uid, rect, areaText, area, validPoly, factor, move } from './geometry.js'
 import { types, sample, newProject, newFloor, room, readProject } from './model.js'
 import { replace, roomError, attach } from './operations.js'
+import { furnishRooms } from './layout.js'
 import { projects, persist, download, fetchProject } from './storage.js'
 import { Icon, Modal, Menu, Choice } from './ui.jsx'
 import { Sidebar } from './Sidebar.jsx'
@@ -189,6 +192,7 @@ function App({ initial, library, storageOK }) {
     open('room')
   }
   function remove() {
+    if (sel.wall != null) return toast('A room needs a closed outline. Select the room to delete it.')
     if (sel.dim) modify({ ...floor, dimensions: floor.dimensions.filter((a) => a.id !== sel.dim) })
     else if (sel.room) {
       const r = floor.rooms.find((r) => r.id === sel.room)
@@ -220,26 +224,56 @@ function App({ initial, library, storageOK }) {
     update({ floors: [...project.floors, f] })
     switchFloor(f.id)
   }
-  function capture({ rooms, underlay }) {
-    if (project.floors.length >= 50 && (floor.rooms.length || floor.underlay))
+  function capture({ rooms, underlay, automatic = false, furnish = false }) {
+    const append = !!(floor.rooms.length || floor.underlay || floor.dimensions.length)
+    if (project.floors.length >= 50 && append)
       return alert('This project already has 50 floors. Trace into a new project instead.')
-    const rs = rooms.map((a) =>
-      room(
-        Object.keys(types).find((k) => a.name.toLowerCase().includes(k)) || 'other',
-        a.points,
-        a.name,
+    const detected = rooms.map(({ kind, name, points, openings = [] }) => ({
+      ...room(
+        kind || Object.keys(types).find((k) => name.toLowerCase().includes(k)) || 'other',
+        points,
+        name,
       ),
-    )
-    const f = {
-      ...newFloor('Traced plan ' + (project.floors.length + (floor.rooms.length ? 1 : 0)), rs),
-      underlay,
+      openings: openings.map((o) => ({ ...o, id: uid() })),
+    }))
+    const rs = furnish ? furnishRooms(detected) : detected
+    for (const r of rs) {
+      const error = roomError(r, rs)
+      if (error) return alert(r.name + ' — ' + error)
     }
-    if (floor.rooms.length || floor.underlay) newLevel(f)
+    const f = {
+      ...newFloor(
+        (automatic ? 'Scanned plan ' : 'Traced plan ') + (project.floors.length + Number(append)),
+        rs,
+      ),
+      underlay: automatic ? { ...underlay, hidden: true } : underlay,
+    }
+    if (append) newLevel(f)
     else {
-      modify({ ...floor, rooms: rs, underlay })
+      modify({ ...floor, rooms: rs, underlay: f.underlay })
       switchFloor(floor.id)
     }
-    toast('Traced ' + rs.length + ' rooms. View options can hide the plan image.')
+    toast(
+      'Added ' +
+        rs.length +
+        (rs.length === 1 ? ' room. ' : ' rooms. ') +
+        (automatic
+          ? 'Check measurements against the plan image in View options.'
+          : 'View options can hide the plan image.'),
+    )
+  }
+  async function exportCad(format) {
+    setMenu('')
+    try {
+      const { exportDXF, exportIFC } = await import('./cad.js')
+      const dxf = format === 'dxf'
+      const content = dxf ? exportDXF(floor, units) : exportIFC(project)
+      const filename = project.name + (dxf ? ' - ' + floor.name : '') + '.' + format
+      download(new Blob([content], { type: 'application/octet-stream' }), filename)
+    } catch (error) {
+      console.error(error)
+      toast('Could not export ' + format.toUpperCase() + '. Save a project backup and retry.')
+    }
   }
   const backup = () =>
     download(
@@ -386,7 +420,7 @@ function App({ initial, library, storageOK }) {
                   Measure walls
                 </Choice>
                 <Choice icon={ScanLine} onClick={() => open('capture')}>
-                  Trace a plan
+                  Scan or trace plan
                 </Choice>
                 <hr />
                 <small>On this device</small>
@@ -468,6 +502,20 @@ function App({ initial, library, storageOK }) {
                       {floor.name} · {fmt.toUpperCase()}
                     </Choice>
                   ))}
+                  <Choice
+                    icon={DraftingCompass}
+                    disabled={!floor.rooms.length}
+                    onClick={() => exportCad('dxf')}
+                  >
+                    Current floor · DXF
+                  </Choice>
+                  <Choice
+                    icon={Building2}
+                    disabled={!project.floors.some((f) => f.rooms.length)}
+                    onClick={() => exportCad('ifc')}
+                  >
+                    All spaces · IFC
+                  </Choice>
                   <Choice
                     icon={Calculator}
                     onClick={() => {
@@ -619,12 +667,14 @@ function App({ initial, library, storageOK }) {
         <Modal title="Working in Sitefold" close={close}>
           <div className="sf-help">
             <p>
-              Use the project menu next to Sitefold to start a new project or import a backup. Trace a
-              photographed drawing using a known distance, or enter measured room sizes.
+              Start a project or import a backup from the project menu. Choose Scan or trace plan, mark
+              a known distance, then detect rooms or trace by hand. Use a straight, high-contrast
+              drawing with mostly horizontal and vertical walls. Check the suggested rooms and openings.
             </p>
             <p>
-              Choose a room, then drag it or its corners. To change one side, adjust both end points.
-              Add a door on a shared wall only once. Double-check measurements before ordering.
+              Select a wall to drag it or enter an offset. Shared walls move together. Choose a room to
+              drag it or adjust individual corners. Add a door on a shared wall only once. Double-check
+              measurements before ordering.
             </p>
             <p>
               For a measured outline, choose Measure walls. Enter wall lengths and headings as you move
@@ -639,6 +689,7 @@ function App({ initial, library, storageOK }) {
               <b>M</b> measure · <b>N</b> note · <b>0</b> fit · <b>Esc</b> cancel
             </p>
             <p>
+              Export the current floor as DXF in millimetres or all floor spaces as IFC in metres.
               Projects autosave in this browser only. Use Export → Project backup before clearing site
               data or switching devices. Ctrl/⌘ S downloads a backup. Storage status is “{state}”.
             </p>

@@ -1,6 +1,6 @@
-# Sitefold 0.1.0 improvement log
+# Sitefold improvement log
 
-This log groups 113 development and verification passes by area. The last two address hosted offline behavior after the first release. The 128 varied floor plans in the round-trip test count as one pass. Each entry describes a change or an extra check and what was observed.
+The first 113 development and verification passes cover the original editor and offline fixes. [Version 0.2.0](#version-020) adds recognition, linked walls and CAD exchange. A test with 128 varied floor plans counts as one pass. Each entry describes a change or an extra check and what was observed.
 
 Checks used Node.js and headless Chrome. Phone sizes used touch emulation and camera tests used synthetic media. The local timing figures describe individual workloads on one machine. They vary with hardware, runtime and load. Run `npm test`, `npm run build`, `npm run test:browser` and `npm run bench` to check the release. Earlier measurements were taken during development. The snapping benchmark retains both implementations for a direct comparison.
 
@@ -131,3 +131,24 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 111. Added a reproducible check comparing full and indexed snapping across 2,000 points on 500 rooms. Coordinates match exactly. The release benchmark measured 57.426 ms and 2.014 ms respectively.
 112. Tightened the hosted offline test after a Linux runner hit a disconnected reload. The check waits for worker activation and the cached document, shuts down the origin server and verifies that the worker serves both a reload and a fresh tab.
 113. Made the newly activated worker take control of the first visit and added the worker code to the cache revision. The offline test also loads the deferred 3D view before the first reload.
+
+## Version 0.2.0
+
+114. Used the marked distance for local image analysis. The 10 m practice reference produced 36 m² and 24 m² rooms.
+115. Added a contrast check and handled light lines on dark backgrounds. Synthetic drawings at 25, 50 and 100 pixels per metre yielded the same two rooms.
+116. Aligned mildly tilted scans and mapped the detected vertices back onto the original drawing. A rotated test sheet retained both openings.
+117. Recovered concave floor outlines by joining open cells. The L-shaped test room retained its six corners and 36 m² area.
+118. Joined paired wall outlines. A test with two nested strokes returned one 24 m² room along their centre lines.
+119. Cancelled dangling door leaves during outline extraction. A half-size copy of the practice sheet had lost one room. It now finds both.
+120. Used stroke support to separate furniture marks from walls and retained short piers between doors. An exported, furnished Willow Residence PNG then yielded all seven rooms and 18 openings when imported through the browser.
+121. Added a review step for suggested room names, room uses and openings. The browser test changes an opening into a passage, verifies the count and restores its original type.
+122. Kept manual tracing available for drawings with no enclosed rooms. A blank upload left the calibrated manual path available.
+123. Added optional layout suggestions with collision and doorway checks. The room objects, placements and hidden reference image survived the backup reader.
+124. Bounded the rotation sample to 24,000 signed 16-bit values. The median for a 1600 × 1000 synthetic drawing with 24 rooms went from 24.260 to 20.831 ms in two local runs. These times cover the detector after decoding the image.
+125. Linked incident wall segments across partial contacts. Moving the sample living room partition updates four rooms in one undoable edit.
+126. Added exact offsets and proposed areas. The scanned rooms changed from 36 and 24 m² to 36.6 and 23.4 m² after a 10 cm move. Undo restored both original room objects.
+127. Rejected wall collapse, overlap, stranded items and a T junction sweeping across a stationary room's opening. The wall tests confirm the original geometry is untouched on rejection.
+128. Exported layered DXF drawings with native dimension entities. An independent ezdxf audit on the furnished example with an added measurement found 208 entities and required zero repairs.
+129. Added IFC4 storeys and extruded spaces. IfcOpenShell schema and EXPRESS validation found zero errors on the test project. The tessellated volumes matched eight rooms, including a concave room and an elevated space above an empty storey.
+130. Deferred loading the hosted CAD code and included it in the offline cache. The browser downloaded a DXF after the test server shut down.
+131. Exercised the scan, furnishing, DXF and IFC downloads, and the 3D view from the portable HTML at desktop and phone widths without network requests.

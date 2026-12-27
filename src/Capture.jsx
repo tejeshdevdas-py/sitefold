@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   Redo2,
+  Ruler,
   RotateCw,
   ScanLine,
   Square,
@@ -33,6 +34,8 @@ import {
   roomError,
   scaleError,
 } from './photoGeometry.js'
+import { recognizePlan } from './recognition.js'
+import RecognitionReview, { createReview } from './RecognitionReview.jsx'
 import './capture.css'
 
 const MAX_DIMENSION = 1920
@@ -156,7 +159,7 @@ function practice(units) {
   c.fillStyle = '#167665'
   c.font = 'bold 39px sans-serif'
   c.fillText(units === 'ft' ? '32.81 ft' : '10 m', 640, 790)
-  return imageData(c)
+  return { ...imageData(c), sample: true }
 }
 
 function IconButton({ label, children, ...rest }) {
@@ -297,9 +300,9 @@ const FinishedRoom = memo(function FinishedRoom({ room, index, left, top, ratio 
 function TraceBoard({
   image,
   mode,
-  points,
+  points = [],
   setPoints,
-  rooms,
+  rooms = [],
   scale,
   units,
   onFinish,
@@ -310,6 +313,8 @@ function TraceBoard({
   canRedo,
   rectangular,
   toggleRectangle,
+  onInspect,
+  children,
 }) {
   const [size, setSize] = useState({ w: 1, h: 1 })
   const [view, setView] = useState(fit)
@@ -376,6 +381,7 @@ function TraceBoard({
   function place(pos, event) {
     const p = pixel(pos)
     if (p.x < 0 || p.y < 0 || p.x > image.w || p.y > image.h) return
+    if (mode === 'review') return onInspect({ x: p.x * scale, y: p.y * scale })
     if (mode === 'paper') return
     if (mode === 'scale' && points.length === 2) {
       // Only a deliberate handle drag can change a completed calibration.
@@ -423,7 +429,7 @@ function TraceBoard({
     const pos = local(event)
     const hand = gesture.current
     if (!pointers.current.has(event.pointerId) || !hand) {
-      if (!hand && event.pointerType !== 'touch' && mode !== 'paper') {
+      if (!hand && event.pointerType !== 'touch' && mode !== 'paper' && mode !== 'review') {
         setHover({ ...at(pos, event), cursor: true })
       }
       return
@@ -509,7 +515,7 @@ function TraceBoard({
         data-panning={panning}
         tabIndex={mode === 'paper' ? -1 : 0}
         onKeyDown={boardKey}
-        aria-describedby="sf-cap-keys"
+        aria-describedby={mode === 'review' ? undefined : 'sf-cap-keys'}
         onBlur={() => {
           if (!gesture.current) setHover(null)
         }}
@@ -522,6 +528,7 @@ function TraceBoard({
         }}
       >
         <image href={image.src} x={pan.x} y={pan.y} width={image.w * ratio} height={image.h * ratio} />
+        {children?.({ left: pan.x, top: pan.y, ratio })}
         {rooms.map((room, i) => (
           <FinishedRoom key={i} room={room} index={i} left={pan.x} top={pan.y} ratio={ratio} />
         ))}
@@ -664,12 +671,12 @@ function TraceBoard({
             </IconButton>
           </>
         )}
-        {mode !== 'paper' && (
+        {mode !== 'paper' && mode !== 'review' && (
           <IconButton label="Undo point" onClick={undo} disabled={!points.length}>
             <Undo2 />
           </IconButton>
         )}
-        {mode !== 'paper' && (
+        {mode !== 'paper' && mode !== 'review' && (
           <IconButton label="Redo point" onClick={redo} disabled={!canRedo}>
             <Redo2 />
           </IconButton>
@@ -690,6 +697,9 @@ export default function Capture({ units, onCapture, onClose }) {
   const [line, setLine] = useState([])
   const [rooms, setRooms] = useState([])
   const [length, setLength] = useState('')
+  const [review, setReview] = useState(null)
+  const [scanning, setScanning] = useState(false)
+  const [scanMessage, setScanMessage] = useState('')
   const [name, setName] = useState('')
   const [snap, setSnap] = useState(true)
   const [rectangular, setRectangular] = useState(false)
@@ -722,6 +732,7 @@ export default function Capture({ units, onCapture, onClose }) {
     scale: 'Set the scale',
     paper: 'Straighten paper',
     trace: 'Trace rooms',
+    review: 'Review detected rooms',
   }[mode]
 
   useLayoutEffect(() => {
@@ -745,7 +756,7 @@ export default function Capture({ units, onCapture, onClose }) {
 
   function close() {
     if (confirm) setConfirm('')
-    else if (dirty) setConfirm('exit')
+    else if (dirty || review?.edited) setConfirm('exit')
     else onClose()
   }
 
@@ -755,6 +766,7 @@ export default function Capture({ units, onCapture, onClose }) {
       return
     }
     setError('')
+    setScanMessage('')
     setFuture(pending)
     if (mode === 'scale') setLine(next)
     else setPoints(next)
@@ -769,6 +781,8 @@ export default function Capture({ units, onCapture, onClose }) {
 
   function setPlan(plan) {
     setImage(plan)
+    setReview(null)
+    setScanMessage('')
     setRectangular(false)
     setFuture([])
     setLine([])
@@ -840,10 +854,68 @@ export default function Capture({ units, onCapture, onClose }) {
   }
 
   function startTrace() {
-    if (!scale || calibrationError) return
+    if (!scale || calibrationError || scanning || busy) return
     setFuture([])
+    setScanMessage('')
     setMode('trace')
     setError('')
+  }
+
+  function useReference() {
+    changeDrawing([
+      { x: 140, y: 775 },
+      { x: 1140, y: 775 },
+    ])
+    setLength(units === 'ft' ? '32.81' : '10')
+  }
+
+  async function detect() {
+    if (!scale || calibrationError || dirty || scanning || busy) return
+    setScanMessage('')
+    if (Math.max(image.w, image.h) * scale > 200) {
+      setScanMessage(
+        'Detection supports drawings up to 200 m across. Check the scale or crop the plan with Straighten.',
+      )
+      return
+    }
+    if (review?.scale === scale) {
+      setMode('review')
+      return
+    }
+    setScanning(true)
+    try {
+      const source = new Image()
+      source.src = image.src
+      await source.decode()
+      // All input paths (including perspective correction) already cap the
+      // raster at 1920 px. Analyze those same pixels to preserve calibration.
+      if (!dialog.current?.open) return
+      const ctx = canvas(image.w, image.h)
+      ctx.drawImage(source, 0, 0)
+      const detections = await recognizePlan(ctx.getImageData(0, 0, image.w, image.h), scale)
+      if (!dialog.current?.open) return
+      if (!detections.length) {
+        setScanMessage(
+          'No enclosed rooms found. Try a straighter, clearer drawing with dark walls, or trace rooms manually.',
+        )
+        return
+      }
+      // The practice sheet supplies the two labels explicitly. For imports,
+      // keep the recognizer's editable suggestions based on room dimensions.
+      if (image.sample && detections.length === 2) {
+        for (const room of detections) {
+          const left = roomCenter(room.points).x / scale < 740
+          room.name = left ? 'Living' : 'Studio'
+          room.kind = left ? 'living' : 'office'
+        }
+      }
+      setReview(createReview(detections, scale))
+      setMode('review')
+    } catch {
+      setScanMessage('Could not analyze the drawing. You can still trace rooms with this scale.')
+    } finally {
+      setScanning(false)
+    }
   }
 
   function finishedRooms() {
@@ -875,7 +947,14 @@ export default function Capture({ units, onCapture, onClose }) {
 
   function key(event) {
     event.stopPropagation()
-    if (event.target.tagName === 'INPUT' || confirm || mode === 'paper') return
+    if (
+      event.target.tagName === 'INPUT' ||
+      confirm ||
+      mode === 'paper' ||
+      mode === 'review' ||
+      scanning
+    )
+      return
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault()
       if (event.shiftKey) redo()
@@ -902,7 +981,8 @@ export default function Capture({ units, onCapture, onClose }) {
           <h2 id="sf-cap-title">{title}</h2>
           <ol aria-label="Trace steps">
             {['Image', 'Scale', 'Rooms'].map((step, i) => {
-              const index = mode === 'source' || mode === 'camera' ? 0 : tracing ? 2 : 1
+              const index =
+                mode === 'source' || mode === 'camera' ? 0 : tracing || mode === 'review' ? 2 : 1
               return (
                 <li key={step} aria-current={index === i ? 'step' : undefined}>
                   {i > 0 && <ChevronRight size={14} />}
@@ -938,8 +1018,8 @@ export default function Capture({ units, onCapture, onClose }) {
               </span>
               <h3>Start with a measured drawing</h3>
               <p>
-                Drop or paste a floor plan here, or photograph a flat drawing from above. You'll need
-                one known length to set the scale.
+                Drop, paste or photograph a flat plan. Mark one known length, then detect rooms on this
+                device or trace the walls by hand.
               </p>
               <div className="sf-cap-buttons">
                 <button
@@ -987,8 +1067,25 @@ export default function Capture({ units, onCapture, onClose }) {
               Try a sample drawing <ArrowRight />
             </button>
           </div>
+        ) : mode === 'review' ? (
+          <RecognitionReview
+            Board={TraceBoard}
+            image={image}
+            units={units}
+            review={review}
+            setReview={setReview}
+            back={() => setMode('scale')}
+            onAdd={(rooms, furnish) =>
+              onCapture({
+                rooms,
+                furnish,
+                automatic: true,
+                underlay: { src: image.src, x: 0, y: 0, w: image.w * scale, h: image.h * scale },
+              })
+            }
+          />
         ) : (
-          <main className="sf-cap-work">
+          <main className="sf-cap-work" inert={scanning} aria-busy={scanning}>
             <TraceBoard
               key={mode}
               {...{ image, mode, rooms, scale, units, snap, undo, redo }}
@@ -1010,6 +1107,11 @@ export default function Capture({ units, onCapture, onClose }) {
                         ? 'Tap both ends of a dimension line or wall. Longer spans give a better scale.'
                         : 'Drag either point to fine-tune its position.'}
                     </p>
+                    {image.sample && line.length < 2 && (
+                      <button type="button" className="sf-cap-sample" onClick={useReference}>
+                        <Ruler /> Use {units === 'ft' ? '32.81 ft' : '10 m'} reference
+                      </button>
+                    )}
                     <label>
                       Distance ({units})
                       <input
@@ -1021,6 +1123,7 @@ export default function Capture({ units, onCapture, onClose }) {
                         value={length}
                         onChange={(e) => {
                           setError('')
+                          setScanMessage('')
                           setLength(e.target.value)
                         }}
                         onKeyDown={(e) => {
@@ -1051,6 +1154,12 @@ export default function Capture({ units, onCapture, onClose }) {
                       >
                         Reset image
                       </button>
+                    )}
+                    {!dirty && (
+                      <small className="sf-cap-hint">
+                        Straight, high-contrast walls work best. You can review detected doors and
+                        windows.
+                      </small>
                     )}
                   </>
                 )}
@@ -1162,7 +1271,8 @@ export default function Capture({ units, onCapture, onClose }) {
                 )}
               </div>
               {issue && <p role="alert">{issue}</p>}
-              <div className="sf-cap-footer">
+              {mode === 'scale' && scanMessage && <p role="alert">{scanMessage}</p>}
+              <div className={'sf-cap-footer' + (mode === 'scale' && !dirty ? ' sf-cap-routes' : '')}>
                 {tracing && (
                   <button
                     type="button"
@@ -1173,14 +1283,29 @@ export default function Capture({ units, onCapture, onClose }) {
                     Add floor <ArrowRight />
                   </button>
                 )}
-                {mode === 'scale' && (
+                {mode === 'scale' && !dirty && (
                   <button
                     type="button"
                     className="sf-cap-primary"
-                    onClick={startTrace}
-                    disabled={!scale || !!issue || busy}
+                    onClick={detect}
+                    disabled={!scale || !!issue || busy || scanning}
                   >
-                    Trace rooms <ArrowRight />
+                    <ScanLine />{' '}
+                    {scanning
+                      ? 'Detecting…'
+                      : review?.scale === scale
+                        ? 'Review rooms'
+                        : 'Detect rooms'}
+                  </button>
+                )}
+                {mode === 'scale' && (
+                  <button
+                    type="button"
+                    className={dirty ? 'sf-cap-primary' : undefined}
+                    onClick={startTrace}
+                    disabled={!scale || !!issue || busy || scanning}
+                  >
+                    Trace rooms {dirty && <ArrowRight />}
                   </button>
                 )}
                 {mode === 'paper' && (
@@ -1198,6 +1323,8 @@ export default function Capture({ units, onCapture, onClose }) {
                 <button
                   type="button"
                   disabled={busy}
+                  aria-label={mode === 'scale' ? 'Image' : undefined}
+                  title={mode === 'scale' ? 'Image' : undefined}
                   onClick={() => {
                     setError('')
                     setFuture([])
@@ -1207,12 +1334,13 @@ export default function Capture({ units, onCapture, onClose }) {
                       setPoints([])
                     }
                     if (mode === 'scale') {
-                      if (dirty) setConfirm('image')
+                      if (dirty || review?.edited) setConfirm('image')
                       else restart()
                     }
                   }}
                 >
-                  <ArrowLeft /> {tracing ? 'Scale' : mode === 'scale' ? 'Image' : 'Cancel'}
+                  <ArrowLeft />{' '}
+                  {tracing ? 'Scale' : mode === 'scale' ? (dirty ? 'Image' : '') : 'Cancel'}
                 </button>
               </div>
             </div>
