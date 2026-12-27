@@ -17,6 +17,9 @@ import { Drawing, defaults } from './Drawing.jsx'
 import { download } from './storage.js'
 import { parseLidar } from './lidar.js'
 import { sampleScan } from './sampleScan.js'
+import { sampleFloor, sampleKinds } from './sampleFloor.js'
+import { readScans, unpackScans, packScans } from './scanBundle.js'
+import MergeReview from './MergeReview.jsx'
 import './lidar.css'
 
 function Preview({ room, units, markers }) {
@@ -45,7 +48,7 @@ function Preview({ room, units, markers }) {
   )
 }
 
-function Review({ raw, origin, units, floor, addScan, setError, back }) {
+function Review({ raw, origin, units, floor, addScan, setError, back, combine }) {
   const [name, rename] = useState(raw.name.trim().slice(0, 100))
   const [kind, setKind] = useState(origin === 'sample' ? 'living' : 'other')
   const [flags, setFlags] = useState({ align: true, includeObjects: true, includeOpenings: true })
@@ -194,6 +197,14 @@ function Review({ raw, origin, units, floor, addScan, setError, back }) {
           Check dimensions{room?.openings.some((o) => o.type === 'door') ? ' and door swings' : ''} on
           site.
         </p>
+        <button
+          type="button"
+          className="sf-link"
+          onClick={() => combine({ ...raw, name: name.trim() || raw.name }, kind)}
+        >
+          Align with other rooms
+          <ChevronRight size={14} />
+        </button>
       </div>
       <footer>
         <button className="sf-link" type="button" onClick={back}>
@@ -213,26 +224,51 @@ function Review({ raw, origin, units, floor, addScan, setError, back }) {
   )
 }
 
-export default function Lidar({ close, units, floor, addScan }) {
+export default function Lidar({ close, units, floor, addScan, addMergedRooms }) {
   const [scan, setScan] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const file = useRef()
   function leave(action) {
     if (busy) return
-    if (scan?.origin === 'native' && !confirm('Discard this scan? Use Save scan first to keep a copy.'))
+    if (
+      scan?.origin === 'native' &&
+      !confirm('Discard this capture? Save the measurements first to keep a copy.')
+    )
       return
     action()
   }
   async function load(origin, read) {
     setBusy(true)
     setError('')
+    let input
     try {
-      const raw = await read()
-      if (origin === 'native' && raw === null) return
-      parseLidar(raw)
-      setScan({ origin, raw })
+      input = await read()
+      if (origin === 'native' && input === null) return
+      const batch = origin === 'file' ? input : unpackScans([input])
+      if (batch.scans.length === 1) setScan({ origin, raw: batch.scans[0] })
+      else setScan({ origin, batch, kinds: origin === 'sample' ? sampleKinds : [] })
     } catch (e) {
+      // Unlike an imported file, a live scan might be the only copy. Keep it
+      // available for export if any one floor outline fails validation.
+      if (origin === 'native' && input) {
+        const remaining =
+          input.format === 'sitefold-lidar-floor' && Array.isArray(input.scans)
+            ? input.scans.filter((s) => {
+                try {
+                  parseLidar(s)
+                  return true
+                } catch {
+                  return false
+                }
+              })
+            : []
+        setScan({
+          origin,
+          failed: input,
+          remaining: remaining.length < input.scans?.length ? remaining : [],
+        })
+      }
       setError(
         e instanceof SyntaxError
           ? 'Unreadable JSON. Choose a Sitefold LiDAR scan.'
@@ -243,18 +279,64 @@ export default function Lidar({ close, units, floor, addScan }) {
     }
   }
   return (
-    <Modal title={scan ? 'Review room' : 'LiDAR capture'} close={() => leave(close)}>
+    <Modal
+      title={scan?.batch ? 'Align room scans' : scan ? 'Review room' : 'LiDAR capture'}
+      close={() => leave(close)}
+    >
       {error && (
         <p className="sf-scan-error" role="alert">
           {error}
         </p>
       )}
-      {scan ? (
+      {scan?.failed ? (
+        <div className="sf-scan-start">
+          <div className="sf-scan-intro">
+            <h3>Keep your measurements</h3>
+            <p>Save the original capture before leaving. No rooms have been added to the project.</p>
+            <button
+              className="sf-primary"
+              onClick={() =>
+                download(
+                  new Blob([JSON.stringify(scan.failed)], { type: 'application/json' }),
+                  'Original capture.sitefold-lidar.json',
+                )
+              }
+            >
+              Save original capture
+            </button>
+            {!!scan.remaining.length && (
+              <button
+                className="sf-secondary"
+                onClick={() => load('native', () => packScans(scan.remaining, true))}
+              >
+                Review valid rooms ({scan.remaining.length})
+              </button>
+            )}
+          </div>
+        </div>
+      ) : scan?.batch ? (
+        <MergeReview
+          {...scan}
+          floor={floor}
+          units={units}
+          addMergedRooms={addMergedRooms}
+          setError={setError}
+          back={() =>
+            leave(() => {
+              setScan(null)
+              setError('')
+            })
+          }
+        />
+      ) : scan ? (
         <Review
           {...scan}
           floor={floor}
           units={units}
           addScan={addScan}
+          combine={(raw, kind) =>
+            setScan({ origin: scan.origin, batch: packScans([raw]), kinds: [kind] })
+          }
           setError={setError}
           back={() =>
             leave(() => {
@@ -267,11 +349,11 @@ export default function Lidar({ close, units, floor, addScan }) {
         <div className="sf-scan-start">
           <div className="sf-scan-intro">
             <Scan size={32} strokeWidth={1.6} />
-            <h3>{nativeScanner ? 'Capture one room' : 'Open a room scan'}</h3>
+            <h3>{nativeScanner ? 'Scan a room or floor' : 'Open room scans'}</h3>
             <p>
               {nativeScanner
-                ? 'Use the camera and LiDAR on a supported iPhone or iPad. Follow the prompts, then review the result before adding it.'
-                : 'Scan with Sitefold for iOS, choose Save scan during review, then open the JSON file here.'}
+                ? 'Choose Connected rooms in the scanner to capture a whole floor. Keep the camera tracking as you move between rooms.'
+                : 'Select up to 12 room files together, or open a connected floor scan from Sitefold for iOS. Review the aligned plan before adding it.'}
             </p>
             {nativeScanner && (
               <button className="sf-primary" disabled={busy} onClick={() => load('native', scanRoom)}>
@@ -285,23 +367,28 @@ export default function Lidar({ close, units, floor, addScan }) {
               onClick={() => file.current.click()}
             >
               <FileUp size={16} />
-              Import scan
+              Import scans
             </button>
             <input
               type="file"
+              multiple
               ref={file}
               hidden
               accept=".json,application/json"
               onChange={(e) => {
-                const f = e.target.files[0]
+                const files = Array.from(e.target.files)
                 e.target.value = ''
-                if (f)
-                  load('file', async () => {
-                    if (f.size > 2 * 1024 * 1024) throw Error('Choose a scan under 2 MB.')
-                    return JSON.parse(await f.text())
-                  })
+                if (files.length) load('file', () => readScans(files))
               }}
             />
+            <button
+              className="sf-secondary"
+              disabled={busy}
+              onClick={() => load('sample', () => packScans(sampleFloor))}
+            >
+              Try four room scans
+              <ChevronRight size={14} />
+            </button>
             <button
               className="sf-link"
               disabled={busy}

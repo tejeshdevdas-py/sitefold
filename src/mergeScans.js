@@ -343,7 +343,7 @@ export function mergeScans(
       const ambiguous = states.some(
         (other) =>
           other !== state &&
-          other.score >= state.score - 6 &&
+          (!sharedFrame || other.score >= state.score - 6) &&
           other.nodes[join.index] &&
           !sameRoom(state.nodes[join.index], other.nodes[join.index]),
       )

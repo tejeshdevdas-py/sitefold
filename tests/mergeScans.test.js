@@ -320,3 +320,55 @@ test('a room ending partway across a window cannot snap at a nearby matching doo
   assert.equal(result.joins.length, 0)
   checkFloor(result)
 })
+
+test('check both sides of the doorway width tolerance before joining', () => {
+  for (const width of [0.78, 1.02, 0.77, 1.03]) {
+    const result = mergeScans([scan('Hall', [['right', 2, 0.9]]), scan('Studio', [['left', 2, width]])])
+    const compatible = width >= 0.78 && width <= 1.02
+    assert.deepEqual(result.unplaced, compatible ? [] : [1])
+    assert.equal(result.joins.length, compatible ? 1 : 0)
+    assert.equal(result.needsReview, true)
+    checkFloor(result)
+  }
+})
+
+test('closing a four-room loop reconciles the last room with both of its neighbors', () => {
+  const rooms = [
+    scan('NW', [
+      ['right', 2, 0.7],
+      ['bottom', 3, 1.6],
+    ]),
+    scan('NE', [
+      ['left', 2, 0.7],
+      ['bottom', 3, 1],
+    ]),
+    scan('SW', [
+      ['top', 3, 1.6],
+      ['right', 2, 1.3],
+    ]),
+    scan('SE', [
+      ['top', 3, 1],
+      ['left', 2, 1.3],
+    ]),
+  ]
+  for (const order of [
+    [0, 1, 2, 3],
+    [0, 3, 2, 1],
+    [2, 1, 0, 3],
+  ]) {
+    const scans = order.map((i) => rooms[i])
+    const result = mergeScans(scans)
+    assert.deepEqual(result.unplaced, [])
+    assert.deepEqual(
+      result.rooms.map((r) => r.name),
+      scans.map((r) => r.name),
+    )
+    assert.equal(result.joins.length, 3)
+    assert.equal(result.needsReview, false)
+    assert.equal(result.rooms.flatMap((r) => r.openings).length, 4)
+    const box = bounds(result.rooms.flatMap((r) => r.points))
+    near(box.w, 12)
+    near(box.d, 8)
+    checkFloor(result)
+  }
+})

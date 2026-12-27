@@ -1,0 +1,295 @@
+.sf-modal:has(.sf-merge-review) {
+  width: min(1012px, 95vw);
+}
+.sf-modal:has(.sf-match-walls) {
+  width: min(780px, 95vw);
+}
+.sf-merge-review,
+.sf-match-walls {
+  font-size: 13px;
+  font-weight: 470;
+}
+.sf-merge-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+  gap: 18px 22px;
+}
+.sf-merge-left {
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #f6faf8;
+}
+.sf-merge-left .sf-merge-strip,
+.sf-merge-footnote,
+.sf-merge-tools,
+.sf-merge-controls,
+.sf-merge-review footer,
+.sf-match-walls footer,
+.sf-merge-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sf-merge-left .sf-merge-strip {
+  padding: 9px 15px;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+  color: #43595e;
+}
+.sf-merge-canvas {
+  height: clamp(285px, 42vh, 455px);
+  flex-grow: 1;
+  position: relative;
+}
+.sf-merge-canvas > .sf-merge-preview {
+  position: absolute;
+  inset: 0;
+}
+.sf-merge-footnote {
+  padding: 10px 14px;
+  color: #516469;
+  font-size: 12px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.sf-merge-footnote label,
+.sf-merge-footnote span,
+.sf-merge-issue label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sf-merge-review input[type='checkbox'] {
+  accent-color: var(--teal);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.sf-merge-options {
+  justify-content: center;
+  gap: 16px;
+  border-top: 1px solid var(--border);
+  background: white;
+  padding: 5px;
+}
+.sf-merge-options strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 585;
+}
+.sf-merge-review footer,
+.sf-match-walls footer {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--border);
+  padding-top: 15px;
+}
+.sf-merge-right,
+.sf-match-walls {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 13px;
+}
+.sf-merge-review b,
+.sf-match-walls strong {
+  font-weight: 620;
+}
+.sf-merge-destination,
+.sf-merge-room-fields,
+.sf-match-position,
+.sf-match-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sf-merge-destination label:only-child {
+  grid-column: 1/-1;
+}
+.sf-merge-destination label,
+.sf-merge-room-fields label,
+.sf-match-walls label {
+  font-size: 12px;
+  color: #536469;
+  font-weight: 560;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.sf-merge-review :is(input:not([type]), select),
+.sf-match-walls :is(input, select) {
+  border: 1px solid #d5dddd;
+  background: white;
+  border-radius: 8px;
+  padding: 0 10px;
+  height: 39px;
+  font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  color: #21343b;
+  font-weight: 500;
+}
+.sf-merge-list {
+  margin-top: -10px;
+  max-height: 230px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sf-merge-list button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 25px minmax(0, 1fr) auto 18px;
+  gap: 9px;
+  min-height: 53px;
+  padding: 7px 10px;
+  text-align: left;
+  border-radius: 9px;
+  border: 1px solid transparent;
+}
+.sf-merge-list button[aria-pressed='true'] {
+  background: #e8f6f1;
+  border-color: #a6d9cd;
+}
+.sf-merge-list button:hover {
+  background: #f0f7f5;
+}
+.sf-merge-list small,
+.sf-merge-list b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sf-merge-list small,
+.sf-merge-list em {
+  color: #5d6e75;
+  font-size: 11.5px;
+  font-weight: 480;
+  font-style: normal;
+}
+.sf-merge-list em {
+  font-variant-numeric: tabular-nums;
+}
+.sf-merge-number {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #dae6e3;
+  background: white;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #39635d;
+  font-weight: 600;
+}
+.sf-merge-controls {
+  margin-top: -6px;
+}
+.sf-merge-controls button:has(.lucide-trash-2) {
+  margin-left: auto;
+  color: #805854;
+}
+.sf-merge-tools b {
+  margin-right: auto;
+}
+.sf-merge-tools button,
+.sf-merge-controls button {
+  font-size: 12px;
+}
+.sf-merge-issue {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  font-size: 12px;
+  background: #fff5e3;
+  border-radius: 10px;
+  padding: 12px;
+  color: #784514;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.sf-merge-issue label {
+  margin-top: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sf-merge-issue svg {
+  flex-shrink: 0;
+}
+.sf-match-walls p {
+  color: #465a5f;
+}
+.sf-pair-scan {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+.sf-pair-scan > div {
+  height: clamp(176px, 35vh, 300px);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  position: relative;
+}
+.sf-pair-scan > div > .sf-merge-preview {
+  position: absolute;
+  inset: 0;
+}
+.sf-pair-scan strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .sf-merge-review {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .sf-merge-canvas {
+    height: clamp(210px, 30dvh, 310px);
+  }
+  .sf-merge-left .sf-merge-strip {
+    padding: 6px 12px;
+  }
+  .sf-merge-review :is(input:not([type]), select),
+  .sf-match-walls :is(input, select) {
+    font-size: 16px;
+    height: 42px;
+  }
+  .sf-merge-review footer,
+  .sf-match-walls footer {
+    background: white;
+    position: sticky;
+    bottom: 0;
+    padding: 10px 0;
+    z-index: 3;
+  }
+  .sf-merge-review button,
+  .sf-match-walls button {
+    min-height: 38px;
+  }
+  .sf-merge-right {
+    gap: 9px;
+  }
+  .sf-merge-list {
+    max-height: 220px;
+  }
+  .sf-merge-footnote {
+    font-size: 11px;
+    gap: 6px;
+    padding: 8px;
+  }
+  .sf-merge-footnote label {
+    min-height: 26px;
+  }
+  .sf-match-pair {
+    grid-template-columns: 1fr;
+  }
+  .sf-pair-scan > div {
+    height: 165px;
+  }
+}

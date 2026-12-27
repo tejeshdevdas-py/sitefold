@@ -183,3 +183,15 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 154. Kept independent room scans separate until positioned by the user. Browser checks cover current-floor placement, new floors and new projects, including undo and redo.
 155. Changed save feedback to show pending writes immediately. The scan test reloads the project after redo and compares the stored room and identifiers.
 156. Cached the LiDAR review module for offline use. The browser test closes the local server before opening the scanner interface and viewing the sample.
+
+## Version 0.5.0
+
+157. Added connected capture on a single AR session, retaining completed rooms on interruption and checking the processed structure before export. Physical tracking remains a field test.
+158. Preserved the original single-room file and added a versioned floor envelope. Swift generated two rotated rooms separated by a 12 cm partition. The JavaScript importer retained 30 m² and a single shared door.
+159. Added a bounded search for compatible door and passage placements. Four independent scans in non-adjacent file order assembled a 66 m² example with all 13 fixtures and seven distinct openings.
+160. Aligned opposing walls in a tracked frame. Tests cover a 12-room corridor, a repeated footprint, distant scans and preservation of offsets across a partition.
+161. Fixed a floating-point corner intersection error by checking both signed distances independently. A half-degree sweep through 720 angles preserved a shared wall and passed project reload checks.
+162. Tested full loop closure in three input orders, width tolerances, conflicting secondary passages and window junctions. The same opening recorded on both sides is counted once.
+163. Added alternate layouts and numbered wall pairing. Chrome required confirmation for indistinguishable doors and rejected an excessive slide before accepting a corrected match.
+164. Verified placement against an existing floor without changing its prior rooms, notes or opening identifiers. Undo removes the entire merge. Redo and reload retained the measurements.
+165. Verified import of independent scans, export and re-import of a batch, and offline review of the four-room example. The mobile bridge test also saved the original readings when one of three synthetic rooms failed validation.

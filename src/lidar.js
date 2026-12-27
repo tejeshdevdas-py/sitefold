@@ -254,6 +254,9 @@ export function parseLidar(value, options = {}) {
     warnings.push('Invalid wall measurements were ignored in favour of the measured floor.')
   }
   const corners = outline(source === 'floor' ? measuredFloor(floors[0]) : wallLoop(usable, warnings))
+  const box = bounds(corners)
+  if (options.world === true && Math.max(box.w, box.d) > 200)
+    throw Error('This room exceeds 200 m. Check the scan units.')
   // Multi-room captures need the shared world origin until all rooms are placed.
   const { position, heading } =
     options.world === true

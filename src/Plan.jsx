@@ -194,7 +194,7 @@ export default function Plan({
   const compact = size.w < 620
   const short = size.h < 490
   const inset = compact
-    ? Math.min(96, Math.max(58, size.w * 0.17))
+    ? Math.min(108, Math.max(96, size.w * 0.2))
     : Math.min(186, Math.max(116, size.w * 0.15))
   const availH = Math.max(64, size.h - (short ? 198 : compact ? 218 : 231))
   const fit = Math.max(0.1, Math.min((size.w - inset) / b.w, availH / b.d, 175))

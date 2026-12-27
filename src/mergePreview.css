@@ -1,0 +1,48 @@
+.sf-merge-preview {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  background: radial-gradient(circle, #cfdbd9 0.8px, transparent 1px) center / 17px 17px #f6f9f8;
+}
+.sf-merge-preview > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sf-merge-preview .sf-mp-room {
+  cursor: pointer;
+  fill: transparent;
+  stroke-linejoin: round;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.sf-merge-preview .sf-mp-room[data-existing='true'] {
+  fill: #f4f8fa52;
+}
+@media (hover: hover) {
+  .sf-merge-preview .sf-mp-room:hover {
+    fill: #09937620;
+  }
+}
+.sf-merge-preview .sf-mp-room[aria-pressed='true'] {
+  fill: #0098781d;
+  stroke: #00876e;
+  stroke-width: 3;
+}
+.sf-merge-preview .sf-mp-room:focus-visible {
+  stroke: #004e41;
+  stroke-width: 3;
+  stroke-dasharray: 6 3;
+  outline: none;
+}
+.sf-merge-preview .sf-mp-caption {
+  stroke: #fffffff0;
+  stroke-width: 2.8;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-variant-numeric: tabular-nums;
+}

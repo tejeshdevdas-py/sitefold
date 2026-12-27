@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Box,
   DraftingCompass,
@@ -225,6 +225,33 @@ function App({ initial, library, storageOK }) {
     reset()
     setSel({ room: copy.id })
   }
+  function addMergedRooms(rooms, destination, title) {
+    const here = destination === 'current'
+    const combined = here ? [...floor.rooms] : []
+    if (!rooms.length || combined.length + rooms.length > 500)
+      return 'Choose a floor with space for all the rooms.'
+    if (destination === 'level' && project.floors.length >= 50)
+      return 'This project has reached 50 floors.'
+    // Validate the entire candidate before making any change to the live floor.
+    for (const r of rooms) {
+      const error = roomError(r, combined)
+      if (error) return r.name + ' · ' + error
+      combined.push(r)
+    }
+    if (here) {
+      modify({ ...floor, rooms: combined })
+      switchFloor(floor.id)
+    } else if (destination === 'level') newLevel(newFloor(title, combined))
+    else {
+      const fresh = newProject(title)
+      fresh.floors[0].rooms = combined
+      activate(fresh)
+    }
+    toast(
+      (rooms.length === 1 ? 'Added one room' : 'Merged ' + rooms.length + ' rooms') +
+        '. Check dimensions and door swings on site.',
+    )
+  }
   function addScan(r, destination) {
     const here = destination === 'current'
     if (here && floor.rooms.length >= 500) return 'This floor is full. Select another destination.'
@@ -368,7 +395,9 @@ function App({ initial, library, storageOK }) {
       toast('Unable to open the backup. Check that it is a valid Sitefold project.')
     }
   }
-  useEffect(() => {
+  // Invalidate the prior "Saved" status before a newly merged or redone
+  // floor can be painted. Only the matching IndexedDB transaction restores it.
+  useLayoutEffect(() => {
     document.title = project.name + ' · Sitefold'
     setAll((old) => [project, ...old.filter((p) => p.id !== project.id)])
     if (!storageOK) {
@@ -768,7 +797,13 @@ function App({ initial, library, storageOK }) {
             </div>
           }
         >
-          <Lidar floor={floor} units={units} close={close} addScan={addScan} />
+          <Lidar
+            floor={floor}
+            units={units}
+            close={close}
+            addScan={addScan}
+            addMergedRooms={addMergedRooms}
+          />
         </Suspense>
       )}
       {modal === 'review' && (

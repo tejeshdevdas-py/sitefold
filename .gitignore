@@ -9,3 +9,4 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 *.sitefold-lidar.json
+*.sitefold-floor.json

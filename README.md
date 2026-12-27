@@ -32,13 +32,24 @@ Both layouts use the current rates, waste, box coverage and taxes. Only the sele
 
 Choose a room to change its floor finish. The 2D plan and 3D model use the same selection. In **Estimate → Floor finishes**, choose a material to price the combined area of all rooms using that finish. The schedule shows measured areas before waste. Each linked line recalculates after a room changes material. Other lines keep their existing scope, so check for overlapping charges when adding rates.
 
-## Scan a room with LiDAR
+## Align and merge LiDAR scans
 
 The [iOS project and setup guide](ios/README.md) include a native RoomPlan scanner and the offline editor. It targets iOS and iPadOS 17 or later on [devices with LiDAR](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). Build and sign it with Xcode on a Mac. There is no App Store or TestFlight build.
 
-Choose **LiDAR capture → Scan with LiDAR**, allow camera access, then start the scan. Walk slowly around one room, follow the prompts and finish. Check the floor shape, openings, furniture and height before adding it. Move separately scanned rooms into place by hand. **Save scan** creates a portable JSON file from the original measurements.
+Try **LiDAR capture → Try four room scans**. Sitefold aligns four independent surveys into a 66 m² floor. The bathroom connects through the kitchen even though its file arrives first. Choose **Merge floor** to edit the rooms and walk through them in 3D. A new floor is selected by default if the current one is occupied.
 
-In the browser, choose **LiDAR capture → Import scan** to open that file. **Try a sample scan** lets you practice without hardware. The example below is synthetic. The amber mark identifies a chair to check.
+![Four scans aligned into an editable apartment with three shared openings](docs/merge-scans.png)
+
+- **On iPhone or iPad**, choose **Scan with LiDAR → Connected rooms**. Capture one room, tap **Finish room**, walk into an adjacent room and tap **Next room**. Keep the camera tracking. Use **Finish floor** after the last room. The scanner uses [Apple’s continuous tracking workflow](https://developer.apple.com/documentation/roomplan/scanning-the-rooms-of-a-single-structure).
+- **With saved scans**, choose **Import scans** and select up to 12 Sitefold room JSON files together, or open a connected floor file by itself. Independent scans use matching doors and passages. A connected capture also has measured positions for matching walls. Choose **Align with other rooms** during single-room review to extend a floor.
+- **Before merging**, check alternative layouts and the amber marks. For an unmatched room, choose **Match walls** and select a face on each room using the numbered diagrams. Pick an alignment and optionally slide along the fixed wall. Resolve all rooms or remove the ones you want to leave out.
+- **Choose the destination**. Selecting an occupied floor keeps its existing rooms fixed and matches the scans against them. A new floor or project uses the first scan as its reference. One Undo reverses a merge into an existing project.
+
+**Save scans** exports the selected source measurements and room names. Use **Export → Project backup** after merging to keep the chosen alignment, room types and subsequent edits. Read the [matching rules and limits](ios/README.md#how-alignment-works) before using a floor for estimates.
+
+## Review a single scan
+
+Choose **Single room** in the native scanner or open a single JSON file with **Import scans**. Choose **Try a sample scan** to practice without hardware. The example below is synthetic. The amber mark identifies a chair to check.
 
 ![Reviewing a synthetic L-shaped room with a low-confidence chair detection](docs/lidar-review.png)
 
@@ -75,6 +86,7 @@ Use **Export → Project backup** or Ctrl/⌘ S regularly. The `.sitefold` file 
 | --- | --- |
 | Editable project | Export → Project backup |
 | Single room scan | LiDAR capture → Review room → Save scan |
+| Source scans for a floor | LiDAR capture → Align room scans → Save scans |
 | 2D floor plan | Export → SVG, PNG or printable floor plans |
 | Textured drawing | Export → Finish plan · SVG |
 | Layered 2D CAD drawing | Export → Current floor · DXF |

@@ -1,6 +1,6 @@
 # Sitefold for iPhone and iPad
 
-Use the native scanner to capture one room, review a measured plan and edit it offline. The camera view uses [Apple RoomPlan](https://developer.apple.com/documentation/roomplan/roomcaptureview). The same Sitefold editor that runs in the browser is bundled in a local WKWebView. The app can work in airplane mode after installation.
+Use the native scanner to capture a single room or up to 12 adjoining rooms on one floor. The camera view uses [Apple RoomPlan](https://developer.apple.com/documentation/roomplan/roomcaptureview). The same Sitefold editor that runs in the browser is bundled in a local WKWebView. The app can work in airplane mode after installation.
 
 ## Install from source
 
@@ -13,13 +13,31 @@ You need a Mac with Xcode 16.4 or newer and a physical iPhone or iPad running iO
 
 This is developer source. The ZIP cannot be installed directly on a phone. There is no App Store or TestFlight listing.
 
-## From scan to project
+## Capture an entire floor
+
+1. Select **Connected rooms → Start scan**. Include each wall and doorway. Tap **Finish room** and allow the room to finish processing.
+2. Keep the camera uncovered while walking through the doorway. Stay on this floor. Choose **Next room** once inside the next space. If tracking is limited, hold still facing a well-lit wall before retrying.
+3. Use **Finish floor** after the final room. Sitefold keeps one [AR session running across room captures](https://developer.apple.com/documentation/roomplan/roomcapturesession/stop(pausearsession:)) and uses [StructureBuilder](https://developer.apple.com/documentation/roomplan/structurebuilder/capturedstructure(from:)) to check that the processed rooms share a compatible coordinate system. If tracking breaks, finish with the rooms already captured or restart. Repeated scans of the same room and changes of storey are unsupported.
+4. Choose **Save scans** to transfer a `*.sitefold-floor.json` file. Open it separately in **LiDAR capture → Import scans**. The saved batch contains measurements and edited room names. It preserves whether the rooms shared a tracking frame. A project backup retains the final layout and manual corrections.
+5. In **Align room scans**, check room names, types, furniture, joins and destination. The first room sets the origin on a fresh floor. To extend an existing layout, select that floor as the destination. Existing rooms, annotations and openings stay fixed. Choose **Merge floor** to commit all rooms together. A merge into an existing project can be undone in one step.
+
+## How alignment works
+
+Sitefold compares matching door or passage readings on opposite wall faces. Widths must agree within 12 cm. Position and orientation are solved together, and furniture rotates with its room. The search keeps up to eight candidate layouts per step. It prefers corroborating openings, greater shared wall coverage and aligned corners. Windows never establish a connection between independent scans.
+
+In a connected capture, Sitefold can also match opposing walls near their tracked positions. Automatic adjustments are limited to 38 cm and 6° per join. These thresholds allow for partitions and small tracking discrepancies. They are matching tolerances, not an accuracy guarantee. Wall thickness is collapsed onto a shared line. Rooms retain their original dimensions.
+
+Sitefold keeps the existing opening when both sides agree. It rejects room overlaps, incompatible overlapping openings and wall junctions cutting through an opening. It flags ambiguous matches, uncertain doors and conflicting readings for review. Select another layout or use **Match walls** to pair numbered faces and adjust the offset. The fixed wall runs clockwise. Sitefold will not merge a partially placed set. Remove a room explicitly if it belongs elsewhere.
+
+Independent files have no common origin. A matching door can be coincidental, especially with standard sizes. Verify the arrangement and swings in the field. Connected sessions from different origins must be imported separately. The app accepts Sitefold JSON files, including single rooms from 0.4.0. It does not import arbitrary point clouds or USDZ meshes.
+
+## Capture a single room
 
 1. Choose **Start scan** facing a corner. Move slowly, keep the full height of each wall in view and follow the prompts. Scan one room. Use **Finish scan** and wait for RoomPlan to process the result.
 2. Review the outline. Expand the wall count for individual lengths and opening widths. Check the amber markers and notices. Toggle alignment, openings and furniture to see their effects. Enter a room name and type.
 3. Choose **Save scan** to keep the original measurements plus the entered name as `*.sitefold-lidar.json`. Save before leaving the preview if you want to reuse the readings. The filters only affect the room added to your project.
-4. Add the room to the selected floor, a new floor or a new project. Separate scans start in independent coordinate systems, so the editor places the new room beside an occupied plan with a small gap. Drag the room into place and check shared doors. Use **Undo** to remove an addition to an existing project.
-5. For a desktop copy of the scan, transfer the JSON file and choose **LiDAR capture → Import scan**. For the entire edited project, use **Export → Project backup** and **Import backup** on the receiving device. The native app and browser have separate storage.
+4. Choose **Align with other rooms** to look for matching doors on the current floor or add more independent scans. **Add to floor** by itself leaves a small gap beside an occupied plan so you can position the room manually.
+5. For a desktop copy of the scan, transfer the JSON file and choose **LiDAR capture → Import scans**. For the entire edited project, use **Export → Project backup** and **Import backup** on the receiving device. The native app and browser have separate storage.
 
 ## Privacy and accuracy
 
@@ -34,4 +52,4 @@ This is developer source. The ZIP cannot be installed directly on a phone. There
 
 Both Linux and macOS compile `Scan.swift` with `Tests/main.swift` and pipe a synthetic rotated room into the production JavaScript importer in `Tests/check.mjs`. The macOS workflow also builds an unsigned iOS app and runs `EditorUITests` on an iPhone simulator. Use **Product → Test** with a clean simulator to exercise the embedded editor and the unsupported-device message. The browser test in `scripts/lidar.mjs` substitutes a camera response to exercise the editor and native file exchange. A simulator cannot establish physical scan accuracy.
 
-For a hardware check, use a measured asymmetric room. Capture a known door, a window and an off-centre object. Compare the projected dimensions and their left/right placement with the room. Test camera denial, cancellation, backgrounding and retry. Repeat offline, save the scan, import it on a second device and compare the room after reopening a project backup. Document the device, OS version and measured differences without sharing private floor plans.
+For a hardware check, scan two measured rooms joined by an off-centre door. Include a window and an off-centre object. Compare the projected dimensions, shared doorway, room orientation and left/right placement with the site. Test camera denial, cancellation, backgrounding between rooms and retry. Repeat offline, save the scans, import them on a second device and compare the floor after reopening a project backup. Document the device, OS version and measured differences without sharing private floor plans.

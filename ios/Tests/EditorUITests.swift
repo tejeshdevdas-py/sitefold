@@ -28,6 +28,16 @@ final class EditorUITests: XCTestCase {
         XCTAssertTrue(add.waitForNonExistence(timeout: 10))
         editor.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 10))
+        try XCTUnwrap(entry.allElementsBoundByIndex.first { $0.isHittable }).tap()
+        let four = editor.buttons["Try four room scans"].firstMatch
+        XCTAssertTrue(four.waitForExistence(timeout: 15))
+        four.tap()
+        let merge = editor.buttons["Merge floor"].firstMatch
+        XCTAssertTrue(merge.waitForExistence(timeout: 15))
+        merge.tap()
+        XCTAssertTrue(merge.waitForNonExistence(timeout: 15))
+        editor.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 10))
         #else
         throw XCTSkip("Use a fresh iPhone simulator. Test physical scans separately.")
         #endif
