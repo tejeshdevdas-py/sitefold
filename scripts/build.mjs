@@ -24,6 +24,7 @@ async function assemble() {
   const notices = await readFile('THIRD_PARTY.txt', 'utf8')
   const license = await readFile('LICENSE', 'utf8')
   const rev = createHash('sha256')
+    .update(await readFile('public/sw.js'))
     .update(template)
     .update(css)
     .update(js)

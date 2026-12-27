@@ -42,7 +42,11 @@ try {
   // activation and the complete cache before disconnecting the origin.
   await page.waitForFunction(async () => {
     const registration = await navigator.serviceWorker.getRegistration()
-    return registration?.active?.state === 'activated' && !!(await caches.match(location.href))
+    return (
+      registration?.active?.state === 'activated' &&
+      !!navigator.serviceWorker.controller &&
+      !!(await caches.match(location.href))
+    )
   })
   const initial = await page.evaluate(() =>
     performance
@@ -51,12 +55,26 @@ try {
       .map((a) => a.name),
   )
   assert.ok(!initial.some((name) => name.includes('Scene-')))
+  console.log(
+    'Controller and cache ready',
+    await page.evaluate(async () => ({
+      url: location.href,
+      worker: navigator.serviceWorker.controller.scriptURL,
+      assets: (await (await caches.open((await caches.keys())[0])).keys()).map(
+        (r) => new URL(r.url).pathname,
+      ),
+    })),
+  )
   // Stop the actual server. This tests CacheStorage without depending on
   // how a specific version of Chromium emulates a network disconnection.
   const stopped = once(server, 'close')
   server.close()
   server.closeAllConnections()
   await stopped
+  // First request the deferred scene while still on the original page.
+  await page.getByRole('button', { name: '3D view', exact: true }).click()
+  await page.locator('.sf-scene canvas, .sf-scene-iso').waitFor()
+  console.log('Passed offline first-visit module load')
   const response = await page.reload()
   assert.ok(response.fromServiceWorker(), 'offline navigation came from the worker')
   await page.locator('.sf-board').waitFor()
