@@ -40,6 +40,8 @@ jobs:
         run: |
           set -o pipefail
           swiftc -parse ios/Sitefold/*.swift
+          swiftc ios/Sitefold/PhotoTransfer.swift ios/Tests/PhotoTransferCheck.swift -o "$RUNNER_TEMP/transfer"
+          "$RUNNER_TEMP/transfer"
           swiftc ios/Sitefold/Scan.swift ios/Tests/main.swift -o "$RUNNER_TEMP/scan"
           "$RUNNER_TEMP/scan" | node ios/Tests/check.mjs
       - run: npm run build

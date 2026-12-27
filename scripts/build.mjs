@@ -5,6 +5,16 @@ import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const dev = process.argv.includes('--serve')
+// The native editor is a single file with no network or sibling read access.
+// Build its registration worker into that document as a classic blob worker.
+const alignment = await build({
+  entryPoints: ['src/photoWorker.js'],
+  format: 'iife',
+  bundle: true,
+  minify: true,
+  target: 'es2022',
+  write: false,
+})
 const options = {
   entryPoints: ['src/main.jsx'],
   bundle: true,
@@ -15,7 +25,10 @@ const options = {
   minify: !dev,
   legalComments: 'inline',
   loader: { '.woff2': 'dataurl', '.webp': 'dataurl' },
-  define: { 'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production') },
+  define: {
+    'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production'),
+    __SITEFOLD_ALIGNMENT__: JSON.stringify(alignment.outputFiles[0].text),
+  },
 }
 async function assemble() {
   const [template, js, css] = await Promise.all(

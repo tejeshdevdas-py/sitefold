@@ -4,6 +4,12 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		AF00000000000000000000B0 /* PhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PhotoCapture.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000C0 = {isa = PBXBuildFile; fileRef = AF00000000000000000000B0; };
+		AF00000000000000000000B1 /* PhotoMesh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PhotoMesh.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000C1 = {isa = PBXBuildFile; fileRef = AF00000000000000000000B1; };
+		AF00000000000000000000B2 /* PhotoTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PhotoTransfer.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000C2 = {isa = PBXBuildFile; fileRef = AF00000000000000000000B2; };
 		AF0000000000000000000000 /* SitefoldApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SitefoldApp.swift"; sourceTree = "<group>"; };
 		AF0000000000000000000010 = {isa = PBXBuildFile; fileRef = AF0000000000000000000000; };
 		AF0000000000000000000001 /* CaptureScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptureScanner.swift"; sourceTree = "<group>"; };
@@ -28,6 +34,9 @@
 				AF0000000000000000000002 /* EditorActions.swift */,
 				AF0000000000000000000003 /* Scan.swift */,
 				AF0000000000000000000004 /* RoomPlanAdapter.swift */,
+				AF00000000000000000000B0 /* PhotoCapture.swift */,
+				AF00000000000000000000B1 /* PhotoMesh.swift */,
+				AF00000000000000000000B2 /* PhotoTransfer.swift */,
 				AF0000000000000000000005 /* Assets.xcassets */,
 				AF0000000000000000000006 /* Sitefold.html */,
 			);
@@ -55,6 +64,9 @@
 				AF0000000000000000000012 /* EditorActions.swift */,
 				AF0000000000000000000013 /* Scan.swift */,
 				AF0000000000000000000014 /* RoomPlanAdapter.swift */,
+				AF00000000000000000000C0 /* PhotoCapture.swift */,
+				AF00000000000000000000C1 /* PhotoMesh.swift */,
+				AF00000000000000000000C2 /* PhotoTransfer.swift */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -145,12 +157,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan walls, openings and furniture with RoomPlan to create a floor plan on this device.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan rooms with LiDAR and capture exterior photos to reconstruct a building on this device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.8.0;
+				MARKETING_VERSION = 0.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -180,12 +192,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan walls, openings and furniture with RoomPlan to create a floor plan on this device.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan rooms with LiDAR and capture exterior photos to reconstruct a building on this device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.8.0;
+				MARKETING_VERSION = 0.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

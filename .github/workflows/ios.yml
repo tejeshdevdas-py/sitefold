@@ -10,7 +10,7 @@ jobs:
   ios:
     # A rerun can still build when the original macOS pool is at capacity.
     runs-on: ${{ github.run_attempt == 1 && 'macos-latest' || 'macos-26-intel' }}
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +35,10 @@ jobs:
           app="$RUNNER_TEMP/Device/Build/Products/Release-iphoneos/Sitefold.app"
           cmp dist/Sitefold.html "$app/Sitefold.html"
           plutil -extract NSCameraUsageDescription raw "$app/Info.plist"
+      - name: Test native mesh conversion, materials and UVs
+        run: |
+          swiftc -swift-version 5 ios/Sitefold/PhotoMesh.swift ios/Tests/PhotoMeshCheck.swift -o "$RUNNER_TEMP/photo-mesh"
+          "$RUNNER_TEMP/photo-mesh"
       - name: Exercise the embedded editor on a clean iPhone simulator
         run: |
           simulator=$(xcrun simctl list devices available --json | node --input-type=module -e '

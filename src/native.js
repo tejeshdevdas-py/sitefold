@@ -1,6 +1,46 @@
 // Only the self-contained iOS build installs handlers in its local main frame.
 const handlers = globalThis.location?.protocol === 'file:' && globalThis.webkit?.messageHandlers
 export const nativeScanner = !!handlers?.sitefoldScan
+export const nativePhotos = !!(handlers?.sitefoldPhotos && handlers?.sitefoldPhotoRead)
+
+// Keep each WebKit reply small, including when a UTF-8 character crosses
+// a boundary. The native side never exposes a filesystem path.
+export async function collectPhotoMesh(bridge, signal, progress) {
+  const transfer = await bridge.sitefoldPhotos.postMessage({})
+  if (!transfer) return null
+  const { token, length } = transfer
+  let done = false
+  try {
+    if (
+      typeof token !== 'string' ||
+      !Number.isSafeInteger(length) ||
+      length <= 0 ||
+      length > 30 * 1024 ** 2
+    )
+      throw Error('Invalid on-device reconstruction size.')
+    const bytes = new Uint8Array(length)
+    let offset = 0
+    while (offset < length) {
+      signal.throwIfAborted()
+      const value = await bridge.sitefoldPhotoRead.postMessage({ token, offset })
+      if (typeof value !== 'string' || value.length > 512 * 1024) throw Error('Invalid mesh transfer.')
+      const part = atob(value)
+      if (!part.length || offset + part.length > length)
+        throw Error('Incomplete reconstruction. Try again.')
+      for (let i = 0; i < part.length; i++) bytes[offset++] = part.charCodeAt(i)
+      progress('Preparing exterior · ' + Math.round((100 * offset) / length) + '%')
+    }
+    done = true
+    return bytes.buffer
+  } finally {
+    if (!done) await bridge.sitefoldPhotoRead.postMessage({ token, discard: true }).catch(() => {})
+  }
+}
+
+export async function capturePhotoMesh(signal, progress) {
+  if (!nativePhotos) throw Error('Open the Sitefold app on a compatible iPhone or iPad.')
+  return collectPhotoMesh(handlers, signal, progress)
+}
 
 export async function scanRoom() {
   const response = await handlers.sitefoldScan.postMessage({})

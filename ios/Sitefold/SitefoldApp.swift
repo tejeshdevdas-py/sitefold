@@ -30,6 +30,8 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         switch message.name {
         case "sitefoldScan": editor.startScan(reply: replyHandler)
+        case "sitefoldPhotos": editor.startPhotos(reply: replyHandler)
+        case "sitefoldPhotoRead": editor.readPhotos(message.body, reply: replyHandler)
         case "sitefoldShare": editor.shareExport(message.body, reply: replyHandler)
         case "sitefoldPrint": editor.printEditor(web, reply: replyHandler)
         default: replyHandler(nil, "Unknown request.")
@@ -38,9 +40,16 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
 }
 
 final class EditorController: UIViewController, WKNavigationDelegate {
+    #if SWIFT_PACKAGE
+    private let document = Bundle.module.url(forResource: "Sitefold", withExtension: "html")
+        ?? Bundle.main.url(forResource: "Sitefold", withExtension: "html")
+    #else
     private let document = Bundle.main.url(forResource: "Sitefold", withExtension: "html")
+    #endif
     private var scanReply: ((Any?, String?) -> Void)?
     private weak var scanner: UIViewController?
+    private var transfer: PhotoTransfer?
+    private var request: UUID?
 
     fileprivate func isEditor(_ url: URL?) -> Bool {
         guard let url, let document else { return false }
@@ -62,7 +71,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         let bridge = Bridge()
         bridge.editor = self
-        for name in ["sitefoldScan", "sitefoldShare", "sitefoldPrint"] {
+        for name in ["sitefoldScan", "sitefoldShare", "sitefoldPrint", "sitefoldPhotos", "sitefoldPhotoRead"] {
             config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: name)
         }
         let web = WKWebView(frame: .zero, configuration: config)
@@ -88,8 +97,59 @@ final class EditorController: UIViewController, WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        transfer = nil
         if scanReply != nil { finishScan(nil, error: "Editor closed.") }
         if let document { webView.loadFileURL(document, allowingReadAccessTo: document) }
+    }
+
+    fileprivate func startPhotos(reply: @escaping (Any?, String?) -> Void) {
+        guard scanReply == nil, viewIfLoaded?.window != nil, presentedViewController == nil else {
+            return reply(nil, "Close the current sheet before reconstructing.")
+        }
+        let id = UUID()
+        request = id
+        scanReply = reply
+        transfer = nil
+        let capture = PhotoCapture { [weak self] result in
+            guard let self, self.request == id else { return }
+            switch result {
+            case .success(nil): self.finishScan(nil)
+            case .success(let json?):
+                guard let payload = PhotoTransfer(json) else {
+                    return self.finishScan(nil, error: "The mesh is too large for this device. Try a smaller set.")
+                }
+                self.transfer = payload
+                let token = payload.token
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 120_000_000_000)
+                    if self?.transfer?.token == token { self?.transfer = nil }
+                }
+                self.finishScan(payload.descriptor)
+            case .failure(let error):
+                self.finishScan(nil, error: error.localizedDescription)
+            }
+        }
+        let host = UIHostingController(rootView: capture)
+        host.modalPresentationStyle = .fullScreen
+        scanner = host
+        present(host, animated: true)
+    }
+
+    fileprivate func readPhotos(_ body: Any, reply: (Any?, String?) -> Void) {
+        guard let fields = body as? [String: Any],
+              let token = fields["token"] as? String, transfer?.token == token else {
+            return reply(nil, "The mesh transfer has expired. Start a new capture.")
+        }
+        if fields["discard"] as? Bool == true {
+            transfer = nil
+            return reply(nil, nil)
+        }
+        guard let offset = fields["offset"] as? Int,
+              let chunk = transfer?.next(token: token, offset: offset) else {
+            return reply(nil, "Interrupted mesh transfer.")
+        }
+        if transfer?.offset == transfer?.bytes.count { transfer = nil }
+        reply(chunk, nil)
     }
 
     fileprivate func startScan(reply: @escaping (Any?, String?) -> Void) {
@@ -101,10 +161,12 @@ final class EditorController: UIViewController, WKNavigationDelegate {
             reply(nil, "This device cannot scan with RoomPlan. Use a LiDAR-equipped iPhone or iPad, or import a saved scan.")
             return
         }
+        let id = UUID()
+        request = id
         scanReply = reply
         Task { @MainActor in
             let granted = await AVCaptureDevice.requestAccess(for: .video)
-            guard scanReply != nil else { return }
+            guard request == id else { return }
             guard granted else {
                 finishScan(nil, error: "Camera access is off. Allow camera access for Sitefold in Settings and try again.")
                 return
@@ -114,9 +176,12 @@ final class EditorController: UIViewController, WKNavigationDelegate {
                 return
             }
             let capture = CaptureScanner(onCapture: { [weak self] scans in
+                guard self?.request == id else { return }
                 do { self?.finishScan(try Scan.json(scans: scans)) }
                 catch { self?.finishScan(nil, error: error.localizedDescription) }
-            }, onCancel: { [weak self] in self?.finishScan(nil) })
+            }, onCancel: { [weak self] in
+                if self?.request == id { self?.finishScan(nil) }
+            })
             let host = UIHostingController(rootView: capture)
             host.modalPresentationStyle = .fullScreen
             scanner = host
@@ -124,9 +189,10 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         }
     }
 
-    private func finishScan(_ value: String?, error: String? = nil) {
+    private func finishScan(_ value: Any?, error: String? = nil) {
         guard let reply = scanReply else { return }
         scanReply = nil
+        request = nil
         let respond = { reply(value, error) }
         if let scanner {
             self.scanner = nil

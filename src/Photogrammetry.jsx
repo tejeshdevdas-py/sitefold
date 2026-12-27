@@ -8,6 +8,8 @@ import {
   Layers,
   LoaderCircle,
   Monitor,
+  ScanLine,
+  Smartphone,
   RotateCcw,
   Trash2,
 } from 'lucide-react'
@@ -18,10 +20,12 @@ import { mountBuilding } from './buildingRenderer.js'
 import { engine, reconstruct } from './reconstruct.js'
 import { identity, meshMismatch } from './surveyMesh.js'
 import { readExterior } from './exterior.js'
+import { nativePhotos } from './native.js'
+import { reconstructOnDevice, canAutoMerge } from './onDevice.js'
 import './photogrammetry.css'
 
-const release = 'https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.8.0/'
-const guide = 'https://github.com/tejeshdevdas-py/sitefold/blob/v0.8.0/photogrammetry/README.md'
+const release = 'https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/'
+const guide = 'https://github.com/tejeshdevdas-py/sitefold/blob/v0.9.0/photogrammetry/README.md'
 
 function Preview({ floors, mesh, matrix }) {
   const canvas = useRef(),
@@ -67,6 +71,7 @@ function Preview({ floors, mesh, matrix }) {
 
 function Review({ mesh, project, apply, back }) {
   const { stats } = mesh
+  const native = stats.source === 'realitykit'
   const [candidate, select] = useState(0),
     [shift, setShift] = useState([0, 0, 0]),
     [ok, confirm] = useState(false)
@@ -95,10 +100,14 @@ function Review({ mesh, project, apply, back }) {
           <h3>Check the alignment</h3>
           <dl>
             {[
-              ['Registered views', stats.cameras + ' / ' + stats.photos],
+              native
+                ? ['Accepted photos', stats.accepted + ' / ' + stats.photos]
+                : ['Registered views', stats.cameras + ' / ' + stats.photos],
               ['Mesh triangles', stats.triangles.toLocaleString()],
               ['Initial wall fit · median gap', (100 * stats.residual).toFixed(1) + ' cm'],
-              ['Voxel size', (100 * stats.voxel).toFixed(1) + ' cm'],
+              native
+                ? ['Reconstruction', 'On device']
+                : ['Voxel size', (100 * stats.voxel).toFixed(1) + ' cm'],
             ].map(([term, value]) => (
               <div key={term}>
                 <dt>{term}</dt>
@@ -189,7 +198,7 @@ function Review({ mesh, project, apply, back }) {
   )
 }
 
-export default function Photogrammetry({ project, close, apply, backup }) {
+export default function Photogrammetry({ project, close, apply, backup, scan }) {
   const [mesh, accept] = useState(project.exterior?.version === 2 ? project.exterior : null)
   const [files, choose] = useState([]),
     [quality, setQuality] = useState('standard')
@@ -201,6 +210,21 @@ export default function Photogrammetry({ project, close, apply, backup }) {
   const local = !!engine()
   const ready = project.floors.some((f) => f.rooms.length)
   useEffect(() => () => abort.current?.abort(), [])
+  async function capture() {
+    const controller = (abort.current = new AbortController())
+    progress('Opening on-device capture…')
+    warn('')
+    try {
+      const result = await reconstructOnDevice(project.floors, progress, controller.signal)
+      if (!result || controller.signal.aborted) return
+      if (canAutoMerge(result) && !meshMismatch(result, project.floors)) apply(result)
+      else accept(result)
+    } catch (error) {
+      if (!controller.signal.aborted) warn(error?.message || String(error))
+    } finally {
+      progress('')
+    }
+  }
   async function build() {
     const controller = (abort.current = new AbortController())
     progress('Reading photos on this computer…')
@@ -252,8 +276,12 @@ export default function Photogrammetry({ project, close, apply, backup }) {
             <div className="sf-pg-grid">
               <div className="sf-pg-intro">
                 <div className="sf-pg-chip">
-                  <Monitor size={15} />
-                  {local ? 'Desktop engine connected' : 'Desktop processing'}
+                  {nativePhotos ? <Smartphone size={16} /> : <Monitor size={15} />}
+                  {nativePhotos
+                    ? 'On this device'
+                    : local
+                      ? 'Desktop engine connected'
+                      : 'Desktop processing'}
                 </div>
                 <h3>Reconstruct from overlapping photos</h3>
                 <p>
@@ -261,7 +289,25 @@ export default function Photogrammetry({ project, close, apply, backup }) {
                   dormers and both sides of projecting balconies. Aim for 70–80% overlap. Keep the
                   camera upright.
                 </p>
-                {local ? (
+                {nativePhotos ? (
+                  <>
+                    {ready ? (
+                      <button className="sf-primary" onClick={capture}>
+                        <Aperture size={17} />
+                        Reconstruct on device
+                      </button>
+                    ) : (
+                      <button className="sf-primary" onClick={scan}>
+                        <ScanLine size={17} />
+                        Scan the interior first
+                      </button>
+                    )}
+                    <small>
+                      Use locally saved photos or capture an area on supported devices. Keep Sitefold
+                      open while it processes the images.
+                    </small>
+                  </>
+                ) : local ? (
                   <>
                     <input
                       hidden
@@ -325,7 +371,16 @@ export default function Photogrammetry({ project, close, apply, backup }) {
                   Save project backup
                 </button>
                 <hr />
-                <h3>Already processed?</h3>
+                {nativePhotos && (
+                  <>
+                    <h3>Automatic alignment</h3>
+                    <p>
+                      Clear matches merge into this project automatically. You can undo the merge. If
+                      the fit is uncertain, check the wall overlay before applying it.
+                    </p>
+                  </>
+                )}
+                {!nativePhotos && <h3>Already processed?</h3>}
                 <p>Open a .sfmesh file to review the alignment with your measured interior.</p>
                 <input ref={input} hidden type="file" accept=".sfmesh" onChange={load} />
                 <button
@@ -337,7 +392,9 @@ export default function Photogrammetry({ project, close, apply, backup }) {
                   Import mesh
                 </button>
                 <small>Mesh files and project backups contain photo textures. Keep them private.</small>
-                <a href={release + 'Rowan-House.sitefold'}>Download example for Import backup</a>
+                {!nativePhotos && (
+                  <a href={release + 'Rowan-House.sitefold'}>Download example for Import backup</a>
+                )}
               </div>
             </div>
             {error && (

@@ -893,7 +893,13 @@ function App({ initial, library, storageOK }) {
             </div>
           }
         >
-          <Photogrammetry project={project} close={close} apply={applyExterior} backup={backup} />
+          <Photogrammetry
+            project={project}
+            close={close}
+            apply={applyExterior}
+            backup={backup}
+            scan={() => open('lidar')}
+          />
         </Suspense>
       )}
       {modal === 'exterior' && (

@@ -64,8 +64,9 @@ export function readSurveyMesh(data, validateJpeg) {
   check(bounds.slice(2).every((n) => n > 0 && n <= 1000))
   const { faces } = meshBuffers(data)
   const photos = finite(stats.photos, 6, 120)
-  const cameras = finite(stats.cameras, 3, photos)
-  check(Number.isInteger(photos) && Number.isInteger(cameras))
+  const native = stats.source === 'realitykit'
+  const used = finite(native ? stats.accepted : stats.cameras, 3, photos)
+  check(Number.isInteger(photos) && Number.isInteger(used))
   return {
     version,
     positions,
@@ -81,10 +82,14 @@ export function readSurveyMesh(data, validateJpeg) {
     alternatives: alternatives.map(transform),
     stats: {
       photos,
-      cameras,
       triangles: faces.length / 3,
-      points: finite(stats.points, 0, 1e8),
-      voxel: finite(stats.voxel, 0.001, 100),
+      ...(native
+        ? { source: 'realitykit', accepted: used }
+        : {
+            cameras: used,
+            points: finite(stats.points, 0, 1e8),
+            voxel: finite(stats.voxel, 0.001, 100),
+          }),
       residual: finite(stats.residual, 0, 1000),
       confidence: finite(stats.confidence, 0, 1),
     },

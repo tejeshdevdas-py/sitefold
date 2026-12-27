@@ -40,6 +40,21 @@ final class EditorUITests: XCTestCase {
         editor.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 10))
         editor.buttons["My project"].firstMatch.tap()
+        let photoTool = editor.buttons["Photogrammetry"].firstMatch
+        XCTAssertTrue(photoTool.waitForExistence(timeout: 15))
+        photoTool.tap()
+        let onDevice = editor.buttons["Reconstruct on device"].firstMatch
+        XCTAssertTrue(onDevice.waitForExistence(timeout: 25))
+        XCTAssertFalse(editor.buttons["Download desktop engine"].firstMatch.exists)
+        onDevice.tap()
+        let unavailable = app.staticTexts["On-device reconstruction unavailable"].firstMatch
+        XCTAssertTrue(unavailable.waitForExistence(timeout: 20))
+        try XCTUnwrap(app.buttons.matching(identifier: "Close").allElementsBoundByIndex.first { $0.isHittable }).tap()
+        XCTAssertTrue(unavailable.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(onDevice.waitForExistence(timeout: 15))
+        editor.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(onDevice.waitForNonExistence(timeout: 15))
+        editor.buttons["My project"].firstMatch.tap()
         let stairs = editor.buttons["Align by stairs"].firstMatch
         XCTAssertTrue(stairs.waitForExistence(timeout: 15))
         stairs.tap()
