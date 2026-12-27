@@ -34,8 +34,16 @@ jobs:
           app="$RUNNER_TEMP/Device/Build/Products/Release-iphoneos/Sitefold.app"
           cmp dist/Sitefold.html "$app/Sitefold.html"
           plutil -extract NSCameraUsageDescription raw "$app/Info.plist"
-      - name: Build simulator app
+      - name: Exercise the embedded editor on a clean iPhone simulator
         run: |
-          xcodebuild -quiet -project ios/Sitefold.xcodeproj -scheme Sitefold \
-            -configuration Debug -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/Simulator" CODE_SIGNING_ALLOWED=NO build
+          simulator=$(xcrun simctl list devices available --json | node --input-type=module -e '
+            import { readFileSync } from "node:fs"
+            const { devices } = JSON.parse(readFileSync(0, "utf8"))
+            const phones = Object.entries(devices)
+              .filter(([os]) => os.includes("SimRuntime.iOS-"))
+              .sort(([a],[b]) => b.localeCompare(a, "en", {numeric:true}))
+              .flatMap(([,list]) => list.filter(device => device.name.startsWith("iPhone")))
+            console.log(phones[0].udid)')
+          xcodebuild -project ios/Sitefold.xcodeproj -scheme Sitefold \
+            -configuration Debug -destination "platform=iOS Simulator,id=$simulator" \
+            -derivedDataPath "$RUNNER_TEMP/Simulator" -parallel-testing-enabled NO test
