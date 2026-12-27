@@ -38,7 +38,7 @@ jobs:
       - name: Test native mesh conversion, materials and UVs
         run: |
           swiftc -swift-version 5 ios/Sitefold/PhotoMesh.swift ios/Tests/PhotoMeshCheck.swift -o "$RUNNER_TEMP/photo-mesh"
-          "$RUNNER_TEMP/photo-mesh"
+          "$RUNNER_TEMP/photo-mesh" ios/Tests/Rooms.usdz
       - name: Build the standalone iPad app playground
         run: |
           node scripts/ipad.mjs "$RUNNER_TEMP/Sitefold.swiftpm"

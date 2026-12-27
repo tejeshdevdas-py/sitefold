@@ -28,6 +28,22 @@ struct PhotoCapture: View {
             Button("Close") { onFinish(.success(nil)) }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+            #if targetEnvironment(simulator) && DEBUG
+            // Only the UI test runner supplies a model. Start at the USDZ
+            // boundary so the native decoder, reply and WebKit worker all run.
+            if let fixture = ProcessInfo.processInfo.environment["SITEFOLD_TEST_USDZ"],
+               let archive = Data(base64Encoded: fixture) {
+                Button("Use test model") {
+                    let url = FileManager.default.temporaryDirectory
+                        .appendingPathComponent(UUID().uuidString).appendingPathExtension("usdz")
+                    defer { try? FileManager.default.removeItem(at: url) }
+                    onFinish(Result {
+                        try archive.write(to: url)
+                        return try PhotoMesh.convert(url: url, photoCount: 12, notices: ["Synthetic exterior."])
+                    })
+                }
+            }
+            #endif
         }
         .multilineTextAlignment(.center)
         .padding(28)

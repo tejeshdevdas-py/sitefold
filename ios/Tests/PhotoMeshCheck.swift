@@ -133,6 +133,15 @@ struct PhotoMeshCheck {
         precondition([0, 8].contains { pixels[$0] > 200 && pixels[$0 + 6] > 200 })
         #if os(macOS)
         try checkArchive(one, two)
+        if CommandLine.arguments.count > 1 {
+            let url = URL(fileURLWithPath: CommandLine.arguments[1])
+            let json = try PhotoMesh.convert(url: url, photoCount: 12)
+            let box = try JSONDecoder().decode(Result.self, from: Data(json.utf8))
+            precondition(array(box.indices, UInt32.self).count == 36)
+            precondition(array(box.uv, UInt16.self).count == 72)
+            precondition(texture(box).width > 1)
+            print("Converted textured USDZ through SceneKit.")
+        }
         #endif
 
         do {

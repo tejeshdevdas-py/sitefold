@@ -25,7 +25,7 @@
 		AF0000000000000000000006 /* ../../dist/Sitefold.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "../../dist/Sitefold.html"; sourceTree = "<group>"; };
 		AF0000000000000000000016 = {isa = PBXBuildFile; fileRef = AF0000000000000000000006; };
 		AF0000000000000000000020 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Sitefold.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		AF0000000000000000000021 = {isa = PBXGroup; children = (AF0000000000000000000022, AF0000000000000000000040, AF0000000000000000000023, ); sourceTree = "<group>"; };
+		AF0000000000000000000021 = {isa = PBXGroup; children = (AF0000000000000000000022, AF0000000000000000000040, AF00000000000000000000D0, AF0000000000000000000023, ); sourceTree = "<group>"; };
 		AF0000000000000000000022 = {
 			isa = PBXGroup;
 			children = (
@@ -96,11 +96,14 @@
 		};
 		AF0000000000000000000040 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Tests/EditorUITests.swift"; sourceTree = "<group>"; };
 		AF0000000000000000000041 = {isa = PBXBuildFile; fileRef = AF0000000000000000000040; };
+		AF00000000000000000000D0 = {isa = PBXFileReference; lastKnownFileType = file; path = "Tests/Rooms.usdz"; sourceTree = "<group>"; };
+		AF00000000000000000000D1 = {isa = PBXBuildFile; fileRef = AF00000000000000000000D0; };
+		AF00000000000000000000D2 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AF00000000000000000000D1, ); runOnlyForDeploymentPostprocessing = 0; };
 		AF0000000000000000000042 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SitefoldUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF0000000000000000000043 = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = AF0000000000000000000044;
-			buildPhases = (AF0000000000000000000045, );
+			buildPhases = (AF0000000000000000000045, AF00000000000000000000D2, );
 			buildRules = ();
 			dependencies = (AF0000000000000000000046, );
 			name = SitefoldUITests;

@@ -7,6 +7,8 @@ final class EditorUITests: XCTestCase {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
+        let url = try XCTUnwrap(Bundle(for: EditorUITests.self).url(forResource: "Rooms", withExtension: "usdz"))
+        app.launchEnvironment["SITEFOLD_TEST_USDZ"] = try Data(contentsOf: url).base64EncodedString()
         app.launch()
         let editor = app.webViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 25))
@@ -52,8 +54,18 @@ final class EditorUITests: XCTestCase {
         try XCTUnwrap(app.buttons.matching(identifier: "Close").allElementsBoundByIndex.first { $0.isHittable }).tap()
         XCTAssertTrue(unavailable.waitForNonExistence(timeout: 15))
         XCTAssertTrue(onDevice.waitForExistence(timeout: 15))
+        onDevice.tap()
+        let fixture = app.buttons["Use test model"].firstMatch
+        XCTAssertTrue(fixture.waitForExistence(timeout: 20))
+        fixture.tap()
+        let apply = editor.buttons["Merge with interior"].firstMatch
+        guard apply.waitForExistence(timeout: 65) else {
+            XCTFail("No alignment after USDZ transfer. \(app.debugDescription.suffix(7000))")
+            return
+        }
+        XCTAssertFalse(apply.isEnabled)
         editor.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(onDevice.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(apply.waitForNonExistence(timeout: 15))
         editor.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 10))
         editor.buttons["My project"].firstMatch.tap()
