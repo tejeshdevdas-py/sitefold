@@ -8,8 +8,9 @@ permissions:
   contents: read
 jobs:
   ios:
-    runs-on: macos-latest
-    timeout-minutes: 15
+    # A rerun can still build when the original macOS pool is at capacity.
+    runs-on: ${{ github.run_attempt == 1 && 'macos-26-intel' || 'macos-latest' }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
