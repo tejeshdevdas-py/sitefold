@@ -37,8 +37,8 @@ final class EditorUITests: XCTestCase {
         XCTAssertTrue(merge.waitForExistence(timeout: 15))
         merge.tap()
         XCTAssertTrue(merge.waitForNonExistence(timeout: 15))
-        editor.buttons["Undo"].firstMatch.tap()
-        XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 10))
+        // Reconstruction requires rooms. Keep the four measured rooms until
+        // the native sheet has returned control to the bundled editor.
         editor.buttons["My project"].firstMatch.tap()
         let photoTool = editor.buttons["Photogrammetry"].firstMatch
         XCTAssertTrue(photoTool.waitForExistence(timeout: 15))
@@ -54,6 +54,8 @@ final class EditorUITests: XCTestCase {
         XCTAssertTrue(onDevice.waitForExistence(timeout: 15))
         editor.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(onDevice.waitForNonExistence(timeout: 15))
+        editor.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 10))
         editor.buttons["My project"].firstMatch.tap()
         let stairs = editor.buttons["Align by stairs"].firstMatch
         XCTAssertTrue(stairs.waitForExistence(timeout: 15))
