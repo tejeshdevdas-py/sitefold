@@ -1,17 +1,16 @@
 import Foundation
-import simd
 
 // A synthetic asymmetrical room rotated 90 degrees in world space. Floor
 // corners lie in its local XY plane. Wall and fixture heights are vertical.
-let floor = simd_float4x4(columns: (
+let floor: ScanTransform = (
     [0, 0, 1, 0], [-1, 0, 0, 0], [0, -1, 0, 0], [10, -1, 7, 1]
-))
+)
 
-func placement(_ x: Float, _ z: Float, verticalEdge: Bool = false) -> simd_float4x4 {
-    let center = floor * SIMD4<Float>(x, z, 0, 1)
+func placement(_ x: Float, _ z: Float, verticalEdge: Bool = false) -> ScanTransform {
+    let center = worldPoint([x, z, 0], in: floor)
     let along: SIMD4<Float> = verticalEdge ? [-1, 0, 0, 0] : [0, 0, 1, 0]
     let depth: SIMD4<Float> = verticalEdge ? [0, 0, -1, 0] : [-1, 0, 0, 0]
-    return simd_float4x4(columns: (along, [0, 1, 0, 0], depth, center))
+    return (along, [0, 1, 0, 0], depth, center)
 }
 
 var scan = Scan()

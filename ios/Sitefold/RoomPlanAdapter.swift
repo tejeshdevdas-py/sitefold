@@ -8,20 +8,20 @@ extension Scan {
         guard room.floors.count <= 1 else { throw ScanIssue.multipleFloors }
         guard !room.walls.contains(where: { $0.curve != nil }) else { throw ScanIssue.curvedWall }
         for floor in room.floors where !floor.polygonCorners.isEmpty {
-            floors.append(floor.polygonCorners.map { Point($0, in: floor.transform) })
+            floors.append(floor.polygonCorners.map { Point($0, in: floor.transform.columns) })
         }
         walls = room.walls.map { wall in
-            let span = Span(wall.transform, width: wall.dimensions.x)
+            let span = Span(wall.transform.columns, width: wall.dimensions.x)
             return Wall(a: span.a, b: span.b, height: wall.dimensions.y, confidence: wall.confidence.sitefold)
         }
         for (type, surfaces) in [(OpeningType.door, room.doors), (.window, room.windows), (.passage, room.openings)] {
             openings += surfaces.map { surface in
-                let span = Span(surface.transform, width: surface.dimensions.x)
+                let span = Span(surface.transform.columns, width: surface.dimensions.x)
                 return Opening(a: span.a, b: span.b, type: type, confidence: surface.confidence.sitefold)
             }
         }
         objects = room.objects.map {
-            Fixture($0.transform, size: $0.dimensions, type: $0.category.sitefold, confidence: $0.confidence.sitefold)
+            Fixture($0.transform.columns, size: $0.dimensions, type: $0.category.sitefold, confidence: $0.confidence.sitefold)
         }
     }
 }

@@ -1,5 +1,13 @@
 import Foundation
-import simd
+
+// Keep the projection independent of ARKit so it also runs in Linux CI.
+// The tuple matches simd_float4x4.columns, with translation in column 3.
+typealias ScanTransform = (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
+
+func worldPoint(_ local: SIMD3<Float>, in transform: ScanTransform) -> SIMD4<Float> {
+    let xy = transform.0 * local.x + transform.1 * local.y
+    return xy + transform.2 * local.z + transform.3
+}
 
 /// Versioned, metric exchange format. No AR session, imagery or device metadata.
 struct Scan: Encodable {
@@ -22,8 +30,8 @@ struct Scan: Encodable {
         let x, y: Float
 
         // RoomPlan uses an upright Y axis. Project world X and Z down onto the plan.
-        init(_ local: SIMD3<Float>, in transform: simd_float4x4) {
-            let world = transform * SIMD4<Float>(local, 1)
+        init(_ local: SIMD3<Float>, in transform: ScanTransform) {
+            let world = worldPoint(local, in: transform)
             x = world.x
             y = world.z
         }
@@ -31,7 +39,7 @@ struct Scan: Encodable {
 
     struct Span {
         let a, b: Point
-        init(_ transform: simd_float4x4, width: Float) {
+        init(_ transform: ScanTransform, width: Float) {
             a = Point([-width / 2, 0, 0], in: transform)
             b = Point([width / 2, 0, 0], in: transform)
         }
@@ -54,13 +62,13 @@ struct Scan: Encodable {
         let type: FixtureType
         let confidence: Confidence
 
-        init(_ transform: simd_float4x4, size: SIMD3<Float>, type: FixtureType, confidence: Confidence) {
+        init(_ transform: ScanTransform, size: SIMD3<Float>, type: FixtureType, confidence: Confidence) {
             let center = Point(.zero, in: transform)
             x = center.x
             y = center.y
             w = size.x
             d = size.z
-            let axis = transform.columns.0
+            let axis = transform.0
             angle = atan2(axis.z, axis.x) * 180 / .pi
             self.type = type
             self.confidence = confidence

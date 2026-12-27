@@ -13,6 +13,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Test native measurements in the editor
+        run: |
+          set -o pipefail
+          swiftc -parse ios/Sitefold/*.swift
+          swiftc ios/Sitefold/Scan.swift ios/Tests/main.swift -o "$RUNNER_TEMP/scan"
+          "$RUNNER_TEMP/scan" | node ios/Tests/check.mjs
       - run: npm run build
       - run: npm run test:browser
       - name: Package the verified app for Pages
