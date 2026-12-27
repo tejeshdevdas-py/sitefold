@@ -5,3 +5,7 @@ dist/
 .env*
 *.sitefold
 coverage/
+xcuserdata/
+DerivedData/
+*.xcuserstate
+*.sitefold-lidar.json

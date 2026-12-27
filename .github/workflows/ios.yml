@@ -1,0 +1,36 @@
+name: Check native capture
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Test Swift projection through the JavaScript importer
+        run: |
+          swiftc ios/Sitefold/Scan.swift ios/Tests/main.swift -o "$RUNNER_TEMP/scan"
+          "$RUNNER_TEMP/scan" | node ios/Tests/check.mjs
+      - name: Bundle the editor
+        run: |
+          npm ci
+          npm run build
+      - name: Build for iPhone and iPad without signing
+        run: |
+          xcodebuild -version
+          xcodebuild -quiet -project ios/Sitefold.xcodeproj -scheme Sitefold \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/Device" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/Device/Build/Products/Release-iphoneos/Sitefold.app"
+          cmp dist/Sitefold.html "$app/Sitefold.html"
+          plutil -extract NSCameraUsageDescription raw "$app/Info.plist"
+      - name: Build simulator app
+        run: |
+          xcodebuild -quiet -project ios/Sitefold.xcodeproj -scheme Sitefold \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/Simulator" CODE_SIGNING_ALLOWED=NO build
