@@ -234,3 +234,23 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 193. Checked mesh import on phone and desktop layouts and compared the interior against the original after merging.
 194. Verified textured and neutral GLB downloads, offline reloading, roof visibility and exploded floors.
 195. Rendered forty test photographs at two heights, withheld camera poses and checked 8,516 surface locations independently. The synthetic example includes a cross gable, a dormer and a cantilevered balcony.
+
+## Version 0.9.0
+
+196. Added local photo selection and RealityKit reconstruction on supported iPhones and iPads.
+197. Added live area capture, camera feedback and device-specific shot limits on version 18 and later.
+198. Kept photo preparation and model conversion off the UI thread, with progress, cancellation and temporary file cleanup.
+199. Converted USDZ transforms, triangle strips and mirrored meshes while preserving per-corner texture seams.
+200. Packed colour textures into a JPEG atlas and added local texture lookup for USDZ material paths.
+201. Added a bounded, single-use transfer from Swift to the bundled editor and tested cancellation across chunk boundaries.
+202. Bundled the alignment worker in the offline editor. It estimates gravity, scale, rotation and translation from the surface and measured plans.
+203. Checked candidate orientations against openings and detected uncertain ground height and partial coverage.
+204. Cropped distant geometry and ground triangles after registration and preserved exterior texture coordinates.
+205. Applied clear matches in one undoable edit and required review for ambiguous or incomplete fits.
+206. Preserved native photo counts and alignment measurements across backup and reload.
+207. Added an iPad app playground containing the scanner, reconstruction code and complete editor.
+208. Tested the offline editor against a simulated capture with a rotated and scaled mesh, including cancellation, undo and a second result requiring confirmation.
+209. Checked the synthetic Rowan House handoff at phone and tablet widths. Its measured floors remained unchanged and the single textured GLB contained the shell, roof, furnishings and stairs.
+210. Added a four-room USDZ fixture and native conversion and WebKit checks. Physical-device reconstruction accuracy remains unverified.
+211. Flagged incomplete photo stitching for review and added startup cleanup for interrupted captures.
+212. Retained a failed wall fit in memory for ten minutes so the plan can be corrected without taking another set of photos.

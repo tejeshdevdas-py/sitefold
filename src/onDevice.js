@@ -20,9 +20,39 @@ async function downsample(src) {
   }
 }
 
-export async function reconstructOnDevice(floors, progress, signal) {
-  const bytes = await capturePhotoMesh(signal, progress)
+// At most one failed fit, in memory only. Closing the editor discards it.
+let failed
+const changes = new EventTarget()
+export function watchCapture(update) {
+  changes.addEventListener('change', update)
+  return () => changes.removeEventListener('change', update)
+}
+export function discardCapture() {
+  if (!failed) return
+  clearTimeout(failed.timer)
+  failed = null
+  changes.dispatchEvent(new Event('change'))
+}
+export function hasCapture(project) {
+  return !!failed && failed.id === project.id && failed.expires > Date.now()
+}
+function retainCapture(project, bytes) {
+  discardCapture()
+  const duration = 10 * 60 * 1000
+  failed = {
+    id: project.id,
+    bytes,
+    expires: Date.now() + duration,
+    timer: setTimeout(discardCapture, duration),
+  }
+  changes.dispatchEvent(new Event('change'))
+}
+
+export async function reconstructOnDevice(project, progress, signal, retry = false) {
+  if (retry && !hasCapture(project)) throw Error('This capture expired. Reconstruct a new set.')
+  const bytes = retry ? failed.bytes : await capturePhotoMesh(signal, progress)
   if (!bytes || signal.aborted) return null
+  discardCapture()
   progress('Matching exterior walls to the measured floors…')
   const url = URL.createObjectURL(new Blob([__SITEFOLD_ALIGNMENT__], { type: 'text/javascript' }))
   let worker
@@ -35,7 +65,10 @@ export async function reconstructOnDevice(floors, progress, signal) {
         reject(Error('Could not start on-device alignment. Reopen Sitefold and try again.'))
       worker.onmessage = async ({ data }) => {
         try {
-          if (data.error) throw Error(data.error)
+          if (data.error) {
+            if (data.source && !signal.aborted) retainCapture(project, data.source)
+            throw Error(data.error)
+          }
           if (data.atlas) {
             atlas = data.atlas
             const pixels = await downsample(atlas)
@@ -43,7 +76,7 @@ export async function reconstructOnDevice(floors, progress, signal) {
             worker.postMessage(
               {
                 pixels: { width: pixels.width, height: pixels.height, data: pixels.data },
-                floors: surveyInput(floors),
+                floors: surveyInput(project.floors),
               },
               [pixels.data.buffer],
             )

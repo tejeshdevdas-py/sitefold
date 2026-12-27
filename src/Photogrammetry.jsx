@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Aperture,
   Box,
@@ -21,7 +21,13 @@ import { engine, reconstruct } from './reconstruct.js'
 import { identity, meshMismatch } from './surveyMesh.js'
 import { readExterior } from './exterior.js'
 import { nativePhotos } from './native.js'
-import { reconstructOnDevice, canAutoMerge } from './onDevice.js'
+import {
+  reconstructOnDevice,
+  canAutoMerge,
+  hasCapture,
+  discardCapture,
+  watchCapture,
+} from './onDevice.js'
 import './photogrammetry.css'
 
 const release = 'https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/'
@@ -208,14 +214,15 @@ export default function Photogrammetry({ project, close, apply, backup, scan }) 
     photos = useRef(),
     input = useRef()
   const local = !!engine()
+  const cached = useSyncExternalStore(watchCapture, () => hasCapture(project))
   const ready = project.floors.some((f) => f.rooms.length)
   useEffect(() => () => abort.current?.abort(), [])
-  async function capture() {
+  async function capture(retry = false) {
     const controller = (abort.current = new AbortController())
-    progress('Opening on-device capture…')
+    progress(retry ? 'Retrying alignment…' : 'Opening on-device capture…')
     warn('')
     try {
-      const result = await reconstructOnDevice(project.floors, progress, controller.signal)
+      const result = await reconstructOnDevice(project, progress, controller.signal, retry)
       if (!result || controller.signal.aborted) return
       if (canAutoMerge(result) && !meshMismatch(result, project.floors)) apply(result)
       else accept(result)
@@ -291,8 +298,36 @@ export default function Photogrammetry({ project, close, apply, backup, scan }) 
                 </p>
                 {nativePhotos ? (
                   <>
+                    {error && (
+                      <p role="alert" className="sf-pg-alert">
+                        {error}
+                      </p>
+                    )}
+                    {ready && cached && (
+                      <>
+                        <small>
+                          This mesh is kept in memory for 10 minutes. Check the measured rooms and floor
+                          heights, then return here to try again.
+                        </small>
+                        <button className="sf-primary" onClick={() => capture(true)}>
+                          <RotateCcw size={17} /> Retry alignment
+                        </button>
+                        <button
+                          className="sf-link"
+                          onClick={() => {
+                            discardCapture()
+                            warn('')
+                          }}
+                        >
+                          Discard capture
+                        </button>
+                      </>
+                    )}
                     {ready ? (
-                      <button className="sf-primary" onClick={capture}>
+                      <button
+                        className={cached ? 'sf-secondary' : 'sf-primary'}
+                        onClick={() => capture()}
+                      >
                         <Aperture size={17} />
                         Reconstruct on device
                       </button>
@@ -397,7 +432,7 @@ export default function Photogrammetry({ project, close, apply, backup, scan }) 
                 )}
               </div>
             </div>
-            {error && (
+            {error && !nativePhotos && (
               <p role="alert" className="sf-pg-alert">
                 {error}
               </p>

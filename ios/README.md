@@ -1,10 +1,22 @@
 # Sitefold for iPhone and iPad
 
-Use the native scanner to capture a single room or up to 12 adjoining rooms on one floor. The camera view uses [Apple RoomPlan](https://developer.apple.com/documentation/roomplan/roomcaptureview). The same Sitefold editor that runs in the browser is bundled in a local WKWebView. The app can work in airplane mode after installation.
+Use [RoomPlan](https://developer.apple.com/documentation/roomplan/roomcaptureview) to scan a single room or up to 12 adjoining rooms on one floor, then [RealityKit](https://developer.apple.com/documentation/realitykit/photogrammetrysession) to reconstruct the exterior. The native app bundles the Sitefold editor in a local WKWebView. With photos stored on the device, capture, reconstruction, alignment and export work without a desktop, Python, an account or a network connection.
+
+Live interior scans require [RoomPlan support](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). The app checks [photogrammetry support](https://developer.apple.com/documentation/realitykit/photogrammetrysession/issupported) separately. Unsupported hardware can open existing projects and try synthetic examples. These camera features are unavailable in Safari and the installed web app.
 
 ## Install from source
 
-You need a Mac with Xcode 16.4 or newer and a physical iPhone or iPad running iOS or iPadOS 17 or newer. The device must [support RoomPlan](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported) for live capture. You can try file import and the synthetic sample without LiDAR.
+### On an iPad with Swift Playground
+
+1. Install Apple's [Swift Playground](https://apps.apple.com/app/swift-playground/id908519492). Save [Sitefold-iPad.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Sitefold-iPad.zip) in Files and tap the ZIP to expand it.
+2. Open **Sitefold.swiftpm** in Swift Playground. Use [Run App](https://support.apple.com/guide/playgrounds-ipad/run-your-app-itc650868b1f/4.6/ipados/18.0) in full screen. Allow camera access when prompted. The package includes the editor and uses no third-party Swift dependencies.
+3. Export a project backup to Files before replacing the playground or changing its app identity. This is a source project you run inside Apple's development app. It has not been field-tested in Swift Playground on a physical iPad.
+
+To assemble the same package from a Git checkout, run `npm ci`, `npm run build` and `node scripts/ipad.mjs Sitefold.swiftpm` with Node 22 or newer, starting with a new destination.
+
+### On iPhone or iPad with Xcode
+
+For an initial signed installation from source, use a Mac with Xcode 16.4 or newer and a physical iPhone or iPad running iOS or iPadOS 17 or newer. Once installed, all scanning and reconstruction take place on the mobile device.
 
 1. Unzip **Sitefold-iOS.zip** from the [release](https://github.com/tejeshdevdas-py/sitefold/releases/latest). Keep the `dist` and `ios` folders together. The ZIP already includes the standalone editor. If working from a Git checkout or GitHub’s automatic source archive, run `npm ci` and `npm run build` from the repository root with Node 22 or newer first. Repeat the build after changing the web editor.
 2. Open **ios/Sitefold.xcodeproj**. Choose the Sitefold target, open **Signing & Capabilities** and select your development team. Use your own unique bundle identifier. No provisioning profile or signing identity is bundled.
@@ -41,7 +53,7 @@ Independent files have no common origin. A matching door can be coincidental, es
 
 ## Privacy and accuracy
 
-- Sitefold passes only geometry, categories and confidence levels from the scanner to its local editor. It does not record camera frames in the scan, send measurements to a server or require a Sitefold account. Backups and scans reveal the layout of a property. Keep them private.
+- The RoomPlan importer passes geometry, categories and confidence levels to the local editor. Room scans contain no camera frames. Exterior reconstruction also passes the textured surface to the editor. Backups and scans reveal the layout of a property. Keep them private.
 - The web view accepts main-frame navigation only to its bundled HTML. Native sharing uses an iOS share sheet with a 32 MiB limit per export. Save a backup before uninstalling or changing the bundle identifier.
 - The scanner uses the [processed floor polygon](https://developer.apple.com/documentation/roomplan/capturedroom/surface/polygoncorners). Local corners are transformed into world space before projection onto the horizontal X/Z plane in metres. When the polygon is absent, unambiguous wall endpoints within 6 cm can form a single closed loop. Crossed, incomplete and disconnected outlines are rejected. Curved walls and multiple floor outlines need another capture or manual tracing.
 - The longest perimeter edge can be made horizontal. Sitefold applies the same rotation and translation to the floor, openings and fixtures. Room height uses the median of usable wall heights, with a warning and an editable 2.7 m default if unavailable.
@@ -58,13 +70,42 @@ For a field check, measure two connected storeys independently. Scan from differ
 
 ## Add a photographic exterior
 
-For multi-angle photos or complex rooflines, save **Export → Project backup** and transfer it with the photos to the [local desktop engine](../photogrammetry/README.md). Open the merged backup on the device, or choose **Photogrammetry → Import mesh** on the original project and inspect the measured-wall overlay. The native app provides RoomPlan capture, mesh review and GLB export. Multi-view reconstruction runs on the computer.
+1. Open a measured project, finish merging the rooms and [align the floors](#join-storeys). Check that all exterior walls and heights are present. The interior supplies the metric scale.
+2. Use **Project menu → Photogrammetry → Reconstruct on device**. If the project already has a mesh, tap **New set** first.
+3. On iOS or iPadOS 17 or newer, tap **Choose photos**. Select at least six images up to the device limit shown in the app, capped at 120. For offline use, make sure the originals are stored locally. Photos can otherwise need iCloud to fetch selected items. To capture a nearby area live on supported devices running version 18 or newer, use **Capture an area → Start area capture**. Move slowly through the scene and tap **Finish and build**.
+4. Keep Sitefold in the foreground until processing finishes. It estimates the surface and texture locally, then fits the mesh to the measured floors. Cancelling leaves the previous model intact. Moving the app to the background during native capture or processing stops the job.
+5. A single clear match opens in **Building** automatically. Tap **Undo** to restore the previous model. Reopen **Photogrammetry** to inspect the measured wall overlay. If prompted to review, check the entrance and corners on each storey, choose the correct orientation and adjust the offsets in centimetres. Confirm the fit, then tap **Merge with interior**. If walls are missing or the building is the wrong shape, start a new set.
+6. Use **Export → Project backup** to keep an editable copy. To include the fitted texture in a 3D export, enable **Embed exterior photos** when exporting GLB. This option starts off. Both backups and saved mesh files include the texture. Review it for private details before sharing.
+
+### Getting a useful reconstruction
+
+Move the camera between frames. Aim for 70–80% overlap. Connect neighbouring sides at the corners and include the base of the walls, openings and distinctive surfaces. For pitched roofs, dormers and balconies, supply overlapping elevated views of each visible surface from different directions. Reflective windows, blank walls and moving trees can disrupt matching. A roof hidden from every image cannot be measured from those photos.
+
+Use the photo picker for distant facades and rooflines. Live [area capture](https://developer.apple.com/videos/play/wwdc2024/10107/) works best at close range. Apple supports [reduced detail](https://developer.apple.com/documentation/realitykit/photogrammetrysession/request/detail) on mobile devices. Large buildings, thin railings and recesses can lose detail or fail to reconstruct. Expect to need more than the minimum of six photos to cover a building.
+
+### What the automatic merge checks
+
+RealityKit writes a temporary USDZ. Sitefold reads the transformed triangles, preserves texture seams and packs the colour into a JPEG atlas. An offline worker estimates vertical direction, heading, scale and position using the ground, wall planes, floor heights and evidence of openings. It removes distant geometry and ground triangles after the fit. The measured rooms, stairs, furniture and annotations stay fixed.
+
+The app applies a result automatically only if the alignment score is at least 0.80, median wall gap is at most 10 cm, project bounds match and there are no warnings or alternate orientations. The score is a geometric heuristic. A small wall gap does not certify roof heights, scale or survey accuracy. Symmetric plans can require a human decision.
+
+If a valid mesh cannot be aligned, Sitefold keeps one failed result in memory for up to ten minutes. Correct the floor plan and reopen **Photogrammetry → Retry alignment** in the same project. **Discard capture**, a new reconstruction or closing the editor clears it. Missing surfaces require another capture.
+
+The editor accepts up to 350,000 triangles, 400,000 vertices, a 4096-pixel atlas and a 30 MiB transfer. Sitefold processes selections one at a time and removes its temporary inputs, checkpoints and USDZ when the job releases them. It checks for abandoned capture folders at the next launch. Photos you selected from your library remain there. No files are sent to a reconstruction server.
+
+### Other photo options
+
+Choose **Photogrammetry → Import mesh** to open an existing Sitefold `.sfmesh`, including output from the [optional desktop engine](../photogrammetry/README.md).
 
 After checking the floor alignment and heights, open **Exterior photos** from the project menu. Choose up to four straight-on pictures of different sides, including the ground and roofline. Check the side assignments, drag any misplaced corners or roof points and verify the estimated rise. Tap **Build exterior** and hide the roof to inspect the registered interior. See the [photo guide](../README.md#reconstruct-an-exterior-from-photos) for the limits of the single-roof fit.
 
-The photos are processed locally. Project backups include fitted images. **Embed exterior photos** is off by default in the GLB export. Review textures for private details before sharing. For a field check, compare an independent height measurement with the roof estimate and check known doors and windows on each side.
+For a field check, compare an independent height measurement with the roof estimate and check known doors and windows on each side.
 
 ## Verification
+
+The macOS checks exercise scene transforms, triangle strips, mirrored winding, UV seams, embedded textures and a synthetic textured USDZ. The simulator checks the unsupported-device sheet and forwards that test model through the native converter, WebKit and the local alignment worker. The fixture is restricted to the test bundle. Regenerate it with `node scripts/fixture.mjs` after installing the browser test dependencies. The offline test in `scripts/device.mjs` simulates the native response and verifies automatic merging, cancellation, unchanged room data, undo and review. None of these tests runs Apple's camera reconstruction on physical hardware.
+
+To check the full pipeline, start with a small asymmetric building. Put the device in airplane mode after saving the images locally. Reconstruct the same project using the picker and, on supported hardware, live area capture. Compare identifiable openings and roof heights with independent measurements, repeat with missing sides, then cancel and retry. Export a backup and a textured GLB. Reopen the backup and verify that the interior dimensions and openings match the original.
 
 Both Linux and macOS compile `Scan.swift` with `Tests/main.swift` and pipe a synthetic rotated room into the production JavaScript importer in `Tests/check.mjs`. The macOS workflow also builds an unsigned iOS app and runs `EditorUITests` on an iPhone simulator. Use **Product → Test** with a clean simulator to exercise the embedded editor and the unsupported-device message. The browser test in `scripts/lidar.mjs` substitutes a camera response to exercise the editor and native file exchange. A simulator cannot establish physical scan accuracy.
 

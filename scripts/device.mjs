@@ -75,6 +75,14 @@ try {
             ctx.fillRect(0, 0, 64, 64)
             const atlas = canvas.toDataURL('image/jpeg')
             const warnings = state.calls === 3 ? ['Inspect the roof edge before merging.'] : []
+            // A valid but unusable model tests recovery without another camera pass.
+            if (state.calls === 4) {
+              const flat = new Float32Array(
+                Uint8Array.from(atob(mesh.positions), (c) => c.charCodeAt(0)).buffer,
+              )
+              for (let i = 1; i < flat.length; i += 3) flat[i] = 0
+              mesh.positions = btoa(String.fromCharCode(...new Uint8Array(flat.buffer)))
+            }
             bytes = new TextEncoder().encode(
               JSON.stringify({ ...mesh, atlas, warnings, photos: 16, skipped: 0 }),
             )
@@ -152,9 +160,27 @@ try {
   await click('Merge with interior')
   await page.locator('.sf-building [aria-label="Photogrammetry"]').waitFor()
   assert.deepEqual((await backup()).exterior.warnings, ['Inspect the roof edge before merging.'])
+  await click('Undo')
+  await page.locator('.sf-building [aria-label="Exterior photos"]').waitFor()
+  await open()
+  await click('Reconstruct on device')
+  await modal.getByRole('alert').waitFor()
+  await click('Close', modal)
+  await open()
+  const before = await page.evaluate(() => window.capture.reads)
+  await click('Retry alignment')
+  await modal.getByRole('alert').waitFor()
+  assert.equal(await page.evaluate(() => window.capture.reads), before)
+  assert.equal(await page.evaluate(() => window.capture.calls), 4)
+  await click('Close', modal)
+  await open()
+  await click('Discard capture')
+  await button('Retry alignment').waitFor({ state: 'detached' })
+  await click('Close', modal)
+  assert.ok(!(await backup()).exterior)
   assert.deepEqual(errors, [])
   console.log(
-    'Passed offline native bridge cancellation, automatic registration, preserved measurements, undo and warning review',
+    'Passed offline native bridge cancellation, automatic registration, preserved measurements, undo, warning review and retry',
   )
 } finally {
   await browser.close()

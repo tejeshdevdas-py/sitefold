@@ -6,6 +6,12 @@ import SwiftUI
 struct PhotoCapture: View {
     let onFinish: (Result<String?, Error>) -> Void
 
+    static func cleanUpPreviousSession() {
+        #if !targetEnvironment(simulator)
+        PhotoFiles.removeAbandoned()
+        #endif
+    }
+
     var body: some View {
         #if targetEnvironment(simulator)
         unavailable
@@ -67,14 +73,28 @@ private struct PhotoFailure: LocalizedError {
 // Hold the directory until both the camera and the worker have let it go.
 // Every capture, including a retry after cancellation, gets a fresh directory.
 private final class PhotoFiles: Sendable {
+    private static let parent = FileManager.default.temporaryDirectory
+        .appendingPathComponent("SitefoldPhotoCapture", isDirectory: true)
+
+    static func removeAbandoned() {
+        // Snapshot only the previous process's UUIDs, before a new scene
+        // can start recording. A force quit may have bypassed deinit.
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: parent, includingPropertiesForKeys: nil)) ?? []
+        DispatchQueue.global(qos: .utility).async {
+            for url in urls where UUID(uuidString: url.lastPathComponent) != nil {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+    }
+
     let root: URL
     var images: URL { root.appendingPathComponent("Images", isDirectory: true) }
     var checkpoints: URL { root.appendingPathComponent("Checkpoints", isDirectory: true) }
     var model: URL { root.appendingPathComponent("Exterior.usdz") }
 
     init() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("sitefold-" + UUID().uuidString, isDirectory: true)
+        let directory = Self.parent.appendingPathComponent(UUID().uuidString, isDirectory: true)
         root = directory
         try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
     }
@@ -377,13 +397,16 @@ private actor PhotoProcessor {
         if report.reduced {
             notices.append("RealityKit reduced image resolution to fit this device.")
         }
+        if report.incomplete {
+            notices.append("Some views did not stitch together. Check the entire exterior for gaps.")
+        }
         await update(PhotoProgress(label: "Preparing the textured mesh"))
         try Task.checkCancellation()
         return try PhotoMesh.convert(url: files.model, photoCount: count, skipped: report.skipped, notices: notices)
     }
 
     private func solve(files: PhotoFiles, useCheckpoints: Bool, update: Update) async throws
-        -> (skipped: Int, reduced: Bool) {
+        -> (skipped: Int, reduced: Bool, incomplete: Bool) {
         var settings = PhotogrammetrySession.Configuration()
         if useCheckpoints { settings.checkpointDirectory = files.checkpoints }
         settings.isObjectMaskingEnabled = false
@@ -398,6 +421,7 @@ private actor PhotoProcessor {
         try session.process(requests: [.modelFile(url: files.model, detail: .reduced)])
         var rejected = Set<Int>()
         var reduced = false
+        var incomplete = false
         var written = false
         for try await output in session.outputs {
             try Task.checkCancellation()
@@ -406,6 +430,8 @@ private actor PhotoProcessor {
                 rejected.insert(id)
             case .automaticDownsampling:
                 reduced = true
+            case .stitchingIncomplete:
+                incomplete = true
             case .requestProgress(_, let fraction):
                 await update(PhotoProgress(label: "Reconstructing the exterior", fraction: min(1, max(0, fraction))))
             case .requestError(_, let error):
@@ -418,7 +444,7 @@ private actor PhotoProcessor {
                 guard written, FileManager.default.fileExists(atPath: files.model.path) else {
                     throw PhotoFailure("No exterior was reconstructed. Include adjoining sides and more shared detail.")
                 }
-                return (rejected.count, reduced)
+                return (rejected.count, reduced, incomplete)
             default:
                 break
             }

@@ -5,6 +5,8 @@ import AVFoundation
 
 @main
 struct SitefoldApp: App {
+    init() { PhotoCapture.cleanUpPreviousSession() }
+
     var body: some Scene {
         WindowGroup { Editor().preferredColorScheme(.light) }
     }

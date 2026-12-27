@@ -1,20 +1,34 @@
 # Sitefold
 
-Scan connected rooms, align floors by their staircases and fit exterior photos to the measured building. Sitefold runs locally in a browser and as an iOS app with native RoomPlan capture. You can export a furnished 3D model, trace drawings, compare renovations and price changes from measured quantities without a Sitefold account or API keys.
+Scan connected rooms, align floors by their staircases and reconstruct the outside of a building from photos. Sitefold runs locally in a browser and as an iOS app with RoomPlan and RealityKit. You can export a furnished 3D model, trace drawings, compare renovations and price changes from measured quantities without a Sitefold account or API keys.
 
 **[Open Sitefold](https://tejeshdevdas-py.github.io/sitefold/)** · [Download the standalone app](https://github.com/tejeshdevdas-py/sitefold/releases/latest/download/Sitefold.html) · [Source releases](https://github.com/tejeshdevdas-py/sitefold/releases) · [Improvement log](docs/iterations.md) · [MIT license](LICENSE)
 
-![Rowan House recovered from forty unposed photos, with a cross gable, dormer and balcony](docs/photogrammetry.png)
+## Reconstruct on iPhone and iPad
+
+The [native app](ios/README.md) processes overlapping photos, fits the textured mesh to the measured floors and exports the combined model on the device. It runs without a desktop, Python or a reconstruction service. Use [the app playground for iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Sitefold-iPad.zip) or [the Xcode project for iPhone and iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Sitefold-iOS.zip). The iPhone build needs signing before installation.
+
+1. Use **LiDAR capture** to scan the interior or open a measured project. Align multi-storey plans by their stairs first.
+2. Select **Project menu → Photogrammetry → Reconstruct on device**. Choose locally stored photos on supported devices running iOS or iPadOS 17 or later. Version 18 adds live area capture on supported hardware.
+3. Clear matches open directly in the building view. Use **Undo** to revert. For uncertain fits, check the entrance and corners against the turquoise wall overlay, then confirm **Merge with interior**.
+
+![Measured interior aligned with the synthetic Rowan House exterior](docs/device-alignment.png)
+
+*Alignment test with a simulated native reply. The synthetic Rowan House mesh came from the desktop example below. Its fit does not measure phone camera accuracy.*
+
+See the [capture guide](ios/README.md#add-a-photographic-exterior) for hardware checks, limitations on large buildings and sharing options. Browser users can inspect and export a merged project. Live LiDAR and on-device photogrammetry require the native app.
 
 ## Reconstruct a building from multiple angles
 
-The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.8.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
+![Rowan House recovered from forty unposed photos, with a cross gable, dormer and balcony](docs/photogrammetry.png)
+
+The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
 
 Extract the desktop package, run `python start_sitefold.py` and import your LiDAR project backup. Choose **Photogrammetry → Choose photo set → Reconstruct and align**. Review the measured wall overlay, then **Merge with interior**. For unattended processing, the [batch command](photogrammetry/README.md#automatic-batch-merge) writes a merged project directly.
 
 Use overlapping views from multiple heights with visible roof details. The engine requires enough common wall geometry for registration. It can leave holes or noise where the images lack detail. See the [capture and setup guide](photogrammetry/README.md) for limitations, privacy and the synthetic verification procedure.
 
-Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.8.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.8.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.8.0/Rowan-Capture.zip)
+Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Rowan-Capture.zip)
 
 ![Alder House with a fitted tile roof and brick elevations on a two-storey plan](docs/exterior.png)
 
@@ -78,7 +92,7 @@ Choose a room to change its floor finish. The 2D plan and 3D model use the same 
 
 ## Align and merge LiDAR scans
 
-The [iOS project and setup guide](ios/README.md) include a native RoomPlan scanner and the offline editor. It targets iOS and iPadOS 17 or later on [devices with LiDAR](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). Build and sign it with Xcode on a Mac. There is no App Store or TestFlight build.
+The [iOS project and setup guide](ios/README.md) include a native RoomPlan scanner and the offline editor. It targets iOS and iPadOS 17 or later on [devices with LiDAR](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). There is no App Store or TestFlight build.
 
 Try **LiDAR capture → Try four room scans**. Sitefold aligns four independent surveys into a 66 m² floor. The bathroom connects through the kitchen even though its file arrives first. Choose **Merge floor** to edit the rooms and walk through them in 3D. A new floor is selected by default if the current one is occupied.
 
