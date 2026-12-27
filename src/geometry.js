@@ -41,9 +41,17 @@ export function projectOn(c, a, b) {
   const p = mix(a, b, t)
   return { ...p, t, distance: dist(p, c) }
 }
+// Compare signed distances separately. A long segment must not amplify
+// round-off at a corner shared by two independently rotated outlines.
+function straddles(a, b, c, d) {
+  const x = cross(a, b, c),
+    y = cross(a, b, d)
+  if (x >= 0 === y >= 0) return false
+  const limit = EPS * dist(a, b)
+  return Math.abs(x) > limit && Math.abs(y) > limit
+}
 function intersects(a, b, c, d, strict = false) {
-  if (cross(a, b, c) * cross(a, b, d) < -(EPS ** 2) && cross(c, d, a) * cross(c, d, b) < -(EPS ** 2))
-    return true
+  if (straddles(a, b, c, d) && straddles(c, d, a, b)) return true
   return (
     !strict &&
     [projectOn(c, a, b), projectOn(d, a, b), projectOn(a, c, d), projectOn(b, c, d)].some(

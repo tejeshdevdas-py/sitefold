@@ -4,7 +4,28 @@ import { parseLidar } from '../../src/lidar.js'
 import { area } from '../../src/geometry.js'
 import { newProject, readProject } from '../../src/model.js'
 
-const scan = JSON.parse(readFileSync(0, 'utf8'))
+import { mergeScans } from '../../src/mergeScans.js'
+import { unpackScans } from '../../src/scanBundle.js'
+const [scan, floor] = readFileSync(0, 'utf8')
+  .trim()
+  .split('\n')
+  .map((line) => JSON.parse(line))
+const batch = unpackScans([floor])
+assert.equal(batch.sharedFrame, true)
+const merged = mergeScans(batch.scans, batch)
+assert.deepEqual(
+  merged.rooms.map((r) => r.name),
+  ['Room 1', 'Room 2'],
+)
+assert.deepEqual(merged.unplaced, [])
+assert.equal(merged.joins[0].method, 'door')
+assert.equal(merged.joins[0].duplicates, 1)
+assert.equal(merged.rooms.flatMap((r) => r.openings).length, 1)
+assert.ok(Math.abs(merged.rooms.reduce((n, r) => n + area(r.points), 0) - 30) < 0.00001)
+const joined = newProject('Native floor')
+joined.floors[0].rooms = merged.rooms
+assert.deepEqual(readProject(joined).floors[0].rooms, merged.rooms)
+console.log('Two native rooms connected through one shared doorway and survived backup validation.')
 for (const floors of [scan.floors, []]) {
   const { room, lowConfidence } = parseLidar({ ...scan, floors })
   const close = (metric, expected) =>

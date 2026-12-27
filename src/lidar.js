@@ -254,7 +254,11 @@ export function parseLidar(value, options = {}) {
     warnings.push('Invalid wall measurements were ignored in favour of the measured floor.')
   }
   const corners = outline(source === 'floor' ? measuredFloor(floors[0]) : wallLoop(usable, warnings))
-  const { position, heading } = localFrame(corners, align)
+  // Multi-room captures need the shared world origin until all rooms are placed.
+  const { position, heading } =
+    options.world === true
+      ? { position: (p) => pt(p.x, p.y), heading: (a) => ((a % 360) + 360) % 360 }
+      : localFrame(corners, align)
   const title = (name.trim() || value.name.trim() || types[kind][0]).slice(0, 160)
   const result = room(kind, corners.map(position), title)
   if (!validPoly(result.points))
@@ -263,6 +267,7 @@ export function parseLidar(value, options = {}) {
   const scanned = [...usable, ...(includeObjects ? objects : []), ...(includeOpenings ? openings : [])]
   const lowConfidence = scanned.filter((s) => s?.confidence === 'low').length
   const markers = []
+  const uncertainOpenings = new Set()
   for (const w of usable) {
     if (w.confidence === 'low') markers.push({ ...position(mix(w.a, w.b, 0.5)), label: 'Wall' })
   }
@@ -281,6 +286,7 @@ export function parseLidar(value, options = {}) {
       const o = opening(raw, position, lines)
       if (o && fitsOpening(result, o, [result])) {
         result.openings.push(o)
+        if (raw.confidence === 'low') uncertainOpenings.add(o.id)
         if (raw.confidence === 'low')
           markers.push({ ...position(mix(raw.a, raw.b, 0.5)), label: raw.type })
       }
@@ -331,5 +337,5 @@ export function parseLidar(value, options = {}) {
           ' with invalid dimensions, position or orientation.',
       )
   }
-  return { room: result, warnings, source, lowConfidence, markers }
+  return { room: result, warnings, source, lowConfidence, markers, uncertainOpenings }
 }

@@ -113,8 +113,8 @@ final class EditorController: UIViewController, WKNavigationDelegate {
                 finishScan(nil, error: "Return to the editor and try again.")
                 return
             }
-            let capture = CaptureScanner(onCapture: { [weak self] room in
-                do { self?.finishScan(try Scan(room: room).json()) }
+            let capture = CaptureScanner(onCapture: { [weak self] scans in
+                do { self?.finishScan(try Scan.json(scans: scans)) }
                 catch { self?.finishScan(nil, error: error.localizedDescription) }
             }, onCancel: { [weak self] in self?.finishScan(nil) })
             let host = UIHostingController(rootView: capture)

@@ -11,6 +11,7 @@ func worldPoint(_ local: SIMD3<Float>, in transform: ScanTransform) -> SIMD4<Flo
 
 /// Versioned, metric exchange format. No AR session, imagery or device metadata.
 struct Scan: Encodable {
+    static let roomLimit = 12
     let format = "sitefold-lidar"
     let version = 1
     let units = "m"
@@ -77,5 +78,29 @@ struct Scan: Encodable {
 
     func json() throws -> String {
         String(decoding: try JSONEncoder().encode(self), as: UTF8.self)
+    }
+
+    /// Call with rooms from a single validated capture. Existing readers of
+    /// the one-room format still get the original object, without a wrapper.
+    static func json(scans: [Scan]) throws -> String {
+        guard (1...roomLimit).contains(scans.count) else { throw ScanCountError() }
+        if scans.count == 1 { return try scans[0].json() }
+        let numbered = scans.enumerated().map { index, scan in
+            var room = scan
+            room.name = "Room \(index + 1)"
+            return room
+        }
+        return String(decoding: try JSONEncoder().encode(Floor(scans: numbered)), as: UTF8.self)
+    }
+
+    private struct Floor: Encodable {
+        let format = "sitefold-lidar-floor"
+        let version = 1
+        let sharedFrame = true
+        let scans: [Scan]
+    }
+
+    private struct ScanCountError: LocalizedError {
+        var errorDescription: String? { "Capture between 1 and \(Scan.roomLimit) rooms on one floor." }
     }
 }
