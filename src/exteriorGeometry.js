@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { addSurvey } from './surveyGeometry.js'
 import { dist, edges, mix } from './geometry.js'
 import { exteriorFrame, sides, validateJpeg } from './exterior.js'
 import { contours, corner, faceOf, faceU, roofGeometry } from './roofGeometry.js'
@@ -147,9 +148,9 @@ const colors = {
 
 // Only bounded, inline JPEGs can ever reach the decoder. Never give TextureLoader
 // or a browser image element an arbitrary URL from a project file.
-function texture(src) {
+function texture(src, limit = 2048) {
   try {
-    validateJpeg(src)
+    validateJpeg(src, limit)
   } catch {
     return Promise.resolve(null)
   }
@@ -161,8 +162,8 @@ function texture(src) {
       if (
         !image.naturalWidth ||
         !image.naturalHeight ||
-        image.naturalWidth > 2048 ||
-        image.naturalHeight > 2048
+        image.naturalWidth > limit ||
+        image.naturalHeight > limit
       )
         return resolve(null)
       const map = new T.Texture(image)
@@ -180,6 +181,7 @@ function texture(src) {
 // can switch between survey images and neutral finishes without a rebuild.
 export function addExterior(model, layers, exterior, { roof = true, onReady } = {}) {
   if (!exterior || !model.levels.length) return
+  if (exterior.version === 2) return addSurvey(model, layers, exterior, { roof, onReady, texture })
   const { angle, faces } = exterior
   const levels = model.levels,
     top = levels.at(-1)

@@ -58,6 +58,8 @@ For a field check, measure two connected storeys independently. Scan from differ
 
 ## Add a photographic exterior
 
+For multi-angle photos or complex rooflines, save **Export → Project backup** and transfer it with the photos to the [local desktop engine](../photogrammetry/README.md). Open the merged backup on the device, or choose **Photogrammetry → Import mesh** on the original project and inspect the measured-wall overlay. The native app provides RoomPlan capture, mesh review and GLB export. Multi-view reconstruction runs on the computer.
+
 After checking the floor alignment and heights, open **Exterior photos** from the project menu. Choose up to four straight-on pictures of different sides, including the ground and roofline. Check the side assignments, drag any misplaced corners or roof points and verify the estimated rise. Tap **Build exterior** and hide the roof to inspect the registered interior. See the [photo guide](../README.md#reconstruct-an-exterior-from-photos) for the limits of the single-roof fit.
 
 The photos are processed locally. Project backups include fitted images. **Embed exterior photos** is off by default in the GLB export. Review textures for private details before sharing. For a field check, compare an independent height measurement with the roof estimate and check known doors and windows on each side.

@@ -3,6 +3,29 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  photogrammetry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: photogrammetry/requirements.txt
+      - run: python -m pip install --only-binary=:all: -r photogrammetry/requirements.txt
+      - run: python -m unittest discover -s photogrammetry -t .
+      - run: npm ci
+      - run: npm run build
+      - name: Recover unposed images through the local editor and check withheld surfaces
+        run: |
+          python photogrammetry/example.py "$RUNNER_TEMP/rowan"
+          node scripts/photogrammetry.mjs "$RUNNER_TEMP/rowan"
+          python photogrammetry/check_example.py "$RUNNER_TEMP/rowan/recovered.sfmesh"
   test:
     runs-on: ubuntu-latest
     steps:
@@ -28,7 +51,7 @@ jobs:
           path: dist
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'tejeshdevdas-py/sitefold'
-    needs: test
+    needs: [test, photogrammetry]
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -10,3 +10,7 @@ DerivedData/
 *.xcuserstate
 *.sitefold-lidar.json
 *.sitefold-floor.json
+*.sfmesh
+__pycache__/
+.venv/
+.ruff_cache/

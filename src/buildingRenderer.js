@@ -56,7 +56,7 @@ function guides(extent) {
   return axes
 }
 
-export function mountBuilding(canvas, model, labels, exterior) {
+export function mountBuilding(canvas, model, labels, exterior, review = false) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) return
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
@@ -69,7 +69,11 @@ export function mountBuilding(canvas, model, labels, exterior) {
     top.elevation +
     top.height +
     top.index * Math.max(8, model.gap * 2) +
-    (exterior ? exterior.roof.rise + 2 * exterior.roof.overhang + 0.3 : 0)
+    (exterior?.version === 2
+      ? Math.max(6, model.extent.w, model.extent.d)
+      : exterior
+        ? exterior.roof.rise + 2 * exterior.roof.overhang + 0.3
+        : 0)
   const distance = Math.hypot(model.extent.w, model.extent.d, limit) + 6
   const site = createSite(model.extent, limit)
   const selected = new T.MeshStandardMaterial({ color: '#028572' })
@@ -78,6 +82,36 @@ export function mountBuilding(canvas, model, labels, exterior) {
   const storeys = new Map()
   const layers = buildLevels(model, site)
   const finish = addExterior(model, layers, exterior, { onReady: () => tick() })
+  if (review && finish?.deck) {
+    finish.deck.traverse((node) => {
+      if (node.isMesh) {
+        node.material.transparent = true
+        node.material.opacity = 0.8
+      }
+    })
+    const wire = new T.LineBasicMaterial({
+      color: '#00ffd0',
+      transparent: true,
+      opacity: 0.9,
+      depthTest: false,
+    })
+    for (const [i, { floor }] of model.levels.entries()) {
+      const points = []
+      for (const r of floor.rooms) {
+        r.points.forEach((p, j) => {
+          const b = r.points[(j + 1) % r.points.length]
+          for (const y of [0, r.height]) points.push(p.x, y, p.y, b.x, y, b.y)
+          points.push(p.x, 0, p.y, p.x, r.height, p.y)
+        })
+      }
+      const geo = new T.BufferGeometry()
+      geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+      const lines = new T.LineSegments(geo, wire)
+      lines.name = 'Measured plan'
+      lines.renderOrder = 10
+      layers[i].add(lines)
+    }
+  }
   finish?.deck?.updateWorldMatrix(true, false)
   const cap = finish?.deck ? new T.Box3().setFromObject(finish.deck, true) : null
   for (const [i, layer] of layers.entries()) {
@@ -119,6 +153,11 @@ export function mountBuilding(canvas, model, labels, exterior) {
       renderer.setSize(w, h, false)
     }
     frame = frameBuilding(current, w, h)
+    if (review) {
+      const radius = Math.hypot(current.extent.w, current.extent.d)
+      frame.scale = Math.min(w / (radius + 1), h / (0.6 * radius + current.height + 1))
+      frame.dx = frame.dy = 0
+    }
     const { scale, dx, dy } = frame
     Object.assign(camera, {
       left: (-w / 2 - dx) / scale,
@@ -152,7 +191,7 @@ export function mountBuilding(canvas, model, labels, exterior) {
     const last = current.levels.at(-1)
     axes.visible = last.base > last.elevation
     const showRoof = roof && full && !solo && !axes.visible
-    finish?.show(full && showExterior, showRoof)
+    finish?.show(full && showExterior, showRoof, full && !solo && !axes.visible)
     if (showRoof && cap && !cap.isEmpty()) {
       const e = next.extent
       const x = Math.min(e.x, cap.min.x),
@@ -335,6 +374,19 @@ export function mountBuilding(canvas, model, labels, exterior) {
   observer.observe(canvas)
   return {
     show,
+    review(matrix, outline) {
+      if (!review || !finish?.deck) return
+      const root = finish.deck
+      root.matrix.set(...matrix)
+      root.matrix.elements[13] -= model.levels[0].elevation
+      root.matrixWorldNeedsUpdate = true
+      root.traverse((node) => {
+        if (node.isMesh) node.material.opacity = outline ? 0.8 : 1
+      })
+      for (const layer of layers) layer.getObjectByName('Measured plan').visible = outline
+      renderer.shadowMap.needsUpdate = true
+      tick()
+    },
     reset,
     zoom,
     pick,

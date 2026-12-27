@@ -77,9 +77,11 @@ export default function BuildingDownload({ project, units, align, close }) {
             disabled={busy}
             onChange={(e) => include(e.target.checked)}
           />
-          {project.exterior
-            ? 'Include the reconstructed roof'
-            : 'Include a flat roof over exposed rooms'}
+          {project.exterior?.version === 2
+            ? 'Include mesh above the top ceiling'
+            : project.exterior
+              ? 'Include the reconstructed roof'
+              : 'Include a flat roof over exposed rooms'}
         </label>
         {project.exterior && (
           <>

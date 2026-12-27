@@ -212,11 +212,11 @@ export default function Building({
       <div className="sf-building-actions">
         <button
           type="button"
-          aria-label="Exterior photos"
-          title="Exterior photos"
+          aria-label={exterior?.version === 2 ? 'Photogrammetry' : 'Exterior photos'}
+          title={exterior?.version === 2 ? 'Photogrammetry' : 'Exterior photos'}
           onClick={editExterior}
         >
-          <Images size={16} /> <span>Exterior</span>
+          <Images size={16} /> <span>{exterior?.version === 2 ? 'Mesh' : 'Exterior'}</span>
         </button>
         {exterior && !fallback && (
           <button

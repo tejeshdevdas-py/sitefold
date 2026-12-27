@@ -1,0 +1,241 @@
+.sf-modal:has(.sf-pg) {
+  width: min(980px, 95vw);
+}
+.sf-pg {
+  font-size: 13px;
+  font-weight: 470;
+  line-height: 1.55;
+  color: #4b6061;
+}
+.sf-pg-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.64fr) minmax(294px, 1fr);
+  gap: 22px;
+}
+.sf-pg h3 {
+  margin: 0;
+  color: #163a36;
+  font-size: 16px;
+  letter-spacing: -0.4px;
+  font-weight: 665;
+  overflow-wrap: anywhere;
+}
+.sf-pg p,
+.sf-pg dl,
+.sf-pg dd {
+  margin: 0;
+}
+.sf-pg button,
+.sf-pg a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.sf-pg .sf-primary,
+.sf-pg .sf-secondary {
+  min-height: 38px;
+  text-decoration: none;
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-weight: 615;
+}
+.sf-pg button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sf-pg a:not(.sf-primary) {
+  color: #006e5c;
+  text-underline-offset: 3px;
+}
+.sf-pg-preview,
+.sf-pg-intro,
+.sf-pg-progress {
+  border: 1px solid #dce5df;
+  border-radius: 13px;
+  background: #f3f7f4;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.sf-pg-preview {
+  min-height: 366px;
+}
+.sf-pg-preview canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.sf-pg-preview canvas:active {
+  cursor: grabbing;
+}
+.sf-pg-preview button,
+.sf-pg-preview small {
+  position: absolute;
+  background: #fff;
+  border-radius: 7px;
+  box-shadow: 0 2px 6px #143d3420;
+  left: 13px;
+  padding: 7px 10px;
+}
+.sf-pg-preview button {
+  top: 12px;
+  border: 1px solid #cfddd6;
+}
+.sf-pg-preview button[aria-pressed='true'] {
+  background: #087c68;
+  color: #fff;
+}
+.sf-pg-preview small {
+  bottom: 12px;
+  font-size: 11px;
+}
+.sf-pg-intro,
+.sf-pg-progress,
+.sf-pg-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 13px;
+  min-width: 0;
+}
+.sf-pg-intro,
+.sf-pg-progress {
+  padding: clamp(20px, 3vw, 34px);
+}
+.sf-pg-progress {
+  min-height: 290px;
+  align-items: center;
+  text-align: center;
+}
+.sf-pg-progress svg {
+  color: #087c68;
+  animation: sf-pg-rotate 2s linear infinite;
+}
+@keyframes sf-pg-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-pg-progress svg {
+    animation: none;
+  }
+}
+.sf-pg-intro h3 {
+  font-size: 22px;
+  line-height: 1.2;
+  max-width: 320px;
+}
+.sf-pg-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #08735e;
+  font-weight: 650;
+  font-size: 12px;
+}
+.sf-pg-controls {
+  justify-content: center;
+  padding-block: 4px;
+}
+.sf-pg small {
+  font-size: 12px;
+  color: #576d6e;
+}
+.sf-pg hr {
+  border: 0;
+  border-top: 1px solid #dae4de;
+  width: 100%;
+  margin: 4px 0;
+}
+.sf-pg label,
+.sf-pg dl {
+  width: 100%;
+}
+.sf-pg label {
+  font-size: 12px;
+  font-weight: 580;
+}
+.sf-pg select,
+.sf-pg input[type='number'] {
+  font: inherit;
+  border: 1px solid #cddcd7;
+  background: #fff;
+  border-radius: 7px;
+  padding: 7px;
+  display: block;
+  margin-top: 3px;
+  width: 100%;
+  min-width: 0;
+}
+.sf-pg dl > div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #e4ebe7;
+  padding: 4px 0;
+}
+.sf-pg dd {
+  font-weight: 655;
+  color: #173b37;
+}
+.sf-pg-offsets {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+.sf-pg-alert {
+  background: #fff5e3;
+  color: #7a5418;
+  border-radius: 8px;
+  padding: 11px;
+  line-height: 1.48;
+}
+.sf-pg-alert label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+.sf-pg-alert input {
+  accent-color: #087c68;
+}
+.sf-pg footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+.sf-pg footer .sf-primary {
+  margin-left: auto;
+}
+@media (max-width: 750px) {
+  .sf-pg-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  .sf-pg-preview {
+    min-height: 280px;
+  }
+  .sf-pg-controls {
+    gap: 10px;
+  }
+  .sf-pg-offsets label {
+    font-size: 11px;
+  }
+  .sf-pg footer .sf-primary {
+    flex: 1;
+  }
+  .sf-modal:has(.sf-pg) > div {
+    padding: 16px;
+  }
+}

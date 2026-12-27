@@ -1,0 +1,98 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Group } from 'three'
+import { alderHouse } from '../src/exteriorExample.js'
+import { readProject } from '../src/model.js'
+import { identity, meshMismatch, surveyInput } from '../src/surveyMesh.js'
+import { photoBatch } from '../src/reconstruct.js'
+import { buildingModel } from '../src/building.js'
+import { addExterior } from '../src/exteriorGeometry.js'
+import { readExterior, withoutTextures } from '../src/exterior.js'
+
+const encode = (arr) => Buffer.from(arr.buffer).toString('base64')
+const header =
+  'data:image/jpeg;base64,' +
+  Buffer.from([255, 216, 255, 192, 0, 11, 8, 16, 0, 16, 0, 1, 1, 17, 0, 255, 217]).toString('base64')
+function fixture() {
+  return {
+    version: 2,
+    positions: encode(Float32Array.of(0, 0, 0, 4, 0, 0, 4, 5, 0, 0, 6, 0, 4, 7, 0, 4, 6, 0)),
+    indices: encode(Uint32Array.of(0, 1, 2, 3, 4, 5)),
+    uv: encode(new Uint16Array(12)),
+    atlas: header,
+    stats: { photos: 25, cameras: 23, points: 1000, voxel: 0.06, residual: 0.012, confidence: 0.85 },
+    bounds: [0, 0, 12.8, 8, 5.6],
+    matrix: identity,
+    alternatives: [],
+    warnings: ['Inspect coverage.'],
+  }
+}
+test('reconstruction metadata survives backup, untrusted fields are discarded', () => {
+  const source = alderHouse()
+  const mesh = fixture()
+  const p = readProject({
+    ...source,
+    exterior: { ...mesh, path: 'private', stats: { ...mesh.stats, triangles: -1 } },
+  })
+  assert.equal(p.exterior.stats.triangles, 2)
+  assert.equal(p.exterior.path, undefined)
+  assert.deepEqual(p.floors, readProject(source).floors)
+  assert.equal(meshMismatch(p.exterior, p.floors), false)
+  p.floors[0].rooms[0].height += 1
+  assert.equal(meshMismatch(p.exterior, p.floors), true)
+})
+test('untrusted mesh arrays, transforms, stats and remote images are rejected before rendering', () => {
+  const data = fixture()
+  for (const invalid of [
+    { atlas: 'https://example.org/a.jpg' },
+    { uv: '' },
+    { indices: encode(Uint32Array.of(0, 1, 99, 3, 4, 5)) },
+    { matrix: Array(16).fill(0) },
+    { matrix: [...identity.slice(0, 15), NaN] },
+    { warnings: [12] },
+    { positions: encode(new Float32Array(18).fill(Infinity)) },
+    { stats: { ...data.stats, cameras: 99 } },
+    { indices: 'A'.repeat(6400004) },
+  ]) {
+    assert.throws(() => readExterior({ ...data, ...invalid }))
+  }
+})
+test('privacy export keeps measured mesh without an image, supports hiding roof and separating floors', async () => {
+  const data = readExterior(fixture())
+  const safe = withoutTextures(data)
+  assert.equal(safe.atlas, null)
+  assert.equal(data.atlas, header)
+  const model = buildingModel(alderHouse().floors)
+  for (const roof of [false, true]) {
+    const layers = model.levels.map(() => new Group())
+    const installed = addExterior(model, layers, safe, { roof })
+    assert.equal(await installed.ready, true)
+    const mesh = layers[0].getObjectByName('Survey exterior')
+    assert.equal(mesh.geometry.attributes.uv, undefined)
+    assert.equal(mesh.material.map, null)
+    assert.equal(!!layers[0].getObjectByName('Survey roof'), roof)
+    installed.show(true, true, false)
+    assert.ok(!installed.deck.visible)
+    installed.show(true, false, true)
+    assert.ok(installed.deck.visible)
+    if (roof) assert.equal(layers[0].getObjectByName('Survey roof').visible, false)
+    installed.dispose()
+  }
+})
+test('desktop request includes measurements and image bytes without notes, addresses or filenames', async () => {
+  const project = alderHouse()
+  const files = Array.from({ length: 6 }, () => new File(['jpeg'], 'private_name_front.jpg'))
+  const body = await photoBatch(files, project.floors, 'draft').arrayBuffer()
+  const size = new DataView(body).getUint32(0, true)
+  const info = new TextDecoder().decode(new Uint8Array(body, 4, size))
+  assert.doesNotMatch(info, /private|address|notes|client|items|name|Alder/)
+  const manifest = JSON.parse(info)
+  assert.deepEqual(manifest.floors, JSON.parse(JSON.stringify(surveyInput(project.floors))))
+  assert.equal(
+    manifest.floors[0].rooms[0].openings[0].edge,
+    project.floors[0].rooms[0].openings[0].edge,
+  )
+  assert.equal(manifest.photos[0].side, 'front')
+  assert.equal(body.byteLength, 4 + size + 24)
+  assert.throws(() => photoBatch(files.slice(1), project.floors, 'draft'))
+})

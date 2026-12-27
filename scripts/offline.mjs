@@ -61,6 +61,7 @@ try {
     'PlanReview',
     'Lidar',
     'Exterior',
+    'Photogrammetry',
     'buildingExport',
   ]) {
     assert.ok(cached.assets.some((path) => path.includes('/' + component + '-')))

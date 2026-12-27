@@ -1,4 +1,5 @@
 import { clamp, dist, edges, openingLine } from './geometry.js'
+import { readSurveyMesh } from './surveyMesh.js'
 
 export const sides = ['front', 'right', 'back', 'left']
 export const sideTitle = (s) => s[0].toUpperCase() + s.slice(1)
@@ -133,10 +134,10 @@ function finite(n, min, max) {
 
 // Re-read only bounded local JPEG images. Reference photos, external URLs,
 // arbitrary file headers and evaluation state never belong in the 3D model.
-export function validateJpeg(src) {
+export function validateJpeg(src, limit = 2048) {
   if (
     typeof src !== 'string' ||
-    src.length > 4500000 ||
+    src.length > (limit === 4096 ? 18000000 : 4500000) ||
     !/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(src)
   )
     throw Error('Select local exterior photos under the size limit.')
@@ -148,8 +149,8 @@ export function validateJpeg(src) {
     const tag = header.charCodeAt(p + 1)
     const word = (n) => header.charCodeAt(n) * 256 + header.charCodeAt(n + 1)
     if (tag >= 192 && tag <= 194) {
-      finite(word(p + 5), 1, 2048)
-      finite(word(p + 7), 1, 2048)
+      finite(word(p + 5), 1, limit)
+      finite(word(p + 7), 1, limit)
       return src
     }
     if (word(p + 2) < 2 || tag === 218) break
@@ -158,6 +159,7 @@ export function validateJpeg(src) {
   throw Error('Invalid exterior texture.')
 }
 export function readExterior(value) {
+  if (value?.version === 2) return readSurveyMesh(value, validateJpeg)
   const { version, angle, faces, roof } = value
   if (
     version !== 1 ||
@@ -203,6 +205,7 @@ export function readExterior(value) {
 
 export function withoutTextures(exterior) {
   if (!exterior) return null
+  if (exterior.version === 2) return { ...exterior, atlas: null }
   const { src, ...roof } = exterior.roof
   return { ...exterior, faces: {}, roof }
 }

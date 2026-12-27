@@ -220,3 +220,17 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 182. Imported four shuffled elevations on a simulated LiDAR floor at 390 px width. Verified recovery from a bad file and unchanged survey data.
 183. Checked GLB privacy defaults. The plain export has no images. The textured Alder House export has eight embedded JPEGs and 67,450 rendered triangles. Khronos glTF validation returned zero errors and zero warnings.
 184. Bundled the synthetic Alder House example with the standalone editor and cached the exterior workflow for offline use.
+
+## Version 0.8.0
+
+185. Recovered poses and sparse geometry from original, unposed images with grouped camera intrinsics.
+186. Added CPU stereo pair selection, rectification, bidirectional matching and depth consensus.
+187. Registered wall planes to measured footprints and checked alternative orientations against apertures.
+188. Refined ground height using window edges when a ground plane is missing. In the test scene this reduced the vertical offset from about 14 cm to about 1 cm.
+189. Fused metric depths with a bounded signed distance field and filtered disconnected silhouette fragments.
+190. Selected visible views for each triangle and packed the fitted patches into a texture atlas.
+191. Added the local desktop engine, batch merge, per-job isolation and progress reporting.
+192. Added the wall overlay, offset adjustments, ambiguity review and mesh exchange format.
+193. Checked mesh import on phone and desktop layouts and compared the interior against the original after merging.
+194. Verified textured and neutral GLB downloads, offline reloading, roof visibility and exploded floors.
+195. Rendered forty test photographs at two heights, withheld camera poses and checked 8,516 surface locations independently. The synthetic example includes a cross gable, a dormer and a cantilevered balcony.

@@ -169,7 +169,7 @@ function RoofFields({ roof, change, auto, units, upload }) {
   )
 }
 
-function Survey({ project, units, close, apply, scan }) {
+function Survey({ project, units, close, apply, scan, multiView }) {
   const [demo, selectDemo] = useState(null)
   const source = demo || project
   const existing = project.exterior
@@ -328,6 +328,9 @@ function Survey({ project, units, close, apply, scan }) {
                     Choose photos
                   </button>
                   <small>Or drop files here · 32 MB per image</small>
+                  <button className="sf-link" onClick={multiView}>
+                    Multiple angles? Use photogrammetry
+                  </button>
                 </>
               ) : (
                 <>
