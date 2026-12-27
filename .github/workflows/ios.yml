@@ -9,7 +9,7 @@ permissions:
 jobs:
   ios:
     # A rerun can still build when the original macOS pool is at capacity.
-    runs-on: ${{ github.run_attempt == 1 && 'macos-latest' || 'macos-26-intel' }}
+    runs-on: ${{ github.run_attempt == 1 && 'macos-26-intel' || 'macos-latest' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -35,10 +35,6 @@ jobs:
           app="$RUNNER_TEMP/Device/Build/Products/Release-iphoneos/Sitefold.app"
           cmp dist/Sitefold.html "$app/Sitefold.html"
           plutil -extract NSCameraUsageDescription raw "$app/Info.plist"
-      - name: Test native mesh conversion, materials and UVs
-        run: |
-          swiftc -swift-version 5 ios/Sitefold/PhotoMesh.swift ios/Tests/PhotoMeshCheck.swift -o "$RUNNER_TEMP/photo-mesh"
-          "$RUNNER_TEMP/photo-mesh" ios/Tests/Rooms.usdz
       - name: Build the standalone iPad app playground
         run: |
           node scripts/ipad.mjs "$RUNNER_TEMP/Sitefold.swiftpm"
@@ -49,7 +45,13 @@ jobs:
           app=$(find "$RUNNER_TEMP/Tablet/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)
           cmp "$GITHUB_WORKSPACE/dist/Sitefold.html" "$(find "$app" -name Sitefold.html -print -quit)"
           plutil -extract NSCameraUsageDescription raw "$app/Info.plist"
+      - name: Test native mesh conversion, materials and UVs
+        if: ${{ !cancelled() && hashFiles('dist/Sitefold.html') != '' }}
+        run: |
+          swiftc -swift-version 5 ios/Sitefold/PhotoMesh.swift ios/Tests/PhotoMeshCheck.swift -o "$RUNNER_TEMP/photo-mesh"
+          "$RUNNER_TEMP/photo-mesh" ios/Tests/Rooms.usdz
       - name: Exercise the embedded editor on a clean iPhone simulator
+        if: ${{ !cancelled() && hashFiles('dist/Sitefold.html') != '' }}
         run: |
           simulator=$(xcrun simctl list devices available --json | node --input-type=module -e '
             import { readFileSync } from "node:fs"

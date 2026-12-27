@@ -28,6 +28,15 @@ struct PhotoMeshCheck {
                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     }
 
+    // Intel and ARM implementations of SIMD matrix inversion can differ
+    // by a few ULPs. Require agreement within 0.01 mm in the metric scene.
+    static func checkPositions(_ actual: [Float], _ expected: [Float]) {
+        precondition(actual.count == expected.count)
+        for (a, b) in zip(actual, expected) {
+            precondition(abs(a - b) < 0.00001, "Unexpected transformed vertices: \(actual)")
+        }
+    }
+
     static func paint(red: CGFloat, blue: CGFloat) -> SCNMaterial {
         let canvas = context(32)
         canvas.setFillColor(red: red, green: 0, blue: blue, alpha: 1)
@@ -109,7 +118,7 @@ struct PhotoMeshCheck {
         parent.addChildNode(patch(paint(red: 1, blue: 0), strip: true))
         let one = try result(scene)
         let expected: [Float] = [2, 3, -4, 3, 3, -4, 2, 5, -4, 3, 5, -4]
-        precondition(array(one.positions, Float.self) == expected)
+        checkPositions(array(one.positions, Float.self), expected)
         precondition(array(one.indices, UInt32.self) == [0, 1, 2, 2, 1, 3])
         let uv = array(one.uv, UInt16.self)
         precondition(uv == [0, 65535, 65535, 65535, 0, 0, 0, 0, 65535, 65535, 65535, 0])
@@ -120,7 +129,7 @@ struct PhotoMeshCheck {
         other.simdPosition = [2, 0, 0]
         parent.addChildNode(other)
         let two = try result(scene)
-        precondition(Array(array(two.positions, Float.self)[12..<18]) == [4, 3, -4, 2, 3, -4])
+        checkPositions(Array(array(two.positions, Float.self)[12..<18]), [4, 3, -4, 2, 3, -4])
         precondition(array(two.indices, UInt32.self) == [0, 1, 2, 2, 1, 3, 4, 6, 5])
         let packed = array(two.uv, UInt16.self)
         precondition(packed.count == 18 && packed[2] < 32768 && packed[12] >= 32768)
