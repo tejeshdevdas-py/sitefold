@@ -62,7 +62,7 @@ npm run test:browser
 npm run bench
 ```
 
-Browser checks use an installed Chrome via Playwright Core and a temporary browser profile. Set `CHROME_CHANNEL` for another installed Chromium channel, such as `msedge`. The offline test starts an ephemeral loopback server and shuts it down after the check.
+Browser checks use an installed Chrome via Playwright Core and a temporary browser profile. Set `CHROME_CHANNEL` for another installed Chromium channel, such as `msedge`. The offline test starts an ephemeral loopback server and shuts it down before reloading the editor.
 
 Serve `dist/` on HTTPS or localhost for the hosted edition. Use `dist/Sitefold.html` for a single-file copy. A first load over HTTPS enables the hosted offline cache. The development server intentionally skips service worker registration.
 

@@ -1,6 +1,6 @@
 # Sitefold 0.1.0 improvement log
 
-This log groups 111 development and verification passes by area. They shipped together in one release. The 128 varied floor plans in the round-trip test count as one pass. Each entry describes a change or an extra check and what was observed.
+This log groups 112 development and verification passes by area. The final check improves the hosted test after the first release. The 128 varied floor plans in the round-trip test count as one pass. Each entry describes a change or an extra check and what was observed.
 
 Checks used Node.js and headless Chrome. Phone sizes used touch emulation and camera tests used synthetic media. The local timing figures describe individual workloads on one machine. They vary with hardware, runtime and load. Run `npm test`, `npm run build`, `npm run test:browser` and `npm run bench` to check the release. Earlier measurements were taken during development. The snapping benchmark retains both implementations for a direct comparison.
 
@@ -129,3 +129,4 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 109. Separated drawing export from the active editor selection. The browser retrieved a standalone SVG with the room names and an actual 3,000-pixel-wide PNG of the furnished example.
 110. Added a printable site summary with measurements from the project. The browser verified seven rows and generated a PDF from the report.
 111. Added a reproducible check comparing full and indexed snapping across 2,000 points on 500 rooms. Coordinates match exactly. The release benchmark measured 57.426 ms and 2.014 ms respectively.
+112. Tightened the hosted offline test after a Linux runner hit a disconnected reload. The check waits for worker activation and the cached document, shuts down the origin server and verifies that the worker serves both a reload and a fresh tab.

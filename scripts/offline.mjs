@@ -38,7 +38,12 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('http://127.0.0.1:' + server.address().port + '/sitefold/')
   await page.locator('.sf-board').waitFor()
-  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active)
+  // An active registration may still be in the "activating" state. Wait for
+  // activation and the complete cache before disconnecting the origin.
+  await page.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    return registration?.active?.state === 'activated' && !!(await caches.match(location.href))
+  })
   const initial = await page.evaluate(() =>
     performance
       .getEntriesByType('resource')
@@ -46,8 +51,14 @@ try {
       .map((a) => a.name),
   )
   assert.ok(!initial.some((name) => name.includes('Scene-')))
-  await ctx.setOffline(true)
-  await page.reload()
+  // Stop the actual server. This tests CacheStorage without depending on
+  // how a specific version of Chromium emulates a network disconnection.
+  const stopped = once(server, 'close')
+  server.close()
+  server.closeAllConnections()
+  await stopped
+  const response = await page.reload()
+  assert.ok(response.fromServiceWorker(), 'offline navigation came from the worker')
   await page.locator('.sf-board').waitFor()
   await page.getByRole('button', { name: '3D view', exact: true }).click()
   await page.locator('.sf-scene canvas, .sf-scene-iso').waitFor()
@@ -56,7 +67,7 @@ try {
   await page.getByRole('button', { name: 'Floor plan', exact: true }).click()
   const second = await ctx.newPage()
   second.setDefaultTimeout(4500)
-  await second.goto(page.url())
+  assert.ok((await second.goto(page.url())).fromServiceWorker())
   await second.locator('.sf-board').waitFor()
   async function rename(p, name) {
     await p.locator('.sf-project>button').click()
@@ -81,5 +92,5 @@ try {
   console.log('Passed offline reload, deferred 3D module and estimate from a subdirectory')
 } finally {
   await browser.close()
-  server.close()
+  if (server.listening) server.close()
 }
