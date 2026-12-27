@@ -1,6 +1,6 @@
 # Sitefold improvement log
 
-The first 113 development and verification passes cover the original editor and offline fixes. [Version 0.2.0](#version-020) adds recognition, linked walls and CAD exchange. A test with 128 varied floor plans counts as one pass. Each entry describes a change or an extra check and what was observed.
+The first 113 development and verification passes cover the original editor and offline fixes. [Version 0.2.0](#version-020) adds recognition, linked walls and CAD exchange. [Version 0.3.0](#version-030) adds multi-storey modelling, renovation comparisons and project review. A test with 128 varied floor plans counts as one pass. Each entry describes a change or an extra check and what was observed.
 
 Checks used Node.js and headless Chrome. Phone sizes used touch emulation and camera tests used synthetic media. The local timing figures describe individual workloads on one machine. They vary with hardware, runtime and load. Run `npm test`, `npm run build`, `npm run test:browser` and `npm run bench` to check the release. Earlier measurements were taken during development. The snapping benchmark retains both implementations for a direct comparison.
 
@@ -153,3 +153,20 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 130. Deferred loading the hosted CAD code and included it in the offline cache. The browser downloaded a DXF after the test server shut down.
 131. Exercised the scan, furnishing, DXF and IFC downloads, and the 3D view from the portable HTML at desktop and phone widths without network requests.
 132. Fixed a timing issue in the offline test after a release-tag run read the worker URL too early. The test now delays the worker response, polls its activation state synchronously and verifies the cached document, 3D and CAD code before shutting down the server.
+
+## Version 0.3.0
+
+133. Added stacked and exploded layouts for a whole building. Tests verify storey elevations and keep the original drawing coordinates when spreading floors apart.
+134. Reused mesh buffers for equivalent floors with different identifiers and photos. The building tests check that cutaway state stays independent.
+135. Added storey picking, isolation, camera fitting, screen labels and a PNG export. Chrome switched layouts, selected the ground floor, isolated it and downloaded an image.
+136. Added duplication without photos, original plan images or field notes. Both furnished and empty copies passed the project reader with new object IDs.
+137. Matched floors at nine bounding-box anchors and added precise offsets. Translation tests cover the original drawing, label, note, dimension endpoints and saved comparison.
+138. Allowed floor reordering and overlay of the floor below. Browser tests verified the new order, undid the move and undid the copy.
+139. Added six finishes, plan styles and textured SVG export. The browser checked material definitions in the file and changed a guest room to walnut.
+140. Grouped quantities across floors by finish. Changing the study material updated its quantity and retained the other rooms' quantities through backup and import.
+141. Added one saved reference layout per floor. Snapshot tests verify it excludes photos, notes and nested copies, while restoring retains live notes and refuses to orphan any.
+142. Matched layout objects by ID and split changed wall spans. Comparison tests cover coincident boundaries, removed rooms and independently edited measurements.
+143. Compared project totals at current rates, including waste, package rounding and tax. Missing scopes withhold totals. Chrome checked the two-storey example's $8.86 decrease at its illustrative rates.
+144. Added project review for placement, door swings, wall alignment, opening junctions and connectivity. A Chrome test followed the bathroom sink conflict directly to the door inspector.
+145. Added keyboard search, room focus and a draggable overview. Searching for the guest room switches to the correct storey and selects that room.
+146. Deferred comparison, review and whole-building code. With the local server stopped, the hosted browser test opened all three views along with CAD export, the original 3D view and estimates.

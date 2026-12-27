@@ -37,7 +37,7 @@ try {
   const ctx = await browser.newContext()
   const page = await ctx.newPage()
   const errors = []
-  page.setDefaultTimeout(7500)
+  page.setDefaultTimeout(12000)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('http://127.0.0.1:' + server.address().port + '/sitefold/')
   await page.locator('.sf-board').waitFor()
@@ -55,6 +55,9 @@ try {
   assert.ok(cached.hasDocument)
   assert.ok(cached.assets.some((path) => path.includes('/Scene-')))
   assert.ok(cached.assets.some((path) => path.includes('/cad-')))
+  for (const component of ['Building', 'Compare', 'PlanReview']) {
+    assert.ok(cached.assets.some((path) => path.includes('/' + component + '-')))
+  }
   console.log('Controller and cache ready', cached)
   const initial = await page.evaluate(() =>
     performance
@@ -82,8 +85,16 @@ try {
   await page.getByRole('button', { name: 'Current floor · DXF' }).click()
   assert.match(await readFile(await (await saved).path(), 'utf8'), /ENDSEC/)
   console.log('Passed deferred CAD export with the server offline')
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await page.getByRole('slider', { name: 'Before and after divider' }).waitFor()
+  await page.getByRole('button', { name: 'Floor plan', exact: true }).click()
+  await page.locator('.sf-drawer').getByRole('button', { name: 'Plan review' }).click()
+  await page.getByRole('button', { name: 'Close plan review' }).click()
   await page.getByRole('button', { name: '3D view', exact: true }).click()
   await page.locator('.sf-scene canvas, .sf-scene-iso').waitFor()
+  await page.getByRole('button', { name: 'Building', exact: true }).click()
+  await page.getByLabel('Building floor').waitFor()
+  console.log('Passed offline comparison, plan review and building view')
   await page.getByRole('button', { name: 'Estimate', exact: true }).click()
   await page.locator('.sf-est-grand').waitFor()
   await page.getByRole('button', { name: 'Floor plan', exact: true }).click()

@@ -12,6 +12,8 @@ import {
   Minus,
   Maximize,
   SlidersHorizontal,
+  SwatchBook,
+  Layers,
   Check,
   SquarePlus,
   ScanLine,
@@ -24,6 +26,8 @@ import { Drawing, defaults, floorBounds, LineMeasure, asString } from './Drawing
 import { Icon, Menu, Choice, Modal } from './ui.jsx'
 import {
   inside,
+  bounds,
+  factor,
   pt,
   dist,
   mix,
@@ -47,6 +51,7 @@ const options = {
   notes: 'Note pins',
   grid: 'Dot grid',
   underlay: 'Plan image',
+  below: 'Floor below',
 }
 const hints = {
   wall: 'Click each corner. Select the first point to finish.',
@@ -69,7 +74,70 @@ const tools = [
   ['note', MapPinPlus, 'Pin field note (N)'],
 ]
 const chosen = (target) => target.closest?.('[data-room]')?.dataset.room
+function MiniPlan({ floor, sel, vb, pan }) {
+  const b = useMemo(() => floorBounds(floor), [floor])
+  const gap = Math.max(b.w, b.d) * 0.07
+  const recenter = (e) => {
+    const matrix = e.currentTarget.getScreenCTM()
+    if (!matrix) return
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse())
+    pan(clamp(p.x, b.x, b.r), clamp(p.y, b.y, b.b))
+  }
+  return (
+    <svg
+      className="sf-miniplan sf-float"
+      viewBox={[b.x - gap, b.y - gap, b.w + 2 * gap, b.d + 2 * gap].join(' ')}
+      role="group"
+      aria-label="Floor overview. Drag to pan, or use the arrow keys."
+      tabIndex={0}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        recenter(e)
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) recenter(e)
+      }}
+      onKeyDown={(e) => {
+        const direction = {
+          ArrowUp: [0, -1],
+          ArrowDown: [0, 1],
+          ArrowLeft: [-1, 0],
+          ArrowRight: [1, 0],
+        }[e.key]
+        if (direction) {
+          e.preventDefault()
+          pan(
+            clamp(vb[0] + vb[2] * (0.5 + 0.2 * direction[0]), b.x, b.r),
+            clamp(vb[1] + vb[3] * (0.5 + 0.2 * direction[1]), b.y, b.b),
+          )
+        }
+      }}
+    >
+      {floor.rooms.map((r) => (
+        <polygon
+          key={r.id}
+          points={asString(r.points)}
+          stroke="#7b8b8b"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+          fill={r.id === sel.room ? '#6fc5ae' : r.color}
+        />
+      ))}
+      <rect
+        x={vb[0]}
+        y={vb[1]}
+        width={vb[2]}
+        height={vb[3]}
+        fill="#02796314"
+        stroke="#027963"
+        strokeWidth="2"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  )
+}
 export default function Plan({
+  project,
   floor,
   units,
   modify,
@@ -83,9 +151,23 @@ export default function Plan({
   visible,
   requestTool,
 }) {
+  const below = project.floors[project.floors.indexOf(floor) - 1]
   const [tool, setTool] = useState('select'),
     [menu, setMenu] = useState(''),
-    [prefs, setPrefs] = useState(() => ({ ...defaults, underlay: !floor.underlay?.hidden }))
+    [prefs, setPrefs] = useState(() => {
+      let style = 'finishes'
+      try {
+        style = localStorage.getItem('sf-plan-style') || style
+      } catch {}
+      return { ...defaults, style, underlay: !floor.underlay?.hidden }
+    })
+  const changeStyle = (style) => {
+    setPrefs({ ...prefs, style })
+    try {
+      localStorage.setItem('sf-plan-style', style)
+    } catch {}
+    setMenu('')
+  }
   useLayoutEffect(() => {
     setPrefs((previous) => ({ ...previous, underlay: !floor.underlay?.hidden }))
   }, [floor.id, floor.underlay?.hidden])
@@ -101,10 +183,18 @@ export default function Plan({
     space = useRef(false),
     pinch = useRef(),
     frame = useRef()
-  const b = useMemo(() => floorBounds(floor), [floor])
+  const b = useMemo(
+    () =>
+      prefs.below && below?.rooms.length
+        ? floorBounds({ ...floor, rooms: [...floor.rooms, ...below.rooms] })
+        : floorBounds(floor),
+    [floor, below, prefs.below],
+  )
   const compact = size.w < 620
   const short = size.h < 490
-  const inset = compact ? 108 : Math.min(186, Math.max(116, size.w * 0.15))
+  const inset = compact
+    ? Math.min(96, Math.max(58, size.w * 0.17))
+    : Math.min(186, Math.max(116, size.w * 0.15))
   const availH = Math.max(64, size.h - (short ? 198 : compact ? 218 : 231))
   const fit = Math.max(0.1, Math.min((size.w - inset) / b.w, availH / b.d, 175))
   const defaultView = { x: b.x + b.w / 2, y: b.y + b.d / 2 - (short ? 1 : 12) / fit, z: fit }
@@ -147,7 +237,15 @@ export default function Plan({
     choose('select')
   }, [fitKey])
   useEffect(() => {
-    if (requestTool) choose(requestTool.type)
+    if (!requestTool) return
+    if (requestTool.type !== 'focus') return choose(requestTool.type)
+    const room = floor.rooms.find((r) => r.id === requestTool.id)
+    if (!room) return
+    choose('select')
+    const box = bounds(room.points)
+    const { width, height } = ref.current.getBoundingClientRect()
+    const zoom = Math.min((width - 86) / box.w, Math.max(80, height - 200) / box.d, 300)
+    setFocus({ x: box.x + box.w / 2, y: box.y + box.d / 2 - (width < 620 ? 26 : 5) / zoom, z: zoom })
   }, [requestTool])
   const pos = (x, y) => {
     const a = ref.current.getBoundingClientRect()
@@ -468,6 +566,9 @@ export default function Plan({
       hints[tool] ||
       (furniture[tool] ? 'Place ' + furniture[tool][0].toLowerCase() + ' in a room.' : '')
   const grid = z * 2 ** Math.round(Math.log2(24 / z))
+  const desired = (108 * factor(units)) / z
+  const power = 10 ** Math.floor(Math.log10(desired))
+  const ruler = power * (desired / power >= 5 ? 5 : desired / power >= 2 ? 2 : 1)
   return (
     <section
       className="sf-plan"
@@ -499,6 +600,21 @@ export default function Plan({
           interactive
           wall={wall}
         />
+        {prefs.below && below && (
+          <g
+            pointerEvents="none"
+            fill="none"
+            stroke="#996024"
+            strokeWidth={2 / z}
+            strokeDasharray={6 / z + ' ' + 4 / z}
+            opacity=".82"
+            aria-label="Floor below"
+          >
+            {below.rooms.map((r) => (
+              <polygon key={r.id} points={asString(r.points)} />
+            ))}
+          </g>
+        )}
         {guide && !ghost?.error && (
           <g pointerEvents="none" stroke="#0684c1" fill="white" strokeWidth={1.8 / z}>
             <polyline points={asString(guide)} fill="none" strokeDasharray={5 / z + ' ' + 4 / z} />
@@ -597,10 +713,33 @@ export default function Plan({
         />
         {menu === 'layers' && (
           <Menu close={() => setMenu('')} className="up">
+            <small>Drawing style</small>
+            {[
+              ['finishes', 'Floor finishes'],
+              ['zones', 'Room colours'],
+              ['outline', 'White plan'],
+            ].map(([key, title]) => (
+              <Choice
+                key={key}
+                active={prefs.style === key}
+                icon={SwatchBook}
+                onClick={() => changeStyle(key)}
+              >
+                {title}
+              </Choice>
+            ))}
+            <hr />
             {Object.keys(options)
               .filter((k) => k !== 'underlay' || floor.underlay)
+              .filter((k) => k !== 'below' || below?.rooms.length)
               .map((k) => (
-                <Choice key={k} onClick={() => setPrefs({ ...prefs, [k]: !prefs[k] })}>
+                <Choice
+                  key={k}
+                  onClick={() => {
+                    setPrefs({ ...prefs, [k]: !prefs[k] })
+                    if (k === 'below') setFocus(null)
+                  }}
+                >
                   {options[k]}
                   {prefs[k] && <Check size={16} />}
                 </Choice>
@@ -613,6 +752,18 @@ export default function Plan({
           active={snap}
           onClick={() => setSnap(!snap)}
         />
+        {below?.rooms.length > 0 && (
+          <Icon
+            icon={Layers}
+            title={'Show floor below · ' + below.name}
+            active={prefs.below}
+            aria-pressed={!!prefs.below}
+            onClick={() => {
+              setPrefs({ ...prefs, below: !prefs.below })
+              setFocus(null)
+            }}
+          />
+        )}
       </div>
       <div className="sf-zoom sf-float">
         <Icon icon={Minus} title="Zoom out" onClick={() => zoom(0.8)} />
@@ -622,6 +773,15 @@ export default function Plan({
         <Icon icon={Plus} title="Zoom in" onClick={() => zoom(1.25)} />
         <Icon icon={Maximize} title="Fit plan (0)" onClick={() => setFocus(null)} />
       </div>
+      {size.w > 620 && !short && floor.rooms.length > 0 && (
+        <div className="sf-scale-rule" aria-label="Plan scale">
+          <i style={{ width: (ruler * z) / factor(units) }} />
+          {Number(ruler.toPrecision(3))} {units}
+        </div>
+      )}
+      {m > 1.5 && size.w > 640 && !short && floor.rooms.length > 1 && (
+        <MiniPlan floor={floor} sel={selection} vb={vb} pan={(x, y) => setFocus({ x, y, z })} />
+      )}
       {ghost?.wall ? (
         <div className={'sf-guide sf-wall-readout' + (ghost.error ? ' invalid' : '')}>
           <b>

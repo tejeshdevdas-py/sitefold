@@ -1,5 +1,6 @@
 import { uid, pt, rect, clockwise, validPoly, overlaps, fitsOpening, inside } from './geometry.js'
 import { blankEstimate, sampleEstimate, validateEstimate } from './costing.js'
+import { finishes } from './finishes.js'
 
 export const types = {
   living: ['Living room', '#e1efdf'],
@@ -180,78 +181,102 @@ function array(a, limit) {
 }
 export function readProject(value) {
   const ids = new Set()
+  const p = {
+    ...newProject(str(value.name) || 'Imported project', str(value.address), str(value.client)),
+    estimate: validateEstimate(value.estimate),
+  }
+  const sources = array(value.floors, 50)
+  p.floors = sources.map((f) => readFloor(f, ids))
+  if (!p.floors.length) throw Error('No floors')
+  // A snapshot can reuse identifiers from its own layout, but must never
+  // shadow other storeys, retained field notes, or a different snapshot.
+  for (const [i, floor] of p.floors.entries()) {
+    const saved = sources[i].baseline
+    if (saved == null) continue
+    const local = new Set()
+    const { name, rooms, dimensions } = readFloor({ ...saved, id: floor.id }, local, true)
+    const own = new Set(floor.dimensions.map((d) => d.id))
+    for (const r of floor.rooms) {
+      own.add(r.id)
+      for (const a of [...r.items, ...r.openings]) own.add(a.id)
+    }
+    for (const id of local) {
+      if (id === floor.id) continue
+      if (ids.has(id) && !own.has(id)) throw Error('Conflicting snapshot identifier')
+      ids.add(id)
+    }
+    floor.baseline = { name, rooms, dimensions, created: number(saved.created, 0, 8640000000000000) }
+  }
+  return p
+}
+function readFloor(f, ids, snapshot = false) {
   function id(i) {
     if (typeof i !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(i) || ids.has(i))
       throw Error('Invalid identifier')
     ids.add(i)
     return i
   }
-  const p = {
-    ...newProject(str(value.name) || 'Imported project', str(value.address), str(value.client)),
-    estimate: validateEstimate(value.estimate),
+  const floor = {
+    id: id(f.id),
+    name: str(f.name),
+    rooms: [],
+    dimensions: array(f.dimensions, 500).map((l) => ({ id: id(l.id), a: point(l.a), b: point(l.b) })),
   }
-  p.floors = array(value.floors, 50).map((f) => {
-    const floor = {
-      id: id(f.id),
-      name: str(f.name),
-      rooms: [],
-      dimensions: array(f.dimensions, 500).map((l) => ({ id: id(l.id), a: point(l.a), b: point(l.b) })),
-    }
-    if (f.underlay) {
-      const u = f.underlay
-      floor.underlay = { ...point(u), src: image(u.src), w: number(u.w, 0.01), h: number(u.h, 0.01) }
-      if (u.hidden === true) floor.underlay.hidden = true
-    }
-    for (const v of array(f.rooms, 500)) {
-      const points = array(v.points, 200).map(point)
-      if (!validPoly(points) || floor.rooms.some((a) => overlaps(a.points, points)))
-        throw Error('Invalid room outline')
-      const r = room(Object.hasOwn(types, v.kind) ? v.kind : 'other', points, str(v.name))
-      r.id = id(v.id)
-      if (typeof v.color === 'string' && /^#[a-fA-F0-9]{6}$/.test(v.color)) r.color = v.color
-      r.height = number(v.height, 0.1, 100)
-      if (v.label && inside(point(v.label), points)) r.label = point(v.label)
-      r.items = array(v.items, 500).map((a) => {
-        if (typeof a.type !== 'string' || !Object.hasOwn(furniture, a.type))
-          throw Error('Invalid fixture')
-        return {
-          id: id(a.id),
-          type: a.type,
-          ...point(a),
-          w: number(a.w, 0.01),
-          d: number(a.d, 0.01),
-          angle: number(a.angle),
-        }
-      })
-      r.notes = array(v.notes, 300).map((a) => ({
+  if (f.underlay && !snapshot) {
+    const u = f.underlay
+    floor.underlay = { ...point(u), src: image(u.src), w: number(u.w, 0.01), h: number(u.h, 0.01) }
+    if (u.hidden === true) floor.underlay.hidden = true
+  }
+  for (const v of array(f.rooms, 500)) {
+    const points = array(v.points, 200).map(point)
+    if (!validPoly(points) || floor.rooms.some((a) => overlaps(a.points, points)))
+      throw Error('Invalid room outline')
+    const r = room(Object.hasOwn(types, v.kind) ? v.kind : 'other', points, str(v.name))
+    r.id = id(v.id)
+    if (typeof v.finish === 'string' && Object.hasOwn(finishes, v.finish)) r.finish = v.finish
+    if (typeof v.color === 'string' && /^#[a-fA-F0-9]{6}$/.test(v.color)) r.color = v.color
+    r.height = number(v.height, 0.1, 100)
+    if (v.label && inside(point(v.label), points)) r.label = point(v.label)
+    r.items = array(v.items, 500).map((a) => {
+      if (typeof a.type !== 'string' || !Object.hasOwn(furniture, a.type))
+        throw Error('Invalid fixture')
+      return {
         id: id(a.id),
+        type: a.type,
         ...point(a),
-        title: str(a.title),
-        text: str(a.text, 5000),
-        photo: a.photo ? image(a.photo) : '',
-        status: str(a.status, 24),
-      }))
-      floor.rooms.push(r)
-      for (const a of array(v.openings, 300)) {
-        const o = {
-          id: id(a.id),
-          type: a.type,
-          width: number(a.width, 0.15),
-          edge: number(a.edge, 0, points.length - 1),
-          t: number(a.t, 0, 1),
-          flip: !!a.flip,
-        }
-        if (
-          !Number.isInteger(o.edge) ||
-          !['door', 'window', 'passage'].includes(o.type) ||
-          !fitsOpening(r, o, floor.rooms)
-        )
-          throw Error('Invalid opening')
-        r.openings.push(o)
+        w: number(a.w, 0.01),
+        d: number(a.d, 0.01),
+        angle: number(a.angle),
       }
+    })
+    r.notes = snapshot
+      ? []
+      : array(v.notes, 300).map((a) => ({
+          id: id(a.id),
+          ...point(a),
+          title: str(a.title),
+          text: str(a.text, 5000),
+          photo: a.photo ? image(a.photo) : '',
+          status: str(a.status, 24),
+        }))
+    floor.rooms.push(r)
+    for (const a of array(v.openings, 300)) {
+      const o = {
+        id: id(a.id),
+        type: a.type,
+        width: number(a.width, 0.15),
+        edge: number(a.edge, 0, points.length - 1),
+        t: number(a.t, 0, 1),
+        flip: !!a.flip,
+      }
+      if (
+        !Number.isInteger(o.edge) ||
+        !['door', 'window', 'passage'].includes(o.type) ||
+        !fitsOpening(r, o, floor.rooms)
+      )
+        throw Error('Invalid opening')
+      r.openings.push(o)
     }
-    return floor
-  })
-  if (!p.floors.length) throw Error('No floors')
-  return p
+  }
+  return floor
 }

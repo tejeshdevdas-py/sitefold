@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { furnish, kit } from './furniture.js'
+import { roomFinish } from './finishes.js'
 
 function canvasTexture(size, paint) {
   const tile = document.createElement('canvas')
@@ -13,12 +14,36 @@ function canvasTexture(size, paint) {
   return texture
 }
 
-function flooring(tiled) {
+const finishes = {
+  oak: ['#977456', '#dcbb92'],
+  walnut: ['#533628', '#916343'],
+  ash: ['#af9f87', '#e4d7bf'],
+  stone: ['#a4a69e', '#d9d9d4', true],
+  slate: ['#37424a', '#68737b', true],
+  linen: ['#c5b9a5', '#ede5d7'],
+}
+
+export function surfaceFinish(room) {
+  const finish = roomFinish(room)
+  return Object.hasOwn(finishes, finish) ? finish : 'oak'
+}
+
+function flooring(finish) {
+  const [joint, color, tiled] = finishes[finish]
   const texture = canvasTexture(512, (ctx, size) => {
     let seed = 127
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-    ctx.fillStyle = tiled ? '#a4a69e' : '#977456'
+    ctx.fillStyle = joint
     ctx.fillRect(0, 0, size, size)
+    if (finish === 'linen') {
+      ctx.fillStyle = color
+      for (let y = 0; y < size; y += 2)
+        for (let x = 0; x < size; x += 2) {
+          ctx.globalAlpha = 0.16 + random() * 0.64
+          ctx.fillRect(x, y, 1.65, 1.8)
+        }
+      return
+    }
     const n = tiled ? 4 : 12
     const width = tiled ? size / n : size / 2
     const height = size / n
@@ -27,7 +52,7 @@ function flooring(tiled) {
       for (let j = -1; j < size / width; j++) {
         const x = offset + j * width
         const y = i * height
-        ctx.fillStyle = tiled ? '#d9d9d4' : '#dcbb92'
+        ctx.fillStyle = color
         ctx.fillRect(x, y, width - 1.1, height - 1.1)
         ctx.fillStyle = 'rgba(255,255,255,' + random() * 0.26 + ')'
         ctx.fillRect(x, y, width - 1.1, height - 1.1)
@@ -108,13 +133,15 @@ function buildWalls(walls, cutaway) {
   return root
 }
 
-export function buildWorld(rooms, walls, extent) {
+// A scene shares light, textures and materials across storeys. Only the
+// finishes used by the visible project need a canvas texture.
+export function createSite(extent, height = 0) {
   const scene = new T.Scene()
   const { cx, cy, w, d } = extent
-  const diameter = Math.max(4, Math.hypot(w, d))
+  const diameter = Math.max(4, Math.hypot(w, d, height))
   const sun = new T.DirectionalLight('#fff0d9', 2.25)
-  sun.position.set(cx - diameter * 0.43, diameter, cy + diameter * 0.52)
-  sun.target.position.set(cx, 0, cy)
+  sun.position.set(cx - diameter * 0.43, diameter + height / 2, cy + diameter * 0.52)
+  sun.target.position.set(cx, height / 2, cy)
   sun.castShadow = true
   const radius = diameter * 0.68 + 1
   Object.assign(sun.shadow.camera, {
@@ -142,8 +169,24 @@ export function buildWorld(rooms, walls, extent) {
   ground.position.set(cx, -0.141, cy)
   ground.receiveShadow = true
   scene.add(ground)
-  const wood = flooring(false)
-  const tile = flooring(true)
+  const textures = new Map(),
+    materials = new Map()
+  function surface(room) {
+    const finish = surfaceFinish(room)
+    const tint = Object.hasOwn(finishes, room.finish) ? '#ffffff' : room.color || '#ffffff'
+    const key = finish + tint
+    if (!textures.has(finish)) textures.set(finish, flooring(finish))
+    if (!materials.has(key))
+      materials.set(
+        key,
+        new T.MeshStandardMaterial({
+          map: textures.get(finish),
+          color: new T.Color(tint).lerp(new T.Color('#ffffff'), finishes[finish][2] ? 0.38 : 0.74),
+          roughness: finish === 'linen' ? 1 : 0.89,
+        }),
+      )
+    return materials.get(key)
+  }
   const occlusion = canvasTexture(128, (ctx) => {
     const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
     gradient.addColorStop(0, '#26160d66')
@@ -153,31 +196,45 @@ export function buildWorld(rooms, walls, extent) {
     ctx.fillRect(0, 0, 128, 128)
   })
   const contact = new T.MeshBasicMaterial({ map: occlusion, transparent: true, depthWrite: false })
+  const ceiling = new T.MeshStandardMaterial({ color: '#fffffc', side: T.BackSide })
+  const slab = new T.MeshStandardMaterial({ color: '#ae9d88' })
+  return {
+    scene,
+    ground,
+    surface,
+    contact,
+    ceiling,
+    slab,
+    dispose() {
+      const resources = new Set([...textures.values(), occlusion, sun.shadow, contact, ceiling, slab])
+      scene.traverse((node) => {
+        if (node.geometry) resources.add(node.geometry)
+        if (node.material) resources.add(node.material)
+      })
+      resources.forEach((resource) => resource.dispose())
+    },
+  }
+}
+
+export function buildStorey(rooms, walls, site, includeCeilings = true) {
+  const group = new T.Group()
   const shadows = []
   const slabs = []
-  const ceiling = new T.MeshStandardMaterial({ color: '#fffffc', side: T.BackSide })
   const ceilings = new T.Group()
   const furniture = kit()
   for (const room of rooms) {
     const shape = new T.Shape(room.points.map((p) => new T.Vector2(p.x, -p.y)))
     const surface = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2)
-    const isTile = ['bathroom', 'kitchen', 'laundry', 'balcony'].includes(room.kind)
-    const tint = new T.Color(room.color || '#ffffff').lerp(new T.Color('#ffffff'), isTile ? 0.38 : 0.74)
-    const material = new T.MeshStandardMaterial({
-      map: isTile ? tile : wood,
-      color: tint,
-      roughness: 0.89,
-    })
-    const floor = new T.Mesh(surface, material)
+    const floor = new T.Mesh(surface, site.surface(room))
     floor.receiveShadow = true
     slabs.push(
       new T.ExtrudeGeometry(shape, { depth: 0.135, bevelEnabled: false })
         .rotateX(-Math.PI / 2)
         .translate(0, -0.137, 0),
     )
-    scene.add(floor)
-    if (room.kind !== 'balcony') {
-      const roof = new T.Mesh(surface, ceiling)
+    group.add(floor)
+    if (includeCeilings && room.kind !== 'balcony') {
+      const roof = new T.Mesh(surface, site.ceiling)
       roof.position.y = room.height
       ceilings.add(roof)
     }
@@ -192,31 +249,34 @@ export function buildWorld(rooms, walls, extent) {
       )
     }
   }
-  const base = new T.Mesh(mergeGeometries(slabs), new T.MeshStandardMaterial({ color: '#ae9d88' }))
+  const base = new T.Mesh(mergeGeometries(slabs), site.slab)
   base.castShadow = true
-  scene.add(base)
-  if (shadows.length) scene.add(new T.Mesh(mergeGeometries(shadows), contact))
+  base.name = 'slab'
+  group.add(base)
+  if (shadows.length) group.add(new T.Mesh(mergeGeometries(shadows), site.contact))
   const items = furniture.finish()
-  if (items) scene.add(items)
+  if (items) group.add(items)
   const low = buildWalls(walls, true)
   const high = buildWalls(walls, false)
-  scene.add(low, high, ceilings)
+  low.name = 'cutaway'
+  high.name = 'full'
+  ceilings.name = 'ceilings'
+  group.add(low, high, ceilings)
+  return group
+}
 
+export function buildWorld(rooms, walls, extent) {
+  const site = createSite(extent)
+  const group = buildStorey(rooms, walls, site)
+  site.scene.add(group)
   return {
-    scene,
+    scene: site.scene,
     show(walk, fullHeight) {
-      low.visible = !walk && !fullHeight
-      high.visible = !low.visible
-      ceilings.visible = walk
-      ground.visible = !walk
+      group.getObjectByName('cutaway').visible = !walk && !fullHeight
+      group.getObjectByName('full').visible = walk || fullHeight
+      group.getObjectByName('ceilings').visible = walk
+      site.ground.visible = !walk
     },
-    dispose() {
-      const resources = new Set([wood, tile, occlusion, sun.shadow])
-      scene.traverse((node) => {
-        if (node.geometry) resources.add(node.geometry)
-        if (node.material) resources.add(node.material)
-      })
-      resources.forEach((resource) => resource.dispose())
-    },
+    dispose: site.dispose,
   }
 }

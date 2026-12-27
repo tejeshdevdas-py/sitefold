@@ -11,6 +11,10 @@ import {
   Trees,
   Square,
   Layers,
+  ArrowUp,
+  ArrowDown,
+  Move,
+  ListChecks,
   ChevronDown,
   Plus,
   Pencil,
@@ -20,7 +24,7 @@ import {
   RotateCw,
   Copy,
   Camera,
-  CircleHelp,
+  Focus,
   Ruler,
 } from 'lucide-react'
 import { Icon, Menu, Choice, Field } from './ui.jsx'
@@ -28,6 +32,7 @@ import { types, furniture } from './model.js'
 import { area, areaText, bounds, wallArea, lengthText, perimeter, dist } from './geometry.js'
 import { scaleRoom, replace } from './operations.js'
 import { WallEditor, WallPicker } from './WallEditor.jsx'
+import { FinishPicker } from './Surfaces.jsx'
 const icons = {
   living: Sofa,
   kitchen: CookingPot,
@@ -40,7 +45,7 @@ const icons = {
   balcony: Trees,
   other: Square,
 }
-export function FloorMenu({ project, floor, switchFloor, open, removeFloor }) {
+export function FloorMenu({ project, floor, switchFloor, open, removeFloor, placeFloor }) {
   const [shown, show] = useState(false)
   const call = (f) => () => {
     show(false)
@@ -72,6 +77,40 @@ export function FloorMenu({ project, floor, switchFloor, open, removeFloor }) {
           <Choice icon={Pencil} onClick={call(() => open('renameFloor'))}>
             Rename floor
           </Choice>
+          <Choice
+            icon={Copy}
+            disabled={project.floors.length >= 50}
+            onClick={call(() => open('copyFloor'))}
+          >
+            Duplicate floor
+          </Choice>
+          {project.floors.length > 1 && (
+            <>
+              <Choice
+                icon={Move}
+                disabled={
+                  !floor.rooms.length || !project.floors.some((f) => f !== floor && f.rooms.length)
+                }
+                onClick={call(() => open('align'))}
+              >
+                Align floors
+              </Choice>
+              <Choice
+                icon={ArrowUp}
+                disabled={floor === project.floors.at(-1)}
+                onClick={call(() => placeFloor(1))}
+              >
+                Move up one level
+              </Choice>
+              <Choice
+                icon={ArrowDown}
+                disabled={floor === project.floors[0]}
+                onClick={call(() => placeFloor(-1))}
+              >
+                Move down one level
+              </Choice>
+            </>
+          )}
           {project.floors.length > 1 && (
             <Choice icon={Trash2} danger onClick={call(removeFloor)}>
               Delete floor
@@ -85,6 +124,7 @@ export function FloorMenu({ project, floor, switchFloor, open, removeFloor }) {
 export function Sidebar(props) {
   const {
     floor,
+    focusRoom,
     units,
     setUnits,
     open,
@@ -168,9 +208,9 @@ export function Sidebar(props) {
               Scan or trace plan
             </button>
             <div>
-              <button className="sf-link" onClick={() => open('help')}>
-                <CircleHelp size={16} />
-                Help
+              <button className="sf-link sf-review-link" onClick={() => open('review')}>
+                <ListChecks size={17} />
+                Plan review
               </button>
               <div className="sf-units">
                 {['m', 'ft'].map((u) => (
@@ -188,17 +228,20 @@ export function Sidebar(props) {
             <ArrowLeft size={16} />
             {sub ? r.name : 'All rooms'}
           </button>
-          <h2>
-            {item
-              ? furniture[item.type][0]
-              : o
-                ? o.type
-                : dim
-                  ? 'Measurement'
-                  : wall
-                    ? 'Move wall'
-                    : 'Room details'}
-          </h2>
+          <div className="sf-detail-heading">
+            <h2>
+              {item
+                ? furniture[item.type][0]
+                : o
+                  ? o.type
+                  : dim
+                    ? 'Measurement'
+                    : wall
+                      ? 'Move wall'
+                      : 'Room details'}
+            </h2>
+            {r && <Icon icon={Focus} title="Focus on room" onClick={() => focusRoom(r.id)} />}
+          </div>
           {wall ? (
             <WallEditor
               key={sel.wall}
@@ -294,6 +337,7 @@ export function Sidebar(props) {
                 onChange={(height) => change({ height })}
               />
               <WallPicker room={r} units={units} select={select} />
+              <FinishPicker room={r} change={change} />
               <div className="sf-insights">
                 {[
                   ['Floor', areaText(area(r.points), units)],

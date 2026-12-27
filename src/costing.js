@@ -1,4 +1,5 @@
 import { area, commonLength, edges, openingLine, perimeter, uid, wallArea } from './geometry.js'
+import { finishes, roomFinish } from './finishes.js'
 
 // A doorway drawn in either adjoining room interrupts the baseboard on both sides.
 function sharedOpenings(room, floor, include) {
@@ -162,7 +163,7 @@ export function validateEstimate(input) {
         id,
         title: text(raw.title, 120).trim() || 'Untitled item',
         rule: raw.rule,
-        scope: scope === 'all' || /^(room|floor):.+/.test(scope) ? scope : 'missing',
+        scope: scope === 'all' || /^(room|floor|finish):.+/.test(scope) ? scope : 'missing',
         unit: options.includes(raw.unit) ? raw.unit : options[0],
         waste: rounded(bounded(raw.waste, 100), 100),
         quantity: rounded(bounded(raw.quantity, 1e7), 100),
@@ -182,6 +183,10 @@ const factor = { ft: 1 / 0.3048, 'ft²': 1 / 0.3048 ** 2, 'ft³': 1 / 0.3048 ** 
 export function takeoff(floors) {
   const all = []
   const scopes = new Map([['all', { name: 'Entire project', entries: all }]])
+  // Keep a valid zero quantity when the last room with a finish is changed.
+  for (const [key, finish] of Object.entries(finishes)) {
+    scopes.set('finish:' + key, { name: finish.name + ' · All floors', entries: [] })
+  }
   for (const floor of floors) {
     const entries = []
     const floorName = floor.name || 'Unnamed floor'
@@ -190,6 +195,7 @@ export function takeoff(floors) {
       const entry = { floor, room, measured: new Map() }
       const name = floorName + ' / ' + (room.name || 'Unnamed room')
       scopes.set('room:' + room.id, { name, entries: [entry], singleRoom: true })
+      scopes.get('finish:' + roomFinish(room))?.entries.push(entry)
       entries.push(entry)
       all.push(entry)
     }

@@ -1,4 +1,6 @@
-import { memo, useMemo } from 'react'
+import { memo, useMemo, useId } from 'react'
+import { SurfaceDefs } from './Surfaces.jsx'
+import { roomFinish } from './finishes.js'
 import { Furniture } from './Furniture.jsx'
 import { area, areaText, bounds, center, dist, lengthText, openingLine } from './geometry.js'
 
@@ -47,19 +49,40 @@ function Opening({ room, o, active }) {
     </g>
   )
 }
-const RoomLayer = memo(function RoomLayer({ r, active }) {
+const RoomLayer = memo(function RoomLayer({ r, active, style, prefix }) {
+  const fill =
+    style === 'finishes'
+      ? 'url(#' + prefix + roomFinish(r) + ')'
+      : style === 'outline'
+        ? '#fff'
+        : r.color
   return (
     <g data-room={r.id}>
-      <polygon points={asString(r.points)} fill={r.color} className="sf-polygon" />
+      <polygon points={asString(r.points)} fill={fill} className="sf-polygon" />
       {active && <polygon points={asString(r.points)} fill="#06997812" />}
     </g>
   )
 })
-const Contents = memo(function Contents({ r, selected }) {
+const Contents = memo(function Contents({ r, selected, shadows }) {
   return (
     <g data-room={r.id}>
       {r.items.map((a) => (
         <g key={a.id} data-item={a.id}>
+          {shadows && !['rug', 'plant', 'dining'].includes(a.type) && (
+            <rect
+              x={-a.w / 2}
+              y={-a.d / 2}
+              width={a.w}
+              height={a.d}
+              rx=".07"
+              fill="#36270f"
+              opacity=".12"
+              pointerEvents="none"
+              transform={
+                'translate(' + (a.x + 0.035) + ' ' + (a.y + 0.048) + ') rotate(' + a.angle + ')'
+              }
+            />
+          )}
           <Furniture data={a} selected={a.id === selected} />
         </g>
       ))}
@@ -104,15 +127,19 @@ const WallTargets = memo(function WallTargets({ r, active, linked }) {
 const Openings = memo(function Openings({ r, selected }) {
   return r.openings.map((o) => <Opening key={o.id} room={r} o={o} active={selected === o.id} />)
 })
-const RoomLabel = memo(function RoomLabel({ r, unit, scale }) {
+const RoomLabel = memo(function RoomLabel({ r, unit, scale, knockout }) {
   const { x, y } = labelCenter(r),
-    max = Math.min(0.29, Math.max(0.198, 14.4 / scale))
+    max = Math.min(0.445, Math.max(0.198, (scale < 40 ? 10 : 14.4) / scale))
   const font = Math.min(max, Math.max(0.13, (bounds(r.points).w - 0.2) / (0.58 * r.name.length)))
   return (
     <g
       textAnchor="middle"
       data-room={r.id}
       data-label="true"
+      stroke={knockout ? '#ffffffb5' : undefined}
+      strokeWidth={knockout ? font * 0.18 : undefined}
+      strokeLinejoin="round"
+      paintOrder="stroke"
       fill="#26353b"
       transform={'translate(' + x + ' ' + y + ')'}
     >
@@ -129,7 +156,7 @@ export function LineMeasure({ a, b, unit, scale, external = false, active = fals
   const len = dist(a, b)
   if (len < 0.01) return null
   let deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
-  const k = Math.max(0.6, Math.min(1.7, 66 / scale)),
+  const k = Math.max(0.6, Math.min(2.4, 66 / scale)),
     font = Math.min(0.18 * k, len / 4.5)
   const c = active ? '#007965' : external ? '#737f85' : '#006e5c'
   return (
@@ -229,6 +256,8 @@ export const Drawing = memo(function Drawing({
 }) {
   const rooms = floor.rooms,
     u = floor.underlay
+  const prefix = 'sf-finish-' + useId().replace(/[^a-zA-Z0-9_-]/g, '') + '-'
+  const style = prefs.style
   const data = useMemo(() => rooms.flatMap((r) => r.points), [rooms])
   const active = rooms.find((r) => r.id === sel.room)
   const linked = useMemo(
@@ -237,6 +266,7 @@ export const Drawing = memo(function Drawing({
   )
   return (
     <>
+      {style === 'finishes' && <SurfaceDefs prefix={prefix} />}
       {u && prefs.underlay && (
         <image
           href={u.src}
@@ -250,11 +280,18 @@ export const Drawing = memo(function Drawing({
       )}
       <g opacity={u && prefs.underlay ? 0.62 : 1}>
         {rooms.map((r) => (
-          <RoomLayer key={r.id} r={r} active={active === r} />
+          <RoomLayer key={r.id} r={r} active={active === r} style={style} prefix={prefix} />
         ))}
       </g>
       {prefs.furniture &&
-        rooms.map((r) => <Contents key={r.id} r={r} selected={active === r ? sel.item : null} />)}
+        rooms.map((r) => (
+          <Contents
+            key={r.id}
+            r={r}
+            shadows={style === 'finishes'}
+            selected={active === r ? sel.item : null}
+          />
+        ))}
       {rooms.map((r) => (
         <Walls key={r.id} r={r} />
       ))}
@@ -266,7 +303,10 @@ export const Drawing = memo(function Drawing({
       {rooms.map((r) => (
         <Openings key={r.id} r={r} selected={active === r ? sel.opening : null} />
       ))}
-      {prefs.labels && rooms.map((r) => <RoomLabel key={r.id} r={r} unit={unit} scale={scale} />)}
+      {prefs.labels &&
+        rooms.map((r) => (
+          <RoomLabel key={r.id} r={r} unit={unit} scale={scale} knockout={style === 'finishes'} />
+        ))}
       {prefs.dimensions && rooms.length > 0 && <Outline data={data} unit={unit} scale={scale} />}
       {floor.dimensions.map((l) => (
         <g key={l.id} data-dim={l.id}>

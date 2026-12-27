@@ -4,7 +4,12 @@ const pages = APP_ASSETS
 const urls = new Set(pages.map((path) => new URL(path, self.registration.scope).href))
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(key).then((cache) => cache.addAll(pages)))
+  // The HTML and entry filenames stay stable across releases. Revalidate
+  // them when installing a new build so they import the matching chunks.
+  const requests = pages.map((path) => new Request(new URL(path, self.registration.scope), {
+    cache: 'reload',
+  }))
+  event.waitUntil(caches.open(key).then((cache) => cache.addAll(requests)))
 })
 
 self.addEventListener('activate', (event) => {

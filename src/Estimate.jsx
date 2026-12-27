@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { finishes } from './finishes.js'
 import {
   ArrowDownToLine,
   Box,
@@ -220,6 +221,13 @@ function LineEditor({
                 </option>
               )}
               <option value="all">Entire project</option>
+              <optgroup label="Rooms by floor finish">
+                {Object.entries(finishes).map(([key, f]) => (
+                  <option value={'finish:' + key} key={key}>
+                    {f.name} · All floors
+                  </option>
+                ))}
+              </optgroup>
               {floors.map((floor) => (
                 <optgroup key={floor.id} label={floor.name || 'Unnamed floor'}>
                   <option value={'floor:' + floor.id}>All of {floor.name || 'Unnamed floor'}</option>
@@ -536,6 +544,28 @@ export default function Estimate({ project, units, update }) {
     [estimate.currency],
   )
   const patch = (fields) => update({ estimate: { ...estimate, ...fields } })
+  const surfaces = useMemo(
+    () =>
+      Object.entries(finishes)
+        .map(([key, finish]) => {
+          const scope = 'finish:' + key,
+            unit = units + '²'
+          return { ...finish, key, scope, unit, area: measure({ rule: 'floor', scope, unit }).base }
+        })
+        .filter((s) => s.area > 0)
+        .sort((a, b) => b.area - a.area),
+    [measure, units],
+  )
+  const surfaceLine = (scope) => estimate.items.find((i) => i.scope === scope && i.rule === 'floor')
+  const priceFinish = (s) => {
+    const prior = surfaceLine(s.scope)
+    if (prior) setEditor({ item: prior, adding: false })
+    else
+      setEditor({
+        item: { ...newLine(templates[0], units), scope: s.scope, title: s.name + ' flooring' },
+        adding: true,
+      })
+  }
   const close = () => setEditor(null)
   const canExport = !!costs.items.length && !costs.missing
   const save = (item) => {
@@ -790,6 +820,31 @@ export default function Estimate({ project, units, update }) {
                 <strong>{money(costs.total)}</strong>
               </div>
             </section>
+            {surfaces.length > 0 && (
+              <section className="sf-est-panel sf-est-pad sf-schedule">
+                <h2>Floor finishes</h2>
+                <p>Measured across all floors. Choose a finish to price its area or edit its rate.</p>
+                {surfaces.map((s) => (
+                  <button
+                    key={s.key}
+                    type="button"
+                    onClick={() => priceFinish(s)}
+                    disabled={!surfaceLine(s.scope) && estimate.items.length >= 500}
+                    aria-label={(surfaceLine(s.scope) ? 'Edit ' : 'Price ') + s.name + ' flooring'}
+                  >
+                    <i
+                      className={'sf-swatch ' + s.style}
+                      style={{ '--base': s.color, '--seam': s.line }}
+                    />
+                    <span>{s.name}</span>
+                    <b>
+                      {s.area.toFixed(2)} {s.unit}
+                    </b>
+                    {surfaceLine(s.scope) ? <Pencil size={14} /> : <Plus size={15} />}
+                  </button>
+                ))}
+              </section>
+            )}
             <section className="sf-est-panel sf-est-details sf-est-pad">
               <h2>Estimate details</h2>
               <label>

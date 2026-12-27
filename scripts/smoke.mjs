@@ -82,7 +82,7 @@ async function check(width, height) {
   const png = await send('Ground floor · PNG')
   assert.equal(png.readUInt32BE(16), 3000)
   await pick('Site report · PDF')
-  assert.equal(await p.locator('.sf-report tbody tr').count(), 7)
+  assert.equal(await p.locator('.sf-report tbody tr').count(), 11)
   if (!mobile) {
     const pdf = await p.pdf({ format: 'A4', printBackground: true })
     assert.equal(pdf.toString('ascii', 0, 4), '%PDF')

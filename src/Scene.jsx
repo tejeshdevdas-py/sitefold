@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   Box,
+  Building2,
   Camera,
   Footprints,
   Layers,
@@ -16,33 +17,25 @@ import { areaText, area } from './geometry.js'
 import { Furniture } from './Furniture.jsx'
 import { bounds, wallSegments } from './sceneGeometry.js'
 import { mountScene } from './sceneControls.js'
+import { finishes } from './finishes.js'
 import './scene.css'
 
+const Building = lazy(() => import('./Building.jsx'))
 const pair = (p) => [p.x, p.y].join(',')
 const polygon = (points) => points.map(pair).join(' ')
 
-function Isometric({ rooms, walls, full }) {
-  const project = (p, z = 0) => ({ x: 0.88 * p.x - 0.475 * p.y, y: 0.32 * p.x + 0.6 * p.y - z * 0.74 })
-  const { x, y, w, d } = bounds(
-    rooms.flatMap((room) =>
-      room.points.flatMap((p) => [project(p), project(p, full ? room.height : 1.08)]),
-    ),
-  )
+const project = (p, z = 0) => ({ x: 0.88 * p.x - 0.475 * p.y, y: 0.32 * p.x + 0.6 * p.y - z * 0.74 })
+function IsoFloor({ rooms, walls, full }) {
   const sorted = walls
     .slice()
     .sort((a, b) => project(a.a).y + project(a.b).y - project(b.a).y - project(b.b).y)
   return (
-    <svg
-      className="sf-scene-iso"
-      role="img"
-      aria-label="Isometric view of rooms and openings"
-      viewBox={[x - 1, y - 1, w + 2, d + 2].join(' ')}
-    >
+    <>
       {rooms.map((room) => (
         <polygon
           key={room.id}
           points={polygon(room.points.map((p) => project(p)))}
-          fill={room.color || '#eadac7'}
+          fill={finishes[room.finish]?.color || room.color || '#eadac7'}
           stroke="#6b847e"
           strokeWidth=".025"
         />
@@ -62,7 +55,42 @@ function Isometric({ rooms, walls, full }) {
           />
         )
       })}
+    </>
+  )
+}
+
+function Isometric({ rooms, walls, full }) {
+  const { x, y, w, d } = bounds(
+    rooms.flatMap((r) => r.points.flatMap((p) => [project(p), project(p, full ? r.height : 1.08)])),
+  )
+  return (
+    <svg
+      className="sf-scene-iso"
+      role="img"
+      aria-label="Isometric view of rooms and openings"
+      viewBox={[x - 1, y - 1, w + 2, d + 2].join(' ')}
+    >
+      <IsoFloor rooms={rooms} walls={walls} full={full} />
     </svg>
+  )
+}
+
+function ModeTabs({ mode, change, fallback }) {
+  return (
+    <div className="sf-scene-tabs" role="group" aria-label="3D view">
+      {[
+        [Box, 'Dollhouse'],
+        [Building2, 'Building'],
+        [Footprints, 'Walk'],
+      ].map(
+        ([Icon, name]) =>
+          (!fallback || name !== 'Walk') && (
+            <button type="button" key={name} aria-pressed={mode === name} onClick={() => change(name)}>
+              <Icon size={16} /> {name}
+            </button>
+          ),
+      )}
+    </div>
   )
 }
 
@@ -98,11 +126,11 @@ function ArrowPad({ viewer }) {
   )
 }
 
-function Viewer({ rooms, units, onClose }) {
+function Viewer({ rooms, units, onClose, mode, change }) {
   const canvas = useRef(null)
   const viewer = useRef(null)
   const marker = useRef(null)
-  const [walk, setWalk] = useState(false)
+  const walk = mode === 'Walk'
   const [full, setFull] = useState(false)
   const [fallback, setFallback] = useState(false)
   const [snapshotError, setSnapshotError] = useState(false)
@@ -114,7 +142,7 @@ function Viewer({ rooms, units, onClose }) {
     if (fallback) return
     const surface = canvas.current
     const usePreview = () => {
-      setWalk(false)
+      change('Dollhouse')
       setFallback(true)
     }
     let handle
@@ -150,7 +178,7 @@ function Viewer({ rooms, units, onClose }) {
     const room = viewer.current?.roomAt(event.clientX, event.clientY)
     if (room) {
       setRoomId(room.id)
-      setWalk(true)
+      change('Walk')
     }
   }
   async function saveSnapshot() {
@@ -187,16 +215,7 @@ function Viewer({ rooms, units, onClose }) {
         <button type="button" aria-label="2D plan" title="Back to 2D plan" onClick={onClose}>
           <ArrowLeft size={16} /> <span>2D plan</span>
         </button>
-        {!fallback && (
-          <div className="sf-scene-tabs" role="group" aria-label="3D view">
-            <button type="button" aria-pressed={!walk} onClick={() => setWalk(false)}>
-              <Box size={16} /> Dollhouse
-            </button>
-            <button type="button" aria-pressed={walk} onClick={() => setWalk(true)}>
-              <Footprints size={16} /> Walk
-            </button>
-          </div>
-        )}
+        <ModeTabs mode={mode} change={change} fallback={fallback} />
         {!walk ? (
           <button
             type="button"
@@ -314,8 +333,11 @@ function Viewer({ rooms, units, onClose }) {
   )
 }
 
-export default function Scene({ floor, units, onClose }) {
-  if (!floor.rooms.length)
+export default function Scene({ floor, units, onClose, project, onFloor }) {
+  const [mode, change] = useState(floor.rooms.length ? 'Dollhouse' : 'Building')
+  const floors = useMemo(() => project?.floors ?? [floor], [project?.floors, floor])
+  const selected = floor.rooms.length ? floor : floors.find((f) => f.rooms.length)
+  if (!selected)
     return (
       <div className="sf-scene sf-scene-empty">
         <Box size={36} />
@@ -325,5 +347,43 @@ export default function Scene({ floor, units, onClose }) {
         </button>
       </div>
     )
-  return <Viewer key={floor.id} rooms={floor.rooms} units={units} onClose={onClose} />
+  if (mode === 'Building' || !floor.rooms.length)
+    return (
+      <Suspense
+        fallback={
+          <div className="sf-none" role="status">
+            Preparing building…
+          </div>
+        }
+      >
+        <Building
+          floors={floors}
+          floor={selected}
+          units={units}
+          onFloor={onFloor}
+          onClose={onClose}
+          IsoFloor={IsoFloor}
+          tabs={(fallback) => (
+            <ModeTabs
+              mode="Building"
+              fallback={fallback}
+              change={(next) => {
+                if (floor !== selected) onFloor?.(selected.id)
+                change(next)
+              }}
+            />
+          )}
+        />
+      </Suspense>
+    )
+  return (
+    <Viewer
+      key={floor.id}
+      rooms={floor.rooms}
+      units={units}
+      onClose={onClose}
+      mode={mode}
+      change={change}
+    />
+  )
 }

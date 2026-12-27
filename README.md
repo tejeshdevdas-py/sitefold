@@ -1,10 +1,36 @@
 # Sitefold
 
-Turn a drawing into an editable floor plan, walk through it in 3D, attach site photos and price the work. Sitefold runs locally in a browser. It includes a furnished example and works without an account or API keys.
+Turn a drawing into an editable building, compare renovations and price changes from measured quantities. Sitefold runs locally in a browser. It includes a furnished two-storey example and works without an account or API keys.
 
 **[Open Sitefold](https://tejeshdevdas-py.github.io/sitefold/)** · [Download the standalone app](https://github.com/tejeshdevdas-py/sitefold/releases/latest/download/Sitefold.html) · [Source releases](https://github.com/tejeshdevdas-py/sitefold/releases) · [Improvement log](docs/iterations.md) · [MIT license](LICENSE)
 
-![Sitefold showing an editable seven-room floor plan](docs/floor-plan.png)
+![Two furnished storeys with an adjustable gap and separate floor labels](docs/building.png)
+
+## Explore a building
+
+Open **3D view → Building** to orbit the whole model. Switch between **Stacked** and **Exploded**, drag the gap slider or isolate a floor. The display gap has no effect on measurements or exported elevations. The camera button saves a PNG.
+
+The sample has 11 rooms on two floors. If you already have a project open, choose **Open example copy** from the project menu to try the latest example without changing your work. Use Ctrl/⌘ K to find a room, floor or tool.
+
+The floor menu lets you duplicate a layout with or without furniture, reorder storeys and align an imported floor to another one. **Align floors** uses a common bounding-box anchor or a typed horizontal and vertical offset. The overlay in **View options → Floor below** helps check the fit. Duplicate floors start without notes, photos, reference drawings or saved comparisons.
+
+## Compare a renovation
+
+Open **Compare** on the sample ground floor. Move the divider across the kitchen and living room, switch to **Changes** to see edited walls and openings, or view the two layouts side by side. Expand the project estimate to inspect quantity and price differences.
+
+![A draggable divider compares the original layout with the current renovation](docs/compare.png)
+
+For your own project, save a named baseline before editing. Each floor has one baseline. It keeps room geometry, names, openings, furniture, finishes and dimensions. Restore keeps live notes and photos and blocks the operation if any note would be outside its original room. Save, replace, clear and restore all support Undo.
+
+Both layouts use the current rates, waste, box coverage and taxes. Only the selected floor changes in the comparison. When a priced room or floor is missing on either side, the comparison identifies the missing scope and withholds totals. Rates are illustrative in the example.
+
+## Check a layout
+
+**Plan review** flags door swings, furniture placement, wall alignment, opening junctions and rooms without a connection. Filter by floor or category and jump to a finding. Try the sample’s bathroom door, which swings into the sink. These checks use the drawn geometry. They check each floor separately and do not assess stairs or building-code compliance.
+
+![An editable floor plan with six available floor finishes](docs/floor-plan.png)
+
+Choose a room to change its floor finish. The 2D plan and 3D model use the same selection. In **Estimate → Floor finishes**, choose a material to price the combined area of all rooms using that finish. The schedule shows measured areas before waste. Each linked line recalculates after a room changes material. Other lines keep their existing scope, so check for overlapping charges when adding rates.
 
 ## Scan a drawing
 
@@ -39,9 +65,10 @@ Use **Export → Project backup** or Ctrl/⌘ S regularly. The `.sitefold` file 
 | --- | --- |
 | Editable project | Export → Project backup |
 | 2D floor plan | Export → SVG, PNG or printable floor plans |
+| Textured drawing | Export → Finish plan · SVG |
 | Layered 2D CAD drawing | Export → Current floor · DXF |
 | Multi-storey room volumes | Export → All spaces · IFC |
-| 3D snapshot | Camera in the dollhouse or walkthrough |
+| 3D snapshot | Camera in the dollhouse, building or walkthrough |
 | Inspection notes and measurements | Export → Site report → Print / PDF |
 | Cost estimate | Estimate → Export CSV or Print / PDF |
 
@@ -56,6 +83,7 @@ DXF uses millimetres for geometry, with labels in your selected units. It includ
 - Coordinates use metres internally. The alternate ruler displays decimal feet. Each quote line keeps its own billing unit. Currency selection changes the denomination without performing an exchange.
 - Measurements come from supplied dimensions or a calibrated drawing. Sitefold includes no LiDAR room scan, automatic survey from an ordinary room photo, Bluetooth meter connection or cloud sync.
 - Room polygons define the area. Wall thickness in the drawing is a visual aid. Changing room width or depth scales one outline. Use the wall tool for coordinated changes to adjacent rooms.
+- The 3D building uses the same floor order and estimated storey heights as IFC. Walking stays on one storey. You can choose a different storey to explore it.
 - A door placed once on a shared wall affects the finish area on both sides. Wall paint estimates deduct 2.1 m high doors and passages and 1.2 m high windows, capped at ceiling height. Room heights are editable.
 - The example rates are illustrative. Verify measurements, quantities, prices and tax settings before ordering. Use the plans for planning and communication.
 - The walkthrough requires WebGL 2. A furnished isometric view is available if WebGL fails. Camera availability depends on the device, browser and permissions. Image import also works without camera access.

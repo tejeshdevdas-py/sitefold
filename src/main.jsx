@@ -3,6 +3,10 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   Box,
   DraftingCompass,
+  Columns2,
+  ListChecks,
+  Search,
+  House,
   Building2,
   ChevronDown,
   SquareDashed,
@@ -28,7 +32,8 @@ import {
   Pencil,
 } from 'lucide-react'
 import { uid, rect, areaText, area, validPoly, factor, move } from './geometry.js'
-import { types, sample, newProject, newFloor, room, readProject } from './model.js'
+import { types, newProject, newFloor, room, readProject } from './model.js'
+import { copyFloor, exampleProject, reorderFloor, restoreLayout, snapshot } from './renovation.js'
 import { replace, roomError, attach } from './operations.js'
 import { furnishRooms } from './layout.js'
 import { projects, persist, download, fetchProject } from './storage.js'
@@ -37,14 +42,20 @@ import { Sidebar } from './Sidebar.jsx'
 import { Notes, Report, Plate, exportGraphic, NoteEditor } from './Reports.jsx'
 import Plan from './Plan.jsx'
 const Scene = lazy(() => import('./Scene.jsx'))
+const Compare = lazy(() => import('./Compare.jsx'))
+const PlanReview = lazy(() => import('./PlanReview.jsx'))
+import AlignFloor from './AlignFloor.jsx'
+import Commands from './Commands.jsx'
 import Estimate from './Estimate.jsx'
 import Capture from './Capture.jsx'
 import WallWalk from './WallWalk.jsx'
 import './app.css'
+import './studio.css'
 
 const tabs = [
   ['plan', SquareDashed, 'Floor plan'],
   ['scene', Box, '3D view'],
+  ['compare', Columns2, 'Compare'],
   ['notes', ClipboardList, 'Field notes'],
   ['estimate', Calculator, 'Estimate'],
 ]
@@ -149,6 +160,31 @@ function App({ initial, library, storageOK }) {
     else select({})
   }
   const modify = (f) => update({ floors: replace(project.floors, f) })
+  function inspect(id, selection) {
+    switchFloor(id)
+    select(selection, true)
+    if (selection.room) request({ type: 'focus', id: selection.room })
+  }
+  function changeLevel(id) {
+    floorTo(id)
+    reset()
+    close()
+  }
+  const placeFloor = (direction) => {
+    const floors = reorderFloor(project.floors, floor.id, direction)
+    if (floors !== project.floors) update({ floors })
+  }
+  function restore() {
+    const result = restoreLayout(floor)
+    if (result.error) {
+      toast(result.error)
+      return false
+    }
+    modify(result.floor)
+    reset()
+    toast('Restored the saved layout. Undo to return to your changes.')
+    return true
+  }
   function saveRoom(r) {
     const err = roomError(r, floor.rooms)
     if (err) {
@@ -345,8 +381,9 @@ function App({ initial, library, storageOK }) {
       if (e.target.matches('input,textarea,select') || modal || document.querySelector('dialog[open]'))
         return
       if (e.ctrlKey || e.metaKey) {
-        if (['z', 'y', 's'].includes(e.key.toLowerCase())) e.preventDefault()
-        if (e.key.toLowerCase() === 's') backup()
+        if (['z', 'y', 's', 'k'].includes(e.key.toLowerCase())) e.preventDefault()
+        if (e.key.toLowerCase() === 'k') open('commands')
+        else if (e.key.toLowerCase() === 's') backup()
         else if (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))
           history(redo, undo)
         else if (e.key.toLowerCase() === 'z') history(undo, redo)
@@ -370,7 +407,13 @@ function App({ initial, library, storageOK }) {
     editNote,
     addRoom,
     duplicate,
-    switchFloor,
+    switchFloor: view === 'scene' ? changeLevel : switchFloor,
+    placeFloor,
+    focusRoom: (id) => {
+      go('plan')
+      select({ room: id })
+      request({ type: 'focus', id })
+    },
     request,
     toast,
     removeFloor: () => {
@@ -382,7 +425,13 @@ function App({ initial, library, storageOK }) {
   }
   useEffect(() => {
     if (!mark || !plate.current) return
-    exportGraphic(plate.current.querySelector('svg'), project.name + ' - ' + floor.name, mark, toast)
+    const finished = mark === 'finishes'
+    exportGraphic(
+      plate.current.querySelector('svg'),
+      project.name + ' - ' + floor.name + (finished ? ' - Finishes' : ''),
+      finished ? 'svg' : mark,
+      toast,
+    )
     setMark(null)
   }, [mark])
   const report = ['report', 'planPrint'].includes(modal)
@@ -422,6 +471,22 @@ function App({ initial, library, storageOK }) {
                 <Choice icon={ScanLine} onClick={() => open('capture')}>
                   Scan or trace plan
                 </Choice>
+                <Choice icon={ListChecks} onClick={() => open('review')}>
+                  Plan review
+                </Choice>
+                <Choice icon={Search} onClick={() => open('commands')}>
+                  Find rooms & commands
+                </Choice>
+                <Choice
+                  icon={House}
+                  onClick={() => {
+                    const demo = exampleProject()
+                    demo.name = 'Willow Residence · Example'
+                    activate(demo)
+                  }}
+                >
+                  Open example copy
+                </Choice>
                 <hr />
                 <small>On this device</small>
                 {all.map((p) => (
@@ -455,6 +520,12 @@ function App({ initial, library, storageOK }) {
             ))}
           </nav>
           <div className="sf-actions">
+            <Icon
+              className="sf-find"
+              title="Find rooms and commands (Ctrl/⌘ K)"
+              icon={Search}
+              onClick={() => open('commands')}
+            />
             <span
               className={'sf-save ' + (state.includes('Export') ? 'warn' : '')}
               title={state === 'Saved' ? 'Saved in this browser' : state}
@@ -503,6 +574,16 @@ function App({ initial, library, storageOK }) {
                     </Choice>
                   ))}
                   <Choice
+                    icon={Image}
+                    disabled={!floor.rooms.length}
+                    onClick={() => {
+                      setMark('finishes')
+                      setMenu('')
+                    }}
+                  >
+                    Finish plan · SVG
+                  </Choice>
+                  <Choice
                     icon={DraftingCompass}
                     disabled={!floor.rooms.length}
                     onClick={() => exportCad('dxf')}
@@ -546,7 +627,7 @@ function App({ initial, library, storageOK }) {
           </div>
         )}
         <main className="sf-work">
-          {view !== 'estimate' && (
+          {view !== 'estimate' && view !== 'compare' && (
             <>
               <button
                 className="sf-drawer-trigger sf-float"
@@ -585,7 +666,13 @@ function App({ initial, library, storageOK }) {
                   </div>
                 }
               >
-                <Scene floor={floor} units={units} onClose={() => go('plan')} />
+                <Scene
+                  project={project}
+                  floor={floor}
+                  units={units}
+                  onFloor={changeLevel}
+                  onClose={() => go('plan')}
+                />
               </Suspense>
             </div>
           )}
@@ -600,12 +687,40 @@ function App({ initial, library, storageOK }) {
             />
           )}
           {view === 'estimate' && <Estimate project={project} units={units} update={update} />}
+          {view === 'compare' && (
+            <Suspense
+              fallback={
+                <div className="sf-none" role="status">
+                  Loading comparison…
+                </div>
+              }
+            >
+              <Compare
+                key={floor.id}
+                project={project}
+                floor={floor}
+                units={units}
+                onFloor={changeLevel}
+                saveBaseline={(name) => {
+                  modify({ ...floor, baseline: snapshot(floor, name) })
+                  toast('Saved a layout for comparison.')
+                }}
+                clearBaseline={() => {
+                  const { baseline, ...rest } = floor
+                  modify(rest)
+                  toast('Removed the comparison layout.')
+                }}
+                restoreBaseline={restore}
+                onClose={() => go('plan')}
+              />
+            </Suspense>
+          )}
         </main>
       </div>
       <input hidden ref={file} type="file" accept=".sitefold,application/json" onChange={load} />
       {mark && (
         <div hidden ref={plate}>
-          <Plate floor={floor} units={units} />
+          <Plate floor={floor} units={units} style={mark === 'finishes' ? 'finishes' : 'zones'} />
         </div>
       )}
       {report && (
@@ -613,6 +728,50 @@ function App({ initial, library, storageOK }) {
       )}
       {modal === 'walk' && <WallWalk units={units} onDone={(p) => addRoom(p, true)} onClose={close} />}
       {modal === 'capture' && <Capture units={units} onClose={close} onCapture={capture} />}
+      {modal === 'review' && (
+        <Suspense
+          fallback={
+            <div className="sf-toast" role="status">
+              Reviewing plans…
+            </div>
+          }
+        >
+          <PlanReview project={project} floor={floor} units={units} close={close} inspect={inspect} />
+        </Suspense>
+      )}
+      {modal === 'align' && (
+        <AlignFloor
+          project={project}
+          floor={floor}
+          units={units}
+          close={close}
+          apply={(next) => {
+            modify(next)
+            switchFloor(next.id)
+            toast('Aligned ' + next.name + '. Undo to revert.')
+          }}
+        />
+      )}
+      {modal === 'commands' && (
+        <Commands
+          project={project}
+          floor={floor}
+          units={units}
+          close={close}
+          tabs={tabs}
+          open={open}
+          go={go}
+          backup={backup}
+          inspect={inspect}
+          switchFloor={switchFloor}
+          exportCad={exportCad}
+          tool={(type) => {
+            go('plan')
+            request({ type })
+          }}
+          onRoom={() => addRoom()}
+        />
+      )}
       {modal === 'note' && (
         <NoteEditor
           rooms={floor.rooms}
@@ -637,7 +796,7 @@ function App({ initial, library, storageOK }) {
           }}
         />
       )}
-      {['edit', 'new', 'floor', 'renameFloor'].includes(modal) && (
+      {['edit', 'new', 'floor', 'renameFloor', 'copyFloor'].includes(modal) && (
         <ProjectForm
           mode={modal}
           project={project}
@@ -647,6 +806,7 @@ function App({ initial, library, storageOK }) {
             if (modal === 'new') activate(newProject(data.name, data.address, data.client))
             if (modal === 'edit') update(data)
             if (modal === 'floor') newLevel(newFloor(data.name))
+            if (modal === 'copyFloor') newLevel(copyFloor(floor, data.name, !!data.furnished))
             if (modal === 'renameFloor') modify({ ...floor, name: data.name })
             close()
           }}
@@ -670,6 +830,10 @@ function App({ initial, library, storageOK }) {
               Start a project or import a backup from the project menu. Choose Scan or trace plan, mark
               a known distance, then detect rooms or trace by hand. Use a straight, high-contrast
               drawing with mostly horizontal and vertical walls. Check the suggested rooms and openings.
+            </p>
+            <p>
+              Use Ctrl/⌘ K to find rooms and commands. Compare saves a reference layout for one floor.
+              Review plans to check doors, furniture and wall alignment before sharing.
             </p>
             <p>
               Select a wall to drag it or enter an offset. Shared walls move together. Choose a room to
@@ -706,7 +870,7 @@ function App({ initial, library, storageOK }) {
 }
 function ProjectForm({ mode, project, floor, submit, close, remove }) {
   const edit = mode === 'edit',
-    level = mode === 'floor' || mode === 'renameFloor'
+    level = mode === 'floor' || mode === 'renameFloor' || mode === 'copyFloor'
   return (
     <Modal
       title={
@@ -715,6 +879,7 @@ function ProjectForm({ mode, project, floor, submit, close, remove }) {
           edit: 'Project details',
           floor: 'New floor',
           renameFloor: 'Rename floor',
+          copyFloor: 'Duplicate floor',
         }[mode]
       }
       close={close}
@@ -736,10 +901,30 @@ function ProjectForm({ mode, project, floor, submit, close, remove }) {
             maxLength={70}
             pattern=".*\S.*"
             autoFocus
-            defaultValue={edit ? project.name : mode === 'renameFloor' ? floor.name : ''}
+            defaultValue={
+              edit
+                ? project.name
+                : mode === 'renameFloor'
+                  ? floor.name
+                  : mode === 'copyFloor'
+                    ? floor.name.slice(0, 65) + ' copy'
+                    : ''
+            }
             placeholder={level ? 'First floor' : 'Project name'}
           />
         </label>
+        {mode === 'copyFloor' && (
+          <>
+            <label className="sf-copy-option">
+              <input type="checkbox" name="furnished" defaultChecked />
+              Include furniture
+            </label>
+            <p className="sf-subtle">
+              Copies rooms, finishes, openings and dimensions. Field notes, plan images and comparison
+              layouts stay on the original floor.
+            </p>
+          </>
+        )}
         {!level && (
           <>
             <label>
@@ -875,7 +1060,7 @@ async function start() {
     storageOK = false
   }
   createRoot(document.querySelector('#root')).render(
-    <App library={library} storageOK={storageOK} initial={initial || sample()} />,
+    <App library={library} storageOK={storageOK} initial={initial || exampleProject()} />,
   )
   if (
     process.env.NODE_ENV === 'production' &&

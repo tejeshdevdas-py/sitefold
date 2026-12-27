@@ -185,7 +185,7 @@ export function Notes({ floor, editNote, open, showPin }) {
     </section>
   )
 }
-export function Plate({ floor, units }) {
+export function Plate({ floor, units, style }) {
   const { x, y, w, d } = floorBounds(floor)
   return (
     <svg
@@ -193,7 +193,7 @@ export function Plate({ floor, units }) {
       xmlns="http://www.w3.org/2000/svg"
       fontFamily="Inter Variable,Arial,sans-serif"
     >
-      <Drawing floor={floor} scale={72} unit={units} prefs={{ ...defaults, underlay: false }} />
+      <Drawing floor={floor} scale={72} unit={units} prefs={{ ...defaults, underlay: false, style }} />
     </svg>
   )
 }
