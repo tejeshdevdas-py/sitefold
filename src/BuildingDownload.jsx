@@ -3,11 +3,13 @@ import { Box, Download } from 'lucide-react'
 import { buildingModel } from './building.js'
 import { lengthText } from './geometry.js'
 import { download } from './storage.js'
+import { withoutTextures } from './exterior.js'
 import { Modal } from './ui.jsx'
 import './stairReview.css'
 
 export default function BuildingDownload({ project, units, align, close }) {
   const [roof, include] = useState(true),
+    [textures, embed] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const cancelled = useRef(false)
@@ -28,7 +30,8 @@ export default function BuildingDownload({ project, units, align, close }) {
     try {
       const { exportBuildingGLB } = await import('./buildingExport.js')
       if (cancelled.current) return
-      const blob = await exportBuildingGLB(project.floors, { roof })
+      const exterior = textures ? project.exterior : withoutTextures(project.exterior)
+      const blob = await exportBuildingGLB(project.floors, { roof, exterior })
       if (cancelled.current) return
       download(blob, project.name + '.glb')
       close()
@@ -57,7 +60,7 @@ export default function BuildingDownload({ project, units, align, close }) {
         </div>
         <p>
           Exports every drawn floor at its actual elevation in metres, including walls, openings and
-          furniture. Notes and photos stay private.
+          furniture. Notes and field photos stay private.
         </p>
         {disconnected && (
           <div className="sf-stair-warn">
@@ -74,8 +77,28 @@ export default function BuildingDownload({ project, units, align, close }) {
             disabled={busy}
             onChange={(e) => include(e.target.checked)}
           />
-          Include a flat roof over exposed rooms
+          {project.exterior
+            ? 'Include the reconstructed roof'
+            : 'Include a flat roof over exposed rooms'}
         </label>
+        {project.exterior && (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={textures}
+                disabled={busy}
+                onChange={(e) => embed(e.target.checked)}
+              />
+              Embed exterior photos
+            </label>
+            <p>
+              {textures
+                ? 'Anyone with this file can extract the fitted photo textures. Check for faces, street numbers and reflections before sharing.'
+                : 'The model will use plain materials unless you include the exterior photos.'}
+            </p>
+          </>
+        )}
         {error && <p role="alert">{error}</p>}
         <footer>
           <button className="sf-secondary" onClick={close}>

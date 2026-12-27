@@ -1,6 +1,6 @@
 {
   "name": "sitefold",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "A local-first field notebook, floor planner and renovation estimator",
   "license": "MIT",
   "private": true,
@@ -9,7 +9,7 @@
     "dev": "node scripts/build.mjs --serve",
     "build": "node scripts/build.mjs",
     "test": "node --test",
-    "test:browser": "node scripts/smoke.mjs && node scripts/scan.mjs && node scripts/studio.mjs && node scripts/lidar.mjs && node scripts/merge.mjs && node scripts/stairs.mjs && node scripts/offline.mjs",
+    "test:browser": "node scripts/smoke.mjs && node scripts/scan.mjs && node scripts/studio.mjs && node scripts/lidar.mjs && node scripts/merge.mjs && node scripts/stairs.mjs && node scripts/exterior.mjs && node scripts/offline.mjs",
     "bench": "node scripts/benchmark.mjs",
     "format": "prettier --write src scripts tests"
   },

@@ -56,6 +56,12 @@ If only one level detected the staircase, mark its full footprint on the other p
 
 For a field check, measure two connected storeys independently. Scan from different compass bearings. Compare the resulting outer corners, storey elevations and stair cutout with reference measurements. Check a centred staircase in a symmetrical hall and a landing with separate incoming and outgoing flights. The simulator tests synthetic data. Live stair detection and sensor accuracy still require hardware testing.
 
+## Add a photographic exterior
+
+After checking the floor alignment and heights, open **Exterior photos** from the project menu. Choose up to four straight-on pictures of different sides, including the ground and roofline. Check the side assignments, drag any misplaced corners or roof points and verify the estimated rise. Tap **Build exterior** and hide the roof to inspect the registered interior. See the [photo guide](../README.md#reconstruct-an-exterior-from-photos) for the limits of the single-roof fit.
+
+The photos are processed locally. Project backups include fitted images. **Embed exterior photos** is off by default in the GLB export. Review textures for private details before sharing. For a field check, compare an independent height measurement with the roof estimate and check known doors and windows on each side.
+
 ## Verification
 
 Both Linux and macOS compile `Scan.swift` with `Tests/main.swift` and pipe a synthetic rotated room into the production JavaScript importer in `Tests/check.mjs`. The macOS workflow also builds an unsigned iOS app and runs `EditorUITests` on an iPhone simulator. Use **Product → Test** with a clean simulator to exercise the embedded editor and the unsupported-device message. The browser test in `scripts/lidar.mjs` substitutes a camera response to exercise the editor and native file exchange. A simulator cannot establish physical scan accuracy.

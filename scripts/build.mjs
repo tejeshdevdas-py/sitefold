@@ -14,7 +14,7 @@ const options = {
   outfile: 'dist/sitefold.js',
   minify: !dev,
   legalComments: 'inline',
-  loader: { '.woff2': 'dataurl' },
+  loader: { '.woff2': 'dataurl', '.webp': 'dataurl' },
   define: { 'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production') },
 }
 async function assemble() {

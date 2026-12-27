@@ -414,6 +414,19 @@
   font-size: 12px;
   text-align: center;
 }
+@container (max-width:820px) {
+  .sf-building-actions button:not(:first-child) span {
+    display: none;
+  }
+}
+@container (max-width:375px) {
+  .sf-building .sf-building-actions button span {
+    display: none;
+  }
+  .sf-building .sf-building-actions button {
+    min-width: 31px;
+  }
+}
 .sf-building .sf-scene-iso {
   padding: 90px 30px 86px;
   cursor: pointer;

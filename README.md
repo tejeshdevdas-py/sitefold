@@ -1,8 +1,26 @@
 # Sitefold
 
-Scan connected rooms, register floors by their staircases and export a furnished 3D building. Sitefold runs locally in a browser and as an iOS app with native RoomPlan capture. You can trace drawings, compare renovations and price changes from measured quantities without a Sitefold account or API keys.
+Scan connected rooms, align floors by their staircases and fit exterior photos to the measured building. Sitefold runs locally in a browser and as an iOS app with native RoomPlan capture. You can export a furnished 3D model, trace drawings, compare renovations and price changes from measured quantities without a Sitefold account or API keys.
 
 **[Open Sitefold](https://tejeshdevdas-py.github.io/sitefold/)** · [Download the standalone app](https://github.com/tejeshdevdas-py/sitefold/releases/latest/download/Sitefold.html) · [Source releases](https://github.com/tejeshdevdas-py/sitefold/releases) · [Improvement log](docs/iterations.md) · [MIT license](LICENSE)
+
+![Alder House with a fitted tile roof and brick elevations on a two-storey plan](docs/exterior.png)
+
+## Reconstruct an exterior from photos
+
+Try **Project menu → Exterior photos → Try Alder House → Build example**. This creates a separate project with a furnished interior, connecting stairs and [four synthetic views](docs/exterior-example.md). Hide the roof or separate the floors to look inside.
+
+1. Import or draw the interior first. Align the floors and check their heights. Sitefold uses these plans for scale and leaves the measured rooms in place.
+2. Take a separate picture of each accessible side from as close to straight on as possible. Include both corners, the base of the walls, eaves and entire roof. Include a gable end for a better height estimate. Keep trees, people and parked cars out of the frame where possible.
+3. Choose **Exterior photos → Choose photos** from the project menu. Select one to four photos of up to 32 MB each. JPEG, PNG and WebP work across browsers. Other formats depend on device support. Optional filenames such as `front.jpg` and `right.jpg` help distinguish similar sides.
+4. Review the suggested sides, wall corners and roof points. The fitter uses image edges, wall proportions and known opening positions. Swap sides as needed and drag the points to correct perspective. Confirm uncertain matches before building.
+5. Check the estimated roof. Adjust its type, rise, ridge direction or overhang and optionally add a close-up roof texture. Choose **Build exterior** to apply the surfaces and open the 3D view.
+
+![Reviewing wall corners, the roof outline and side assignments](docs/photo-fit.png)
+
+The model projects photos onto exterior panels and fits a single flat, gable or hip roof over the upper floor. It works best with simple buildings. Unseen facades lack photographic detail. Occlusions, reflections and shadows can remain in textures. Recesses, dormers and intersecting roofs need further modelling. This is a geometric approximation, with no dense point cloud inferred from the photos. Check inferred heights against site measurements.
+
+**Privacy and export.** Images are processed on the device. Saved projects and backups contain the fitted surfaces. To edit the original outline after reopening a project, supply the photo again. **Export → 3D building · GLB** keeps the geometry and leaves images out by default. Enable **Embed exterior photos** for a textured model. Anyone with that file can extract the textures. Check for addresses, faces and reflections before sharing.
 
 ![The three floors of Juniper House connected by two flights of stairs](docs/stair-building.png)
 
@@ -14,7 +32,7 @@ Open the project menu and choose **Align by stairs → Try three floors → Alig
 2. Select each stair to check its width, run and arrow. The arrow should point uphill on **both** plans. For a missing flight use **Add furniture → Stairs** and place the centre of its full footprint inside a room. Mark the same flight on both storeys. Use **Stair connection** to distinguish separate arriving and departing flights at a landing.
 3. When you import stairs next to another floor with stairs, the alignment review opens automatically. You can also choose **Align by stairs** from the project or floor menu. Check each floor pair in **Overlay**. If the stair direction or placement is ambiguous, review the alternatives before accepting. A central flight in a symmetrical room can admit two orientations.
 4. Choose **Align and build**. Sitefold rotates and moves each upper floor together with its fixtures, dimensions, notes, plan image and comparison layout. One Undo restores all original positions. Use **Project backup** for an editable copy.
-5. Choose **Export → 3D building · GLB**. The self-contained model includes all drawn floors in metres, walls, framed openings, furniture, connecting steps and an optional flat roof. Exploded spacing, camera position and floor isolation do not affect the file. Notes, images and project names are excluded from the geometry. The suggested filename uses the project name.
+5. Choose **Export → 3D building · GLB**. The self-contained model includes all drawn floors in metres, walls, framed openings, furniture, connecting steps and an optional roof. Exploded spacing, camera position and floor isolation do not affect the file. The export excludes notes, reference drawings and field attachments. Fitted exterior textures are optional. The suggested filename uses the project name.
 
 ![Reviewing two linked staircases and proposed three-floor alignment](docs/align-stairs.png)
 

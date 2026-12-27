@@ -337,10 +337,13 @@ export default function Scene({
   project,
   onFloor,
   building,
+  editExterior,
   alignStairs,
   exportBuilding,
 }) {
-  const [mode, change] = useState(floor.rooms.length && !building ? 'Dollhouse' : 'Building')
+  const [mode, change] = useState(
+    floor.rooms.length && !building && !project?.exterior ? 'Dollhouse' : 'Building',
+  )
   const floors = useMemo(() => project?.floors ?? [floor], [project?.floors, floor])
   const selected = floor.rooms.length ? floor : floors.find((f) => f.rooms.length)
   if (!selected)
@@ -363,7 +366,9 @@ export default function Scene({
         }
       >
         <Building
-          initiallyStacked={building}
+          initiallyStacked={building || !!project?.exterior}
+          exterior={project?.exterior}
+          editExterior={editExterior}
           alignStairs={alignStairs}
           exportBuilding={exportBuilding}
           floors={floors}

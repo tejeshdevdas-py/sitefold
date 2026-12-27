@@ -5,6 +5,7 @@ import { buildingModel } from './building.js'
 import { buildLevels, surfaceFinish } from './sceneWorld.js'
 import { finishes } from './finishes.js'
 import { furnish, kit } from './furniture.js'
+import { addExterior } from './exteriorGeometry.js'
 
 // Keep instances in local coordinates so repeated chairs, desks, etc. refer
 // to one mesh in the file. Only a low ceiling can change catalogue geometry.
@@ -38,9 +39,8 @@ function compact(scene) {
       paint ??= material
       node.material = paint
     }
-    // This export has no maps. Index identical position, normal and colour
-    // tuples together, preserving sharp edges and material boundaries.
-    geometry.deleteAttribute('uv')
+    // Keep facade UV seams while removing unused coordinates from solid finishes.
+    if (!material.map) geometry.deleteAttribute('uv')
     if (!geometry.index) {
       if (!indexed.has(geometry)) indexed.set(geometry, mergeVertices(geometry, Number.EPSILON))
       node.geometry = indexed.get(geometry)
@@ -49,8 +49,8 @@ function compact(scene) {
 }
 
 // Generate a clean scene, independent of orbit, focus, selected floor or
-// exploded spacing. Only geometry and local colour materials leave the project.
-export async function exportBuildingGLB(floors, { roof = true } = {}) {
+// exploded spacing. Callers must explicitly supply any permitted exterior images.
+export async function exportBuildingGLB(floors, { roof = true, exterior = null } = {}) {
   const model = buildingModel(floors)
   if (!model.levels.length) throw Error('Draw a room before exporting the building.')
   const scene = new Scene()
@@ -68,12 +68,18 @@ export async function exportBuildingGLB(floors, { roof = true } = {}) {
       return surfaces.get(finish)
     },
   }
+  let finish
   try {
-    scene.add(...buildLevels(model, site, { roof, interactive: false }))
+    const layers = buildLevels(model, site, { roof, interactive: false })
+    scene.add(...layers)
+    finish = addExterior(model, layers, exterior, { roof })
+    if (finish && !(await finish.ready))
+      throw Error('One or more exterior images could not be decoded.')
     compact(scene)
     const bytes = await new GLTFExporter().parseAsync(scene, { binary: true })
     return new Blob([bytes], { type: 'model/gltf-binary' })
   } finally {
+    finish?.dispose()
     const resources = new Set()
     scene.traverse((node) => {
       if (node.isMesh) {

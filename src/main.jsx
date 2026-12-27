@@ -49,6 +49,7 @@ const PlanReview = lazy(() => import('./PlanReview.jsx'))
 const Lidar = lazy(() => import('./Lidar.jsx'))
 const StairReview = lazy(() => import('./StairReview.jsx'))
 const BuildingDownload = lazy(() => import('./BuildingDownload.jsx'))
+const Exterior = lazy(() => import('./Exterior.jsx'))
 import AlignFloor from './AlignFloor.jsx'
 import Commands from './Commands.jsx'
 import Estimate from './Estimate.jsx'
@@ -172,6 +173,23 @@ function App({ initial, library, storageOK }) {
     go('scene')
     startBuilding(building + 1)
     toast('Aligned ' + floors.length + ' floors. Undo restores the original positions.')
+  }
+  function applyExterior(exterior, demo) {
+    const source = demo || project
+    const next = { ...source, exterior }
+    if (demo) {
+      activate(next)
+      undo.current = [demo]
+    } else update({ exterior })
+    close()
+    reset()
+    go('scene')
+    startBuilding(building + 1)
+    toast(
+      exterior
+        ? 'Exterior fitted to the floor plans. Undo to restore the previous model.'
+        : 'Removed the exterior. Undo to restore it.',
+    )
   }
   function reviewStairs(scanned, destination) {
     if (destination === 'new' || !hasStairs(scanned)) return
@@ -561,6 +579,9 @@ function App({ initial, library, storageOK }) {
                 <Choice icon={Building2} onClick={() => open('stairs')}>
                   Align by stairs
                 </Choice>
+                <Choice icon={Image} onClick={() => open('exterior')}>
+                  Exterior photos
+                </Choice>
                 <Choice icon={ListChecks} onClick={() => open('review')}>
                   Plan review
                 </Choice>
@@ -767,6 +788,7 @@ function App({ initial, library, storageOK }) {
                   key={project.id + '-' + building}
                   building={building}
                   alignStairs={() => open('stairs')}
+                  editExterior={() => open('exterior')}
                   exportBuilding={() => open('glb')}
                   project={project}
                   floor={floor}
@@ -855,6 +877,17 @@ function App({ initial, library, storageOK }) {
           }
         >
           <PlanReview project={project} floor={floor} units={units} close={close} inspect={inspect} />
+        </Suspense>
+      )}
+      {modal === 'exterior' && (
+        <Suspense
+          fallback={
+            <div className="sf-toast" role="status">
+              Opening photo editor…
+            </div>
+          }
+        >
+          <Exterior {...{ project, units, close }} apply={applyExterior} scan={() => open('lidar')} />
         </Suspense>
       )}
       {(modal === 'stairs' || modal === 'glb') && (

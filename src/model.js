@@ -1,6 +1,7 @@
 import { uid, pt, rect, clockwise, validPoly, overlaps, fitsOpening, inside } from './geometry.js'
 import { blankEstimate, sampleEstimate, validateEstimate } from './costing.js'
 import { finishes } from './finishes.js'
+import { readExterior } from './exterior.js'
 
 export const types = {
   living: ['Living room', '#e1efdf'],
@@ -187,6 +188,7 @@ export function readProject(value) {
     estimate: validateEstimate(value.estimate),
   }
   const sources = array(value.floors, 50)
+  if (value.exterior != null) p.exterior = readExterior(value.exterior)
   p.floors = sources.map((f) => readFloor(f, ids))
   if (!p.floors.length) throw Error('No floors')
   // A snapshot can reuse identifiers from its own layout, but must never

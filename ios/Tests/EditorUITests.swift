@@ -67,6 +67,26 @@ final class EditorUITests: XCTestCase {
         let download = editor.buttons["Download GLB"].firstMatch
         XCTAssertTrue(download.waitForExistence(timeout: 20))
         XCTAssertTrue(download.isEnabled)
+        editor.buttons["Cancel"].firstMatch.tap()
+        let photos = editor.buttons["Exterior photos"].firstMatch
+        XCTAssertTrue(photos.waitForExistence(timeout: 15))
+        photos.tap()
+        let example = editor.buttons["Try Alder House"].firstMatch
+        XCTAssertTrue(example.waitForExistence(timeout: 20))
+        example.tap()
+        let fit = editor.buttons["Build example"].firstMatch
+        XCTAssertTrue(fit.waitForExistence(timeout: 40))
+        XCTAssertTrue(fit.isEnabled)
+        fit.tap()
+        guard fit.waitForNonExistence(timeout: 60), export.waitForExistence(timeout: 45) else {
+            XCTFail("Photo reconstruction did not finish. Simulator hierarchy: \(app.debugDescription.prefix(12000))")
+            return
+        }
+        export.tap()
+        let texture = editor.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Embed exterior photos")).firstMatch
+        XCTAssertTrue(texture.waitForExistence(timeout: 20))
+        XCTAssertTrue(download.isEnabled)
         #else
         throw XCTSkip("Use a fresh iPhone simulator. Test physical scans separately.")
         #endif

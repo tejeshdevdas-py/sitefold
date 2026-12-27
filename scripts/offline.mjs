@@ -55,7 +55,14 @@ try {
   assert.ok(cached.hasDocument)
   assert.ok(cached.assets.some((path) => path.includes('/Scene-')))
   assert.ok(cached.assets.some((path) => path.includes('/cad-')))
-  for (const component of ['Building', 'Compare', 'PlanReview', 'Lidar']) {
+  for (const component of [
+    'Building',
+    'Compare',
+    'PlanReview',
+    'Lidar',
+    'Exterior',
+    'buildingExport',
+  ]) {
     assert.ok(cached.assets.some((path) => path.includes('/' + component + '-')))
   }
   console.log('Controller and cache ready', cached)

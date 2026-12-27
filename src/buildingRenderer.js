@@ -2,6 +2,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { buildLevels, createSite } from './sceneWorld.js'
 import { frameBuilding, bearing, elevation, placeLabels } from './building.js'
+import { addExterior } from './exteriorGeometry.js'
 
 function bitmap(w, h) {
   const image = document.createElement('canvas')
@@ -55,7 +56,7 @@ function guides(extent) {
   return axes
 }
 
-export function mountBuilding(canvas, model, labels) {
+export function mountBuilding(canvas, model, labels, exterior) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) return
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
@@ -64,14 +65,22 @@ export function mountBuilding(canvas, model, labels) {
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = T.PCFShadowMap
   const top = model.levels.at(-1)
-  const limit = top.elevation + top.height + top.index * Math.max(8, model.gap * 2)
+  const limit =
+    top.elevation +
+    top.height +
+    top.index * Math.max(8, model.gap * 2) +
+    (exterior ? exterior.roof.rise + 2 * exterior.roof.overhang + 0.3 : 0)
   const distance = Math.hypot(model.extent.w, model.extent.d, limit) + 6
   const site = createSite(model.extent, limit)
   const selected = new T.MeshStandardMaterial({ color: '#028572' })
   const axes = guides(model.extent)
   site.scene.add(axes)
   const storeys = new Map()
-  for (const [i, layer] of buildLevels(model, site).entries()) {
+  const layers = buildLevels(model, site)
+  const finish = addExterior(model, layers, exterior, { onReady: () => tick() })
+  finish?.deck?.updateWorldMatrix(true, false)
+  const cap = finish?.deck ? new T.Box3().setFromObject(finish.deck, true) : null
+  for (const [i, layer] of layers.entries()) {
     const { floor } = model.levels[i]
     layer.userData.floorId = floor.id
     layer.traverse((node) => {
@@ -135,11 +144,27 @@ export function mountBuilding(canvas, model, labels) {
     camera.updateProjectionMatrix()
     tick()
   }
-  function show(next, id, full, solo, roof = false) {
+  function show(next, id, full, solo, roof = false, showExterior = true) {
     const refit = !current || solo !== isolated || (solo && id !== active)
     current = next
     active = id
     isolated = solo
+    const last = current.levels.at(-1)
+    axes.visible = last.base > last.elevation
+    const showRoof = roof && full && !solo && !axes.visible
+    finish?.show(full && showExterior, showRoof)
+    if (showRoof && cap && !cap.isEmpty()) {
+      const e = next.extent
+      const x = Math.min(e.x, cap.min.x),
+        y = Math.min(e.y, cap.min.z)
+      const w = Math.max(e.x + e.w, cap.max.x) - x,
+        d = Math.max(e.y + e.d, cap.max.z) - y
+      current = {
+        ...next,
+        height: Math.max(next.height, cap.max.y),
+        extent: { x, y, w, d, cx: x + w / 2, cy: y + d / 2 },
+      }
+    }
     const center = new T.Vector3(current.extent.cx, current.height / 2, current.extent.cy)
     const delta = center.clone().sub(focus)
     focus.copy(center)
@@ -148,17 +173,16 @@ export function mountBuilding(canvas, model, labels) {
     storeys.forEach((layer) => {
       layer.visible = false
     })
-    const last = current.levels.at(-1)
-    axes.visible = last.base > last.elevation
     for (const { floor, base } of current.levels) {
       const layer = storeys.get(floor.id)
       layer.visible = true
       layer.position.y = base
       layer.getObjectByName('cutaway').visible = !full
       layer.getObjectByName('full').visible = full
-      layer.getObjectByName('slab').material = floor.id === active ? selected : site.slab
+      layer.getObjectByName('slab').material =
+        floor.id === active && !(finish && full && showExterior) ? selected : site.slab
       const cover = layer.getObjectByName('roof')
-      if (cover) cover.visible = roof && full && !solo && !axes.visible
+      if (cover) cover.visible = showRoof
     }
     axes.scale.y = axes.material.scale = last.base
     // Expanded levels are a diagram. A displaced upper floor should not
@@ -321,6 +345,7 @@ export function mountBuilding(canvas, model, labels) {
       controls.removeEventListener('change', tick)
       controls.dispose()
       cancelAnimationFrame(raf)
+      finish?.dispose()
       site.dispose()
       selected.dispose()
       renderer.dispose()

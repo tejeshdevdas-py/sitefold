@@ -46,6 +46,7 @@ export default function Commands({
     ['Scan or trace plan', ScanLine, () => open('capture'), 'Image import'],
     ['LiDAR capture', Scan, () => open('lidar'), 'RoomPlan · scan or import'],
     ['Align by stairs', Building2, () => open('stairs'), 'Match staircases between floors'],
+    ['Exterior photos', Building2, () => open('exterior'), 'Reconstruct facade and roof'],
     ['Measure walls', Ruler, () => open('walk'), 'Measurements'],
     ['Add room', SquarePlus, onRoom, 'R'],
     ['Draw walls', Pentagon, () => tool('wall'), 'W'],

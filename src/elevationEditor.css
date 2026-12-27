@@ -1,0 +1,223 @@
+.sf-elev {
+  container-type: inline-size;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  align-self: start;
+  color: #35534f;
+  background: #f5f8f7;
+  border: 1px solid #dce5e1;
+  border-radius: 12px;
+}
+.sf-elev-stage {
+  height: clamp(256px, 42vh, 312px);
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(#b3cbc817 0.8px, transparent 1px) center / 15px 15px,
+    #263634;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sf-elev-image {
+  position: relative;
+}
+.sf-elev-image > img,
+.sf-elev-image > svg,
+.sf-elev-loupe > svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  stroke-linejoin: round;
+}
+.sf-elev-image > img {
+  border-radius: 3px;
+}
+.sf-elev-image > svg {
+  overflow: visible;
+}
+.sf-elev .sf-elev-point {
+  position: absolute;
+  margin: -18px 0 0 -18px;
+  padding: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+  outline: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.sf-elev-point i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #006f62;
+  border: 2px solid #fff;
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 0 0 1px #0f292b9c,
+    0 2px 6px #102f3459;
+}
+.sf-elev-point i::before {
+  content: '';
+  border-radius: 50%;
+  width: 3px;
+  height: 3px;
+  background: white;
+}
+.sf-elev-point[data-roof='true'] i {
+  transform: rotate(45deg);
+  background: #ffb13c;
+  border-radius: 4px;
+}
+.sf-elev-point[data-roof='true'] i::before {
+  background: #452b07;
+}
+.sf-elev-point[data-active='true'],
+.sf-elev-point:focus-visible {
+  z-index: 1;
+  cursor: grabbing;
+}
+.sf-elev-point[data-active='true'] i,
+.sf-elev-point:focus-visible i {
+  box-shadow:
+    0 0 0 3px #153d3f,
+    0 0 0 5px white;
+}
+.sf-elev-loupe {
+  pointer-events: none;
+  position: absolute;
+  top: 12px;
+  z-index: 2;
+  width: 112px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #233331;
+  border: 3px solid white;
+  box-shadow: 0 3px 14px #0a161c42;
+  overflow: hidden;
+}
+.sf-elev-loupe[data-side='left'] {
+  left: 12px;
+}
+.sf-elev-loupe[data-side='right'] {
+  right: 12px;
+}
+.sf-elev-loupe > img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+}
+.sf-elev-bar,
+.sf-elev-bar > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sf-elev-bar {
+  justify-content: space-between;
+  padding: 10px 12px 0;
+  gap: 8px;
+}
+.sf-elev-bar > div {
+  border-radius: 9px;
+  padding: 3px;
+  background: #e6eeeb;
+}
+.sf-elev-bar button {
+  border-radius: 6px;
+  height: 32px;
+  padding: 0 10px;
+  gap: 6px;
+  color: #455e5a;
+  font-weight: 580;
+  font-size: 12px;
+}
+.sf-elev-bar button[aria-pressed='true'] {
+  background: white;
+  color: var(--deep);
+  box-shadow: var(--shadow);
+}
+.sf-elev-hint {
+  color: #526461;
+  font-size: 12px;
+  min-height: 34px;
+  line-height: 1.4;
+  padding: 8px 14px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.sf-elev .sf-elev-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .sf-elev-point:hover i {
+    box-shadow:
+      0 0 0 3px #153d3f,
+      0 0 0 5px white;
+  }
+  .sf-elev-bar button:not(:disabled, [aria-pressed='true']):hover {
+    background: #dce7e3;
+    color: #135c52;
+  }
+}
+@container (max-width: 457px) {
+  .sf-elev-stage {
+    height: 230px;
+  }
+  .sf-elev-bar > div svg {
+    display: none;
+  }
+  .sf-elev-bar {
+    padding: 9px 8px 0;
+    gap: 4px;
+  }
+  .sf-elev-bar button {
+    padding: 0 7px;
+    height: 34px;
+  }
+  .sf-elev-hint > span:last-child span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .sf-elev-loupe {
+    width: 86px;
+  }
+}
+@container (max-width:360px) {
+  .sf-elev-stage {
+    height: 212px;
+  }
+  .sf-elev-bar > div {
+    gap: 0;
+  }
+  .sf-elev-bar button {
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+}
+@container (max-width:293px) {
+  .sf-elev-bar > button svg {
+    display: none;
+  }
+  .sf-elev-bar button {
+    padding: 0 4px;
+  }
+}

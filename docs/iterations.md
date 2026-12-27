@@ -207,3 +207,16 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 172. Reloaded binary glTF models with and without flat covers. Checked the physical elevations and both stair flights after exporting from an isolated floor in exploded view.
 173. Shared repeated fixture meshes and indexed identical vertices. The Juniper House GLB shrank from 7,819,672 to 1,410,660 bytes with 92,726 rendered triangles. The compact model passed Khronos glTF validation with zero errors and zero warnings.
 174. Imported two synthetic LiDAR surveys into separate storeys on a 390 px viewport. The editor required a placement choice for the central staircase before the merge. Verified undo, redo and a roofed GLB export.
+
+## Version 0.7.0
+
+175. Derived a building frame from measured walls and storey heights so photo registration preserves the plan coordinates.
+176. Detected wall corners, eaves and roof silhouettes on reduced images. Checked the detector against 64 synthetic cases with varied perspective, colour, noise and occlusion.
+177. Matched elevations by visible openings, aspect ratio and optional filename hints. Added a confirmation step for uncertain matches.
+178. Added draggable and keyboard-adjustable control points and perspective correction for walls, gables and roof slopes.
+179. Fitted flat, gable and hip roofs to upper floor boundaries. Exercised different ridge directions and rotated plans.
+180. Projected imagery onto exterior wall panels and retained the interior openings. Added independent roof and texture visibility.
+181. Preserved fitted surfaces through project backups and reloads. Tested removal, undo and redo.
+182. Imported four shuffled elevations on a simulated LiDAR floor at 390 px width. Verified recovery from a bad file and unchanged survey data.
+183. Checked GLB privacy defaults. The plain export has no images. The textured Alder House export has eight embedded JPEGs and 67,450 rendered triangles. Khronos glTF validation returned zero errors and zero warnings.
+184. Bundled the synthetic Alder House example with the standalone editor and cached the exterior workflow for offline use.

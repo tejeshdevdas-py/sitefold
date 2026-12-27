@@ -11,6 +11,8 @@ import {
   House,
   Download,
   Building2,
+  Images,
+  Blend,
 } from 'lucide-react'
 import { areaText, factor, lengthText } from './geometry.js'
 import { bounds } from './sceneGeometry.js'
@@ -75,6 +77,8 @@ export default function Building({
   tabs,
   IsoFloor,
   initiallyStacked,
+  exterior,
+  editExterior,
   alignStairs,
   exportBuilding,
 }) {
@@ -84,7 +88,8 @@ export default function Building({
   const [spacing, setSpacing] = useState(model.gap)
   const [isolated, isolate] = useState(false)
   const [full, setFull] = useState(!!initiallyStacked)
-  const [roof, setRoof] = useState(false)
+  const [roof, setRoof] = useState(!!exterior)
+  const [photos, showPhotos] = useState(true)
   const [fallback, setFallback] = useState(false)
   const [error, setError] = useState(false)
   const surface = useRef(),
@@ -100,7 +105,7 @@ export default function Building({
     const preview = () => setFallback(true)
     let handle
     try {
-      handle = mountBuilding(canvas, model, labels.current)
+      handle = mountBuilding(canvas, model, labels.current, exterior)
     } catch (e) {
       console.warn('3D building unavailable', e)
     }
@@ -115,10 +120,10 @@ export default function Building({
       handle.dispose()
       viewer.current = null
     }
-  }, [model, fallback])
+  }, [model, fallback, exterior])
   useEffect(() => {
-    viewer.current?.show(current, active, full, isolated, roof && !exploded)
-  }, [current, active, full, isolated, roof, exploded])
+    viewer.current?.show(current, active, full, isolated, roof && !exploded, photos)
+  }, [current, active, full, isolated, roof, exploded, photos, exterior])
   function chooseLayout(explode) {
     if (explode !== exploded) setFull(!explode)
     separate(explode)
@@ -205,6 +210,31 @@ export default function Building({
         <Camera size={17} />
       </button>
       <div className="sf-building-actions">
+        <button
+          type="button"
+          aria-label="Exterior photos"
+          title="Exterior photos"
+          onClick={editExterior}
+        >
+          <Images size={16} /> <span>Exterior</span>
+        </button>
+        {exterior && !fallback && (
+          <button
+            type="button"
+            aria-label="Photo textures"
+            title="Show or hide exterior photos"
+            aria-pressed={photos && full}
+            onClick={() => {
+              if (!full) {
+                setFull(true)
+                showPhotos(true)
+              } else showPhotos(!photos)
+            }}
+          >
+            <Blend size={16} />
+            <span>Textures</span>
+          </button>
+        )}
         <button
           type="button"
           aria-label="Align by stairs"
@@ -336,7 +366,13 @@ export default function Building({
           <span>Draw rooms on another floor to see the stack.</span>
         )}
       </div>
-      {fallback && <div className="sf-building-note">Isometric preview · Enable WebGL 2 to orbit</div>}
+      {fallback && (
+        <div className="sf-building-note">
+          {exterior
+            ? 'Enable WebGL 2 to see exterior photos and roof. GLB export is available.'
+            : 'Isometric preview · Enable WebGL 2 to orbit'}
+        </div>
+      )}
     </div>
   )
 }
