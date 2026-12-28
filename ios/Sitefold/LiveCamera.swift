@@ -19,6 +19,7 @@ final class LiveCamera: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Send
     private var stopped = false
     private var pending: Shot?
     private var frame: Data?
+    @MainActor private weak var previewLayer: AVCaptureVideoPreviewLayer?
     @MainActor private var rotation: AVCaptureDevice.RotationCoordinator?
     @MainActor private var observation: NSKeyValueObservation?
 
@@ -36,13 +37,13 @@ final class LiveCamera: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Send
                                         ready: @escaping @MainActor @Sendable (Error?) -> Void) {
         layer.videoGravity = .resizeAspect
         layer.session = session
+        previewLayer = layer
         let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: layer)
         rotation = coordinator
         observation = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.new]) {
-            [weak self, weak layer] _, _ in
-            DispatchQueue.main.async {
-                if let layer { self?.orient(layer) }
-            }
+            [weak self] _, _ in
+            guard let self else { return }
+            DispatchQueue.main.async { self.orient() }
         }
         queue.async { [self] in
             guard !stopped else { return }
@@ -52,8 +53,8 @@ final class LiveCamera: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Send
                 guard session.isRunning else {
                     throw CameraFailure("Could not start the camera. Close other camera apps and try again.")
                 }
-                DispatchQueue.main.async { [weak layer] in
-                    if let layer { self.orient(layer) }
+                DispatchQueue.main.async {
+                    self.orient()
                     ready(nil)
                 }
             } catch {
@@ -62,8 +63,8 @@ final class LiveCamera: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Send
         }
     }
 
-    @MainActor private func orient(_ layer: AVCaptureVideoPreviewLayer) {
-        guard let connection = layer.connection,
+    @MainActor private func orient() {
+        guard let connection = previewLayer?.connection,
               let angle = rotation?.videoRotationAngleForHorizonLevelPreview,
               connection.isVideoRotationAngleSupported(angle) else { return }
         connection.videoRotationAngle = angle
@@ -125,6 +126,7 @@ final class LiveCamera: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Send
     @MainActor func stop() {
         observation = nil
         rotation = nil
+        previewLayer = nil
         queue.async { [self] in
             guard !stopped else { return }
             stopped = true
@@ -146,7 +148,7 @@ private struct Viewfinder: UIViewRepresentable {
     func makeUIView(context: Context) -> Surface {
         let surface = Surface()
         surface.backgroundColor = .black
-        camera.connect(surface.layer as! AVCaptureVideoPreviewLayer, ready: ready)
+        camera.connect(surface.layer as! AVCaptureVideoPreviewLayer) { error in ready(error) }
         return surface
     }
 

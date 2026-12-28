@@ -59,4 +59,17 @@ The [native checks](../.github/workflows/detail.yml) test feature matching, resi
 
 On a Metal host the checks also run three synthetic 8064 × 6048 images through stereo. This checks one complete 48 MP depth map with two known surface depths. It does not measure the memory or battery required to reconstruct a whole building.
 
+### Real photographs
+
+The following checks used the C++ camera library on Windows. The reference camera files and EXIF metadata were withheld during estimation. The tests used grayscale images scaled to 1,600 pixels wide, sorted by filename and assigned to a single lens group. Each call to `sf_append` received a focal length of zero. The library then ran `sf_estimate` and returned the cameras through `sf_camera`.
+
+| Input | Views recovered | Reprojection RMS | RMS with shuffled files |
+| --- | ---: | ---: | ---: |
+| [Sceaux Castle, Pierre Moulon / openMVG](https://github.com/openMVG/ImageDataset_SceauxCastle) | 11 of 11 | 0.53 px | 0.52 px |
+| [Terrace 2, ETH3D](https://www.eth3d.net/datasets) | 13 of 13 | 0.82 px | 0.82 px |
+
+For the filename-ordered Terrace 2 run, the comparison used the reference cameras in `dslr_calibration_jpg/images.txt` after estimation. Both sets of camera poses were expressed relative to their first camera. One scale factor minimized the sum of squared position differences. Camera-centre RMS error was 0.50% of the maximum distance between reference cameras. Rotation RMS error was 0.16°. These results describe the two datasets on the test host. Physical iPhone and iPad performance remains unverified.
+
+### Field check
+
 For a field check, save the original measurements and compare wall lengths, eaves, ridge positions, setbacks and an identifiable dormer against the fitted export. Repeat with a partial orbit, review any ambiguity and record the hardware, image count, elapsed time and storage. Check the full-detail file separately from the interactive preview.
