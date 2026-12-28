@@ -12,6 +12,8 @@ export function readCameraRoom(value) {
     residual,
     referenceWall,
     referenceLength,
+    scaleMarker,
+    capture,
   } = value || {}
   if (
     !['motion', 'photos'].includes(method) ||
@@ -25,7 +27,21 @@ export function readCameraRoom(value) {
     throw Error('Invalid camera measurements. Export the room scan again.')
   const camera = { method, heightMeasured, scaled, guided, residual }
   if (heightEntered != null) camera.heightEntered = heightEntered
-  if (scaled) {
+  if (capture != null) {
+    if (capture !== 'video' || method !== 'photos') throw Error('Unknown camera input.')
+    camera.capture = capture
+  }
+  if (scaleMarker != null) {
+    if (
+      !scaled ||
+      scaleMarker !== 0.15 ||
+      method !== 'photos' ||
+      referenceWall != null ||
+      referenceLength != null
+    )
+      throw Error('Invalid printed scale marker.')
+    camera.scaleMarker = scaleMarker
+  } else if (scaled) {
     if (
       !Number.isInteger(referenceWall) ||
       referenceWall < 0 ||
@@ -44,11 +60,13 @@ export function readCameraRoom(value) {
 }
 
 export function cameraSource(camera) {
+  if (camera.capture === 'video') return 'Room video'
   if (camera.method === 'photos') return 'Room photos'
   return camera.guided ? 'Guided camera scan' : 'Camera scan'
 }
 
 export function cameraScale(camera, units) {
+  if (camera.scaleMarker) return 'Printed scale marker · 15 cm'
   return camera.scaled
     ? 'Reference wall · ' + lengthText(camera.referenceLength, units)
     : 'Scale from camera motion'

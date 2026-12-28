@@ -15,6 +15,21 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         let level: Double
         var position: FloorPoint
     }
+    struct Segment {
+        let evidence: RoomEvidence
+        let corners: [FloorPoint]
+        let jambs: [FloorPoint]
+        let landmarks: [UInt64: WalkLandmark]
+        let coverage: WalkCoverage
+    }
+
+    private struct ArmedDoor {
+        var gate: WalkDoorGate
+        let fit: RoomPlanFit
+        let segment: Segment
+        let armedAt: TimeInterval
+    }
+
     private struct Feature {
         var p: SIMD3<Float>
         var count: Int
@@ -37,6 +52,21 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     @Published private(set) var ceiling: Double?
     @Published private(set) var failure: String?
     @Published var tool: Tool = .automatic
+    @Published private(set) var walk = WalkLedger<RoomPlanFit>()
+    @Published private(set) var coverage = WalkCoverage()
+    @Published private(set) var walkMessage: String?
+
+    let wholeFloor: Bool
+    var walkPaused = false
+
+    private var lastTrackedPosition: FloorPoint?
+    private var nextRoomBoundary: [FloorPoint]?
+    private var armedDoor: ArmedDoor?
+
+    init(wholeFloor: Bool = false) {
+        self.wholeFloor = wholeFloor
+        super.init()
+    }
 
     private var floorID: UUID?
     private var reference: FloorReference?
@@ -60,7 +90,7 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     var corners: [FloorPoint] { marks.filter { $0.kind == .corner }.map(\.position) }
     var jambs: [FloorPoint] { marks.filter { $0.kind == .door }.map(\.position) }
     var isReady: Bool {
-        tracking && failure == nil && travelled && floorHeight != nil &&
+        tracking && failure == nil && travelled && floorHeight != nil && nextRoomBoundary == nil &&
             (corners.isEmpty || corners.count >= 3) && jambs.count.isMultiple(of: 2)
     }
 
@@ -97,6 +127,10 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         started = false
     }
 
+    func disableWalk() {
+        fail("Camera tracking ended when Sitefold left the foreground. Your saved rooms are available to review.")
+    }
+
     private func fail(_ message: String) {
         guard started else { return }
         stop()
@@ -109,7 +143,7 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     }
 
     nonisolated func sessionWasInterrupted(_ session: ARSession) {
-        Task { @MainActor [weak self] in self?.fail("Tracking was interrupted. Start a new room to keep measurements consistent.") }
+        Task { @MainActor [weak self] in self?.fail("Tracking was interrupted. Review any saved rooms or start a new capture.") }
     }
 
     private func observe() {
@@ -120,6 +154,7 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         canMark = false
         guard case .normal = frame.camera.trackingState else {
             aim.removeAll()
+            armedDoor = nil
             if lostSince == nil { lostSince = frame.timestamp }
             tracking = false
             floorFrames = 0
@@ -158,15 +193,11 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             return
         }
 
-        if let prior = path.last, floorDistance(prior,here) > 0.9 {
-            return fail("The camera position jumped. Restart in better light.")
+        if let prior = lastTrackedPosition, floorDistance(prior,here) > 0.9 {
+            return fail(wholeFloor ? "The camera position jumped. Review any saved rooms or restart in better light."
+                                  : "The camera position jumped. Restart in better light.")
         }
-        if path.last.map({ floorDistance($0,here) > 0.075 }) ?? true {
-            if path.count >= 1800 { return fail("This capture is too long. Scan a single room at a time.") }
-            if path.isEmpty { firstHeading = heading }
-            path.append(here)
-            if let first = path.first, floorDistance(first,here) > 0.45 { travelled = true }
-        }
+        lastTrackedPosition = here
         let planes = frame.anchors.compactMap { $0 as? ARPlaneAnchor }
         // ARKit can replace an anchor when two horizontal patches merge.
         // A replacement must agree with the confirmed level and the last
@@ -192,6 +223,28 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         }
         floorID = tracked.identifier
         self.floorHeight = level
+        if wholeFloor {
+            if walkPaused { return }
+            if let boundary = nextRoomBoundary {
+                guard !walkInside(here, boundary), walkBoundaryDistance(here, boundary) > 0.25 else {
+                    hint = "Walk beyond the saved room to begin the next room."
+                    return
+                }
+                nextRoomBoundary = nil
+                walkMessage = nil
+            }
+            if followDoorway(from: here, at: frame.timestamp) { return }
+        }
+        if path.last.map({ floorDistance($0,here) > 0.075 }) ?? true {
+            guard path.count < 1800 else {
+                if wholeFloor { hint = "Save this room or discard its evidence to keep walking." }
+                else { fail("This capture is too long. Scan a single room at a time.") }
+                return
+            }
+            if path.isEmpty { firstHeading = heading }
+            path.append(here)
+            if let first = path.first, floorDistance(first,here) > 0.45 { travelled = true }
+        }
         let anchors = Dictionary(uniqueKeysWithValues: frame.anchors.map { ($0.identifier, $0) })
         var updated = marks
         for i in updated.indices {
@@ -202,19 +255,50 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         }
         if !updated.isEmpty { marks = updated }
         let visible = Set(planes.map(\.identifier))
-        patches = patches.filter { visible.contains($0.key) }
+        if !wholeFloor { patches = patches.filter { visible.contains($0.key) } }
+        let orientation = view.window?.windowScene?.interfaceOrientation ?? .portrait
+        let forward = SIMD3<Float>(-axis.x, -axis.y, -axis.z)
+        func inView(_ p: SIMD3<Float>) -> Bool {
+            let fromCamera = p - SIMD3<Float>(t.x, t.y, t.z)
+            guard simd_dot(forward, fromCamera) > 0.15, simd_length(fromCamera) < 9,
+                  view.bounds.width > 0, view.bounds.height > 0 else { return false }
+            let pixel = frame.camera.projectPoint(p, orientation: orientation, viewportSize: view.bounds.size)
+            return view.bounds.insetBy(dx: -15,dy: -15).contains(pixel)
+        }
         var high: (area: Double,y: Double)?
         for plane in planes {
             if plane.alignment == .horizontal {
                 let y = Double(plane.transform.columns.3.y)
                 let size = plane.planeExtent
                 let area = Double(size.width*size.height)
-                if y > Double(t.y)+0.4, (1.9...8).contains(y-level), area > (high?.area ?? 1.0) {
+                let p = plane.transform * SIMD4<Float>(plane.center, 1)
+                if y > Double(t.y)+0.4, (1.9...8).contains(y-level), area > (high?.area ?? 1.0),
+                   !wholeFloor || inView(SIMD3<Float>(p.x, p.y, p.z)) {
                     high = (area,y)
                 }
                 continue
             }
-            guard let row = wall(plane, floor: level) else { continue }
+            guard var row = wall(plane, floor: level) else { continue }
+            if wholeFloor {
+                let left = FloorPoint(row[0], row[1]), right = FloorPoint(row[2], row[3])
+                let extent = floorDistance(left, right)
+                let direction = (right - left) / extent
+                let projection = simd_dot(here - left, direction)
+                let lower = max(0, projection - 3.0), upper = min(extent, projection + 3.0)
+                guard upper - lower > 0.3 else { continue }
+                let a = left + direction * lower, b = left + direction * upper
+                let low = level + 0.65, high = min(row[5] - 0.05, level + 2.0)
+                let middle = (a + b) * 0.5
+                let positions = [a, middle, b]
+                guard positions.contains(where: { point in
+                    inView(SIMD3<Float>(Float(point.x), Float(low), Float(point.y))) ||
+                    inView(SIMD3<Float>(Float(point.x), Float(high), Float(point.y)))
+                }) else { continue }
+                row[0] = a.x
+                row[1] = a.y
+                row[2] = b.x
+                row[3] = b.y
+            }
             var observations = patches[plane.identifier] ?? []
             let patch = Patch(row: row, lastPosition: here)
             if let last = observations.last, floorDistance(last.lastPosition,here) < 0.32 {
@@ -225,18 +309,36 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             }
             patches[plane.identifier] = observations
         }
-        ceiling = high?.y
+        if let y = high?.y { ceiling = y }
+        else if !wholeFloor { ceiling = nil }
+        if wholeFloor, patches.count > 240 {
+            let nearest = patches.sorted { a,b in
+                floorDistance(a.value.last?.lastPosition ?? here, here) <
+                    floorDistance(b.value.last?.lastPosition ?? here, here)
+            }.prefix(240)
+            patches = Dictionary(uniqueKeysWithValues: nearest.map { ($0.key,$0.value) })
+        }
         walls = patches.values.compactMap { $0.last?.row }.flatMap { $0 }
+        var featureCount = 0
         if let cloud = frame.rawFeaturePoints {
             for (id,p) in zip(cloud.identifiers,cloud.points) {
                 guard p.y > Float(level)+0.08 && p.y < Float(level)+8,
-                      abs(p.x-t.x) < 15, abs(p.z-t.z) < 15 else { continue }
+                      abs(p.x-t.x) < 15, abs(p.z-t.z) < 15,
+                      !wholeFloor || inView(p) else { continue }
+                featureCount += 1
                 if let old = landmarks[id] {
                     landmarks[id] = Feature(p: p,count: old.count+1)
                 } else if landmarks.count < 30000 {
                     landmarks[id] = Feature(p: p,count: 1)
                 }
             }
+        }
+        if wholeFloor {
+            let local = patches.values.filter { observations in
+                observations.contains { floorDistance($0.lastPosition, here) < 1.5 }
+            }.count
+            let evidence = min(1, Double(featureCount) / 160) * 0.65 + min(1, Double(local) / 3) * 0.35
+            coverage.record(here,evidence: evidence)
         }
         target = projectedTarget(view,level: level)
         if let p = target {
@@ -260,8 +362,18 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         switch tool {
         case .automatic:
             if !corners.isEmpty { hint = "Guided corners are active. Undo the corner marks to return to automatic fitting." }
+            else if wholeFloor, let outline {
+                let scores = wallSupport(outline)
+                if let weak = scores.enumerated().min(by: { $0.element < $1.element }), weak.element < 0.56 {
+                    hint = "Scan the amber wall sections from another angle."
+                } else {
+                    hint = "Save this room before moving on, or cross a marked doorway."
+                }
+            }
             else if outline != nil { hint = "Check that the outline covers the whole room. Scan the ceiling or build the plan." }
-            else { hint = "Walk around the room. Include each wall and both sides of every corner." }
+            else if wholeFloor, let confidence = coverage.confidence(near: here), confidence < 0.42 {
+                hint = "This area has weak coverage. Move slowly and face a textured wall."
+            } else { hint = "Walk around the room. Include each wall and both sides of every corner." }
         case .corner:
             hint = canMark ? "Mark each floor corner in order, just once." : "Aim down at a floor corner and hold steady."
         case .door:
@@ -328,15 +440,126 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         let anchor = ARAnchor(transform: m)
         view.session.add(anchor: anchor)
         marks.append(Mark(id: anchor.identifier, kind: tool, level: y, position: p))
+        armedDoor = nil
         aim.removeAll()
         canMark = false
     }
 
     func undo() {
+        armedDoor = nil
         if let id = marks.popLast()?.id, let view = preview,
            let anchor = view.session.currentFrame?.anchors.first(where: { $0.identifier == id }) {
             view.session.remove(anchor: anchor)
         }
+    }
+
+    func segment() throws -> Segment {
+        let evidence = try snapshot()
+        var stable = [UInt64: WalkLandmark]()
+        if wholeFloor {
+            for (id,point) in landmarks where point.count >= 3 {
+                stable[id] = WalkLandmark(point: FloorPoint(Double(point.p.x),Double(point.p.z)),
+                                          height: Double(point.p.y) - evidence.floor)
+            }
+        }
+        return Segment(evidence: evidence,corners: corners,jambs: jambs,landmarks: stable,coverage: coverage)
+    }
+
+    func wallSupport(_ fit: RoomPlanFit) -> [Double] {
+        if fit.guided { return fit.corners.map { _ in 0.7 } }
+        return zip(fit.sides, fit.lengths).map { side, length in
+            min(side.support, min(1, side.observed / length), max(0, 1 - side.residual * 10))
+        }
+    }
+
+    @discardableResult
+    func saveRoom(_ fit: RoomPlanFit, segment: Segment) -> Bool {
+        let nearby = segment.landmarks.filter { _,landmark in
+            walkInside(landmark.point, fit.corners) || walkBoundaryDistance(landmark.point, fit.corners) < 0.45
+        }
+        let observation = WalkFootprint(outline: fit.corners,landmarks: nearby,coverage: segment.coverage,
+                                        wallSupport: wallSupport(fit))
+        var next = walk
+        let outcome = next.capture(fit,observation: observation,limit: Scan.roomLimit)
+        walkMessage = outcome.message
+        guard outcome.accepted else { return false }
+        walk = next
+        discardSegment()
+        nextRoomBoundary = fit.corners
+        walkMessage = outcome.message
+        return true
+    }
+
+    func discardSegment() {
+        fitTask?.cancel()
+        fitTask = nil
+        armedDoor = nil
+        if let session = preview?.session {
+            let markIDs = Set(marks.map(\.id))
+            for anchor in session.currentFrame?.anchors ?? [] where markIDs.contains(anchor.identifier) {
+                session.remove(anchor: anchor)
+            }
+        }
+        marks.removeAll()
+        path.removeAll()
+        patches.removeAll()
+        landmarks.removeAll()
+        aim.removeAll()
+        outline = nil
+        ceiling = nil
+        target = nil
+        firstHeading = nil
+        travelled = false
+        canMark = false
+        walls = []
+        tool = .automatic
+        coverage = WalkCoverage()
+        lastFit = -1
+        nextRoomBoundary = nil
+        walkMessage = nil
+    }
+
+    func undoRoom() {
+        var next = walk
+        guard next.undo() else { return }
+        walk = next
+        if let boundary = nextRoomBoundary, !next.rooms.contains(where: { $0.observation.outline == boundary }) {
+            nextRoomBoundary = nil
+        }
+        walkMessage = "Undid the last room save or alignment."
+    }
+
+    private func followDoorway(from here: FloorPoint, at time: TimeInterval) -> Bool {
+        if var door = armedDoor, time - door.armedAt <= 4 {
+            if door.gate.update(here,timestamp: time) {
+                armedDoor = nil
+                return saveRoom(door.fit,segment: door.segment)
+            }
+            if walkSegmentDistance(here,door.gate.a,door.gate.b) <= 1.1 {
+                armedDoor = door
+                return false
+            }
+        }
+        armedDoor = nil
+        guard isReady, !jambs.isEmpty, walk.rooms.count < Scan.roomLimit else { return false }
+        let height = floorHeight.flatMap { level in ceiling.map { $0 - level } }
+        let candidate = corners.isEmpty ? outline : (try? RoomPlanFit.marked(corners,height: height))
+        guard var fit = candidate, walkInside(here,fit.corners) else { return false }
+        if !fit.guided, wallSupport(fit).contains(where: { $0 < 0.55 }) { return false }
+        let currentJambs = jambs
+        do {
+            for i in stride(from: 0,to: currentJambs.count,by: 2) {
+                try fit.addDoor(currentJambs[i],currentJambs[i+1])
+            }
+            let nearest = fit.doors.min {
+                walkSegmentDistance(here,$0.0,$0.1) < walkSegmentDistance(here,$1.0,$1.1)
+            }
+            guard let door = nearest, walkSegmentDistance(here,door.0,door.1) < 0.8,
+                  var gate = WalkDoorGate(a: door.0,b: door.1,room: fit.corners) else { return false }
+            _ = gate.update(here,timestamp: time)
+            armedDoor = try ArmedDoor(gate: gate,fit: fit,segment: segment(),armedAt: time)
+        } catch { return false }
+        return false
     }
 
     func snapshot() throws -> RoomEvidence {

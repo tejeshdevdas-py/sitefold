@@ -413,7 +413,7 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
                 >
                   <Camera size={23} />
                   <span>
-                    Scan with camera<small>One room · No LiDAR needed</small>
+                    Scan with camera<small>Connected rooms, photos or video · No LiDAR needed</small>
                   </span>
                   <ChevronRight size={17} />
                 </button>

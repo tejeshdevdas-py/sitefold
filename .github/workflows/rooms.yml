@@ -6,6 +6,11 @@ on:
       - 'ios/Vision/**'
       - 'ios/Sitefold/Room*.swift'
       - 'ios/Sitefold/CameraRoom*.swift'
+      - 'ios/Sitefold/Walk*.swift'
+      - 'ios/Sitefold/Recognition*.swift'
+      - 'ios/Sitefold/PhotoCapture.swift'
+      - 'ios/Tests/Walk*'
+      - 'ios/Tests/Recognition*'
       - 'ios/Sitefold/Scan.swift'
       - 'ios/Sitefold/Survey*.swift'
       - 'ios/Sitefold/StereoDepth.swift'
@@ -26,7 +31,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Type-check the capture UI and camera adapters on iOS 17
+        run: xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios17.0 -I ios/Vision/include -typecheck ios/Sitefold/*.swift
+      - name: Replay a connected walk and reject false loops
+        if: ${{ !cancelled() }}
+        run: |
+          swiftc -O ios/Sitefold/WalkRegistration.swift ios/Tests/WalkCheck.swift -o "$RUNNER_TEMP/walk"
+          "$RUNNER_TEMP/walk"
+      - name: Check marker scale and opening and furniture suggestions
+        if: ${{ !cancelled() }}
+        run: |
+          swiftc -swift-version 5 ios/Sitefold/RecognitionGeometry.swift ios/Tests/RecognitionCheck.swift -o "$RUNNER_TEMP/objects"
+          "$RUNNER_TEMP/objects"
+      - name: Read local movie files into overlapping views
+        if: ${{ !cancelled() }}
+        run: |
+          swiftc -swift-version 5 ios/Sitefold/RecognitionMovie.swift ios/Tests/RecognitionMovieCheck.swift -o "$RUNNER_TEMP/movie"
+          "$RUNNER_TEMP/movie"
       - name: Test automatic enclosure, incomplete and concave rooms
+        if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/vision" "$RUNNER_TEMP/indoor"
           for file in ios/Vision/*.cpp; do
@@ -45,7 +68,7 @@ jobs:
         run: |
           clang++ -O3 -std=c++17 ios/Tests/IndoorFixture.cpp -o "$RUNNER_TEMP/render"
           "$RUNNER_TEMP/render" "$RUNNER_TEMP/indoor"
-          swiftc -O -swift-version 5 -I ios/Vision/include -lc++ "$RUNNER_TEMP/vision/"*.o ios/Sitefold/Survey*.swift ios/Sitefold/StereoDepth.swift ios/Sitefold/Scan.swift ios/Sitefold/RoomPlanFit.swift ios/Sitefold/RoomPhotos.swift ios/Tests/RoomPhotosCheck.swift -o "$RUNNER_TEMP/photos"
+          swiftc -O -swift-version 5 -I ios/Vision/include -lc++ "$RUNNER_TEMP/vision/"*.o ios/Sitefold/Survey*.swift ios/Sitefold/StereoDepth.swift ios/Sitefold/Scan.swift ios/Sitefold/RoomPlanFit.swift ios/Sitefold/RecognitionGeometry.swift ios/Sitefold/RecognitionVision.swift ios/Sitefold/RoomPhotos.swift ios/Tests/RoomPhotosCheck.swift -o "$RUNNER_TEMP/photos"
           "$RUNNER_TEMP/photos" "$RUNNER_TEMP/indoor" "$RUNNER_TEMP/Studio.sitefold-room.json"
           node ios/Tests/RoomFit.mjs "$RUNNER_TEMP/Studio.sitefold-room.json"
       - name: Save synthetic room and measured outline for inspection

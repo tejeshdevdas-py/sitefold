@@ -31,6 +31,8 @@ struct Scan: Encodable {
         let referenceLength: Double?
         let residual: Double
         let guided: Bool
+        var capture: String? = nil
+        var scaleMarker: Double? = nil
     }
 
     enum Confidence: String, Encodable { case low, medium, high }

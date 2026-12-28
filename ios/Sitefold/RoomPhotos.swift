@@ -3,8 +3,8 @@ import Foundation
 import ImageIO
 import simd
 
-/// Unposed, upright stills from a single room. The reconstruction has no
-/// physical scale. The review must calibrate it against a known wall length.
+/// Unposed, upright views from a single room. The reconstruction has no
+/// physical scale until a verified marker or wall reference calibrates it.
 actor RoomPhotos {
     typealias Point = SIMD3<Float>
     private let forceCPU: Bool
@@ -28,7 +28,38 @@ actor RoomPhotos {
         }
     }
 
+    struct Measurement: Sendable {
+        let evidence: RoomEvidence
+        let frame: RoomPhotoFrame
+    }
+
     func reconstruct(images: [URL], update: @escaping @Sendable (String, Double) async -> Void) async throws -> RoomEvidence {
+        try await measure(images: images, review: false, update: update).measurement.evidence
+    }
+
+    func reconstructForReview(images: [URL], isMovie: Bool,
+                              update: @escaping @Sendable (String, Double) async -> Void) async throws -> RecognizedRoom {
+        let captured = try await measure(images: images, review: true) { stage, fraction in
+            await update(stage, 0.88*fraction)
+        }
+        let fit = try RoomPlanFit.automatic(captured.measurement.evidence)
+        let frame = captured.measurement.frame
+        let samples = captured.surfaces
+        let count = min(samples.count, 100_000)
+        let cloud = (0..<count).map { i in
+            let sample = samples[i*samples.count/count]
+            return RoomRecognition.Surface(point: frame.point(sample.p), view: sample.view)
+        }
+        var recognition = try await RecognitionVision.analyze(cameras: captured.cameras, frame: frame,
+            surfaces: cloud, fit: fit) { stage, fraction in await update(stage, 0.88 + 0.12*fraction) }
+        recognition.isMovie = isMovie
+        await update("Ready for review", 1)
+        return RecognizedRoom(fit: fit, recognition: recognition)
+    }
+
+    private func measure(images: [URL], review: Bool,
+                         update: @escaping @Sendable (String, Double) async -> Void) async throws
+        -> (measurement: Measurement, cameras: [SurveyCamera], surfaces: [Surface]) {
         guard (6...100).contains(images.count) else { throw Failure.count }
         let solution = try await SurveyPoses().solve(images: images) { fraction in
             await update("Calibrating room photos", 0.4 * fraction)
@@ -84,10 +115,10 @@ actor RoomPhotos {
                               emit: { Self.collect($0, into: &surfaces) }, preview: true)
         try Task.checkCancellation()
         await update("Finding the floor and walls", 0.96)
-        let evidence = try Self.evidence(surfaces, centers: cameras.map(\.center),
-                                         forward: cameras.first?.rotation.transpose.columns.2)
+        let measurement = try Self.spatialEvidence(surfaces, centers: cameras.map(\.center),
+                                                  forward: cameras.first?.rotation.transpose.columns.2)
         await update("Fitting the room", 1)
-        return evidence
+        return (measurement, review ? cameras : [], review ? surfaces : [])
     }
 
     private static func prepare(_ original: SurveyCamera, at url: URL) throws -> SurveyCamera {
@@ -232,6 +263,10 @@ actor RoomPhotos {
     }
 
     static func evidence(_ surfaces: [Surface], centers: [Point], forward: Point? = nil) throws -> RoomEvidence {
+        try spatialEvidence(surfaces, centers: centers, forward: forward).evidence
+    }
+
+    private static func spatialEvidence(_ surfaces: [Surface], centers: [Point], forward: Point?) throws -> Measurement {
         try Task.checkCancellation()
         guard centers.count >= 6, surfaces.count >= 300,
               centers.allSatisfy({ simd_length_squared($0).isFinite }),
@@ -288,6 +323,13 @@ actor RoomPhotos {
             evidence.samples.append(Double(p.y))
             evidence.samples.append(Double(p.z))
         }
-        return evidence
+        let frame = RoomPhotoFrame(origin: origin, right: right, up: up, back: back,
+                                   floor: floor.level, radius: radius, scale: scale)
+        return Measurement(evidence: evidence, frame: frame)
     }
+}
+
+struct RecognizedRoom: Sendable {
+    let fit: RoomPlanFit
+    let recognition: RoomRecognition
 }

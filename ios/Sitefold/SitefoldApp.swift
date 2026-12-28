@@ -165,9 +165,9 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         let id = UUID()
         request = id
         scanReply = reply
-        let capture = CameraRoom { [weak self] room in
+        let capture = CameraRoom { [weak self] rooms in
             guard let self, self.request == id else { return }
-            do { self.finishScan(try room?.json()) }
+            do { self.finishScan(try rooms.map { try Scan.json(scans: $0) }) }
             catch { self.finishScan(nil, error: error.localizedDescription) }
         }
         let host = UIHostingController(rootView: capture)

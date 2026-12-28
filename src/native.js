@@ -55,7 +55,9 @@ export async function scanCameraRoom() {
   const response = await handlers.sitefoldCameraRoom.postMessage({})
   if (response == null) return null
   const scan = JSON.parse(response)
-  if (!scan?.camera) throw Error('Camera measurements are missing. Try scanning the room again.')
+  const rooms = scan?.format === 'sitefold-lidar-floor' ? scan.scans : [scan]
+  if (!Array.isArray(rooms) || !rooms.length || !rooms.every((room) => room?.camera))
+    throw Error('Camera measurements are missing. Try scanning the room again.')
   return scan
 }
 

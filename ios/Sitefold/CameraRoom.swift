@@ -9,9 +9,13 @@ import UniformTypeIdentifiers
 /// photo workflow has no motion data and must supply a scale in review.
 @MainActor
 struct CameraRoom: View {
-    let finish: (Scan?) -> Void
+    private enum CaptureMode { case room, floor, photos }
+
+    let finish: ([Scan]?) -> Void
     @Environment(\.scenePhase) private var scenePhase
     @State private var tracking: RoomTracking?
+    @State private var recognition: RoomRecognition?
+    @State private var reviewingFloor = false
     @State private var camera: LiveCamera?
     @State private var photos: RoomImages?
     @State private var count = 0
@@ -31,7 +35,7 @@ struct CameraRoom: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(result == nil ? "Camera room" : "Check measurements")
+                .navigationTitle(result != nil ? "Check measurements" : tracking?.wholeFloor == true ? "Walk the floor" : "Camera room")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -44,10 +48,21 @@ struct CameraRoom: View {
         .alert("Check the capture",isPresented: Binding(get: { error != nil },set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil }
         } message: { Text(error ?? "") }
+        .sheet(isPresented: $reviewingFloor,onDismiss: {
+            tracking?.walkPaused = false
+        }) {
+            if let tracking {
+                WalkReview(tracking: tracking,close: { reviewingFloor = false },accept: close)
+            }
+        }
         .onChange(of: scenePhase) { _,phase in
             if phase == .background && (tracking != nil || camera != nil || progress != nil) {
-                restart()
-                error = "Keep Sitefold open while scanning. Start a new capture."
+                if let tracking, tracking.wholeFloor, !tracking.walk.rooms.isEmpty {
+                    tracking.disableWalk()
+                } else {
+                    restart()
+                    error = "Keep Sitefold open while scanning. Start a new capture."
+                }
             }
         }
         .onDisappear { if !closed { restart() } }
@@ -55,9 +70,12 @@ struct CameraRoom: View {
 
     @ViewBuilder private var content: some View {
         if let result {
-            CameraRoomReview(fit: result,photos: usingPhotos,accept: { close($0) },restart: restart)
+            CameraRoomReview(fit: result,photos: usingPhotos,recognition: recognition,accept: { close([$0]) },restart: restart)
         } else if let tracking {
-            LiveRoomControls(session: tracking,restart: restart,build: solveLive)
+            LiveRoomControls(session: tracking,restart: restart,build: solveLive,review: {
+                tracking.walkPaused = true
+                reviewingFloor = true
+            })
                 .disabled(progress != nil)
                 .overlay { if progress != nil { ProgressView("Fitting walls").padding().background(.regularMaterial,in: RoundedRectangle(cornerRadius: 16)) } }
         } else if let progress {
@@ -91,18 +109,23 @@ struct CameraRoom: View {
                 Label("Live room scan",systemImage: "viewfinder").font(.title2.bold())
                 Text("Set the floor, then walk around one room. Sitefold finds the walls and estimates distances using the rear camera and motion sensors.")
                 if ARWorldTrackingConfiguration.isSupported {
-                    Button { start(stills: false) } label: {
+                    Button { start(.room) } label: {
                         Label("Start live scan",systemImage: "camera").frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent)
+                    Button { start(.floor) } label: {
+                        Label("Walk the whole floor",systemImage: "point.topleft.down.to.point.bottomright.curvepath").frame(maxWidth: .infinity)
+                    }.buttonStyle(.bordered)
+                        .accessibilityIdentifier("walkWholeFloor")
+                    Text("Save each room as you go. The camera keeps one map for this floor.").font(.footnote)
                 } else {
                     Text("Live tracking is unavailable here. You can still use overlapping photos.").foregroundStyle(.secondary)
                 }
                 Divider()
-                Label("Photos only",systemImage: "photo.on.rectangle").font(.title2.bold())
-                Text("Take 30–60 overlapping views while moving sideways. Include the floor, ceiling and corners. Keep the same lens. Use one known wall length to set the scale.")
+                Label("Photos or video",systemImage: "photo.on.rectangle").font(.title2.bold())
+                Text("Use 30–60 overlapping photos or a slow walk video of one room. Include the floor, ceiling and corners. Keep the same lens. Use one known wall length or the printed marker to set the scale.")
                 if MTLCreateSystemDefaultDevice() != nil {
                     if LiveCamera.available {
-                        Button { start(stills: true) } label: {
+                        Button { start(.photos) } label: {
                             Label("Take room photos",systemImage: "camera.fill").frame(maxWidth: .infinity)
                         }.buttonStyle(.bordered)
                     }
@@ -130,8 +153,15 @@ struct CameraRoom: View {
                         }
                     }
                     Text("Choose 6–100 local photos in capture order. Files uses filename order.").font(.footnote)
+                    RoomMoviePicker { selection in
+                        switch selection {
+                        case .success(let url): solvePhotos(movie: url)
+                        case .failure(let failure): error = failure.localizedDescription
+                        }
+                    }
+                    RoomScaleMarkerLink()
                 } else { Text("Photo reconstruction requires Metal graphics.") }
-                Text("Both modes work without LiDAR. Camera originals are temporary. Only measurements go to your plan. Verify important dimensions on site.")
+                Text("These captures work without LiDAR. Camera originals are temporary. Verify important dimensions on site.")
                     .font(.footnote).foregroundStyle(.secondary)
                 #if targetEnvironment(simulator) && DEBUG
                 if let fixture = ProcessInfo.processInfo.environment["SITEFOLD_TEST_CAMERA_ROOM"],
@@ -146,7 +176,7 @@ struct CameraRoom: View {
         }
     }
 
-    private func start(stills: Bool) {
+    private func start(_ mode: CaptureMode) {
         let id = token
         stage = "Opening the camera"
         progress = 0
@@ -160,10 +190,10 @@ struct CameraRoom: View {
             }
             do {
                 keepAwake()
-                if stills {
+                if mode == .photos {
                     photos = try RoomImages()
                     camera = try LiveCamera()
-                } else { tracking = RoomTracking() }
+                } else { tracking = RoomTracking(wholeFloor: mode == .floor) }
             } catch {
                 restart()
                 self.error = error.localizedDescription
@@ -171,16 +201,16 @@ struct CameraRoom: View {
         }
     }
 
-    private func solvePhotos(captured: RoomImages? = nil, picks: [PhotosPickerItem] = [], urls: [URL] = []) {
+    private func solvePhotos(captured: RoomImages? = nil, picks: [PhotosPickerItem] = [], urls: [URL] = [], movie: URL? = nil) {
         keepAwake()
         usingPhotos = true
-        stage = "Preparing room photos"
+        stage = movie == nil ? "Preparing room photos" : "Reading room video"
         progress = 0
         let id = token
         job = Task {
             do {
                 let images = try captured ?? RoomImages()
-                let plan = try await images.solve(picks: picks,urls: urls) { label,fraction in
+                let plan = try await images.solve(picks: picks,urls: urls,movie: movie) { label,fraction in
                     await MainActor.run {
                         if id == token, let prior = progress, fraction >= prior {
                             stage = label
@@ -191,7 +221,8 @@ struct CameraRoom: View {
                 try Task.checkCancellation()
                 guard id == token else { return }
                 stop()
-                result = plan
+                recognition = plan.recognition
+                result = plan.fit
             } catch {
                 guard id == token, !Task.isCancelled else { return }
                 // In-app photographs have no library copy. Preserve the set
@@ -212,25 +243,36 @@ struct CameraRoom: View {
     private func solveLive() {
         guard let tracking, progress == nil else { return }
         do {
-            let snapshot = try tracking.snapshot()
-            let corners = tracking.corners, doors = tracking.jambs
+            let segment = try tracking.segment()
             let id = token
+            tracking.walkPaused = tracking.wholeFloor
             progress = 0
             job = Task {
                 do {
-                    let plan = try await RoomBuilder().build(snapshot,corners: corners,jambs: doors)
+                    let plan = try await RoomBuilder().build(segment.evidence,corners: segment.corners,jambs: segment.jambs)
                     try Task.checkCancellation()
                     guard id == token else { return }
                     if let failure = tracking.failure { throw RoomIssue(failure) }
-                    stop()
-                    result = plan
+                    if tracking.wholeFloor {
+                        liveSave(plan,segment: segment,tracking: tracking)
+                    } else {
+                        stop()
+                        result = plan
+                    }
                 } catch {
                     guard id == token, !Task.isCancelled else { return }
+                    tracking.walkPaused = false
                     progress = nil
                     self.error = error.localizedDescription
                 }
             }
         } catch { self.error = error.localizedDescription }
+    }
+
+    private func liveSave(_ plan: RoomPlanFit, segment: RoomTracking.Segment, tracking: RoomTracking) {
+        tracking.saveRoom(plan,segment: segment)
+        tracking.walkPaused = false
+        progress = nil
     }
 
     private func keepAwake() {
@@ -242,6 +284,7 @@ struct CameraRoom: View {
         token = UUID()
         job?.cancel()
         job = nil
+        reviewingFloor = false
         tracking?.stop()
         tracking = nil
         camera?.stop()
@@ -256,14 +299,15 @@ struct CameraRoom: View {
     private func restart() {
         stop()
         usingPhotos = false
+        recognition = nil
         result = nil
     }
 
-    private func close(_ scan: Scan?) {
+    private func close(_ scans: [Scan]?) {
         guard !closed else { return }
         closed = true
         stop()
-        finish(scan)
+        finish(scans)
     }
 }
 
@@ -284,12 +328,16 @@ private struct LiveRoomControls: View {
     @Environment(\.verticalSizeClass) private var vertical
     let restart: () -> Void
     let build: () -> Void
+    let review: () -> Void
 
     var body: some View {
         if let failure = session.failure {
             VStack(spacing: 20) {
                 Text(failure).multilineTextAlignment(.center)
-                Button("Start over",action: restart).buttonStyle(.borderedProminent)
+                if session.wholeFloor, !session.walk.rooms.isEmpty {
+                    Button("Review saved rooms",action: review).buttonStyle(.borderedProminent)
+                }
+                Button("Start over",action: restart).buttonStyle(.bordered)
             }.padding()
         } else {
             let compact = vertical == .compact
@@ -309,10 +357,17 @@ private struct LiveRoomControls: View {
                     .overlay(alignment: .topTrailing) {
                         if session.floorHeight != nil {
                             let auto = session.corners.isEmpty ? session.outline : nil
-                            RoomDiagram(points: auto?.corners ?? session.corners,closed: auto != nil,
-                                        segments: session.walls,position: session.position,
-                                        heading: session.heading,jambs: session.jambs)
-                                .frame(width: compact ? 114 : 150,height: compact ? 88 : 126).padding(10)
+                            if session.wholeFloor {
+                                WalkMap(walk: session.walk,current: auto?.corners ?? session.corners,
+                                        currentSupport: auto.map(session.wallSupport) ?? [],
+                                        coverage: session.coverage,position: session.position,heading: session.heading)
+                                    .frame(width: compact ? 134 : 174,height: compact ? 104 : 144).padding(10)
+                            } else {
+                                RoomDiagram(points: auto?.corners ?? session.corners,closed: auto != nil,
+                                            segments: session.walls,position: session.position,
+                                            heading: session.heading,jambs: session.jambs)
+                                    .frame(width: compact ? 114 : 150,height: compact ? 88 : 126).padding(10)
+                            }
                         }
                     }
                 VStack(spacing: 10) {
@@ -322,6 +377,9 @@ private struct LiveRoomControls: View {
                         }.pickerStyle(.segmented)
                     }
                     Text(session.hint).font(.subheadline).multilineTextAlignment(.center)
+                    if session.wholeFloor, let message = session.walkMessage {
+                        Text(message).font(.caption).multilineTextAlignment(.center)
+                    }
                     if session.floorHeight == nil {
                         Button("Set floor",action: session.mark)
                             .buttonStyle(.borderedProminent).disabled(!session.canMark)
@@ -333,7 +391,8 @@ private struct LiveRoomControls: View {
                                 Text(session.corners.isEmpty ? "\(session.walls.count/7) wall patches" : "\(session.corners.count) corners")
                             }
                             Text("\(session.jambs.count/2) doors")
-                            if session.ceiling != nil { Label("Ceiling",systemImage: "checkmark") }
+                            if session.wholeFloor { Text("\(session.walk.rooms.count) saved") }
+                            else if session.ceiling != nil { Label("Ceiling",systemImage: "checkmark") }
                         }.font(.caption.monospacedDigit())
                         HStack {
                             if !session.marks.isEmpty {
@@ -344,10 +403,18 @@ private struct LiveRoomControls: View {
                                 Button(session.tool == .corner ? "Mark corner" : "Mark jamb",action: session.mark)
                                     .disabled(!session.canMark)
                             }
-                            Button("Build plan",action: build)
+                            Button(session.wholeFloor ? "Save room" : "Build plan",action: build)
                                 .buttonStyle(.borderedProminent).disabled(!session.isReady)
                         }
-                        if !session.travelled { Text("Move sideways to establish scale.").font(.footnote) }
+                        if session.wholeFloor {
+                            HStack {
+                                Button("Review floor",action: review).disabled(session.walk.rooms.isEmpty)
+                                    .accessibilityIdentifier("reviewWalk")
+                                Button("Discard segment",role: .destructive,action: session.discardSegment)
+                                    .disabled(!session.travelled && session.marks.isEmpty)
+                            }.font(.footnote)
+                        }
+                        if !session.wholeFloor && !session.travelled { Text("Move sideways to establish scale.").font(.footnote) }
                         else if !session.jambs.count.isMultiple(of: 2) { Text("Complete the door pair or undo the last mark.").font(.footnote) }
                         else if session.corners.count == 1 || session.corners.count == 2 { Text("Mark at least three corners or undo all to use Auto.").font(.footnote) }
                         Button("Restart",role: .destructive,action: restart).font(.footnote)

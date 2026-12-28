@@ -139,8 +139,19 @@ actor RoomImages {
         images.append(url)
     }
 
-    func solve(picks: [PhotosPickerItem], urls: [URL],
-               update: @escaping @Sendable (String,Double) async -> Void) async throws -> RoomPlanFit {
+    func solve(picks: [PhotosPickerItem], urls: [URL], movie: URL? = nil,
+               update: @escaping @Sendable (String,Double) async -> Void) async throws -> RecognizedRoom {
+        if let movie {
+            guard images.isEmpty, picks.isEmpty, urls.isEmpty else {
+                throw RoomIssue("Choose one room video or a set of photos.")
+            }
+            let frames = try await RecognitionMovie.extract(movie, into: files.images) { fraction in
+                await update("Selecting clear video frames", 0.12*fraction)
+            }
+            return try await RoomPhotos().reconstructForReview(images: frames, isMovie: true) { stage, progress in
+                await update(stage, 0.12+0.88*progress)
+            }
+        }
         let items = picks.map(PhotoInput.photo) + urls.map(PhotoInput.file)
         guard (6...100).contains(images.count + items.count) else { throw RoomPhotos.Failure.count }
         for (i,item) in items.enumerated() {
@@ -151,10 +162,9 @@ actor RoomImages {
             }
             try await add(data)
         }
-        let evidence = try await RoomPhotos().reconstruct(images: images) { stage, progress in
-            await update(stage,0.06+progress*0.91)
+        return try await RoomPhotos().reconstructForReview(images: images, isMovie: false) { stage, progress in
+            await update(stage,0.06+progress*0.94)
         }
-        return try RoomPlanFit.automatic(evidence)
     }
 }
 

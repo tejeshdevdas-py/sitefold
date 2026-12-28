@@ -5,7 +5,19 @@
 	objectVersion = 56;
 	objects = {
 		AF0000000000000000000134 /* CameraRoomReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CameraRoomReview.swift"; sourceTree = "<group>"; };
+		B00000000000000000000020 /* RecognitionGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecognitionGeometry.swift"; sourceTree = "<group>"; };
+		B00000000000000000000021 /* RecognitionMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecognitionMovie.swift"; sourceTree = "<group>"; };
+		B00000000000000000000022 /* RecognitionReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecognitionReview.swift"; sourceTree = "<group>"; };
+		B00000000000000000000023 /* RecognitionVision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecognitionVision.swift"; sourceTree = "<group>"; };
+		B00000000000000000000024 /* WalkRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalkRegistration.swift"; sourceTree = "<group>"; };
+		B00000000000000000000025 /* WalkReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalkReview.swift"; sourceTree = "<group>"; };
 		AF0000000000000000000144 = {isa = PBXBuildFile; fileRef = AF0000000000000000000134; };
+		C00000000000000000000020 = {isa = PBXBuildFile; fileRef = B00000000000000000000020; };
+		C00000000000000000000021 = {isa = PBXBuildFile; fileRef = B00000000000000000000021; };
+		C00000000000000000000022 = {isa = PBXBuildFile; fileRef = B00000000000000000000022; };
+		C00000000000000000000023 = {isa = PBXBuildFile; fileRef = B00000000000000000000023; };
+		C00000000000000000000024 = {isa = PBXBuildFile; fileRef = B00000000000000000000024; };
+		C00000000000000000000025 = {isa = PBXBuildFile; fileRef = B00000000000000000000025; };
 		AF0000000000000000000133 /* CameraRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CameraRoom.swift"; sourceTree = "<group>"; };
 		AF0000000000000000000143 = {isa = PBXBuildFile; fileRef = AF0000000000000000000133; };
 		AF0000000000000000000136 /* SitefoldRoom.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "SitefoldRoom.h"; sourceTree = "<group>"; };
@@ -115,6 +127,12 @@
 				AF00000000000000000000B0 /* PhotoCapture.swift */,
 				AF00000000000000000000B3 /* LiveCamera.swift */,
 				AF0000000000000000000134 /* CameraRoomReview.swift */,
+				B00000000000000000000020 /* RecognitionGeometry.swift */,
+				B00000000000000000000021 /* RecognitionMovie.swift */,
+				B00000000000000000000022 /* RecognitionReview.swift */,
+				B00000000000000000000023 /* RecognitionVision.swift */,
+				B00000000000000000000024 /* WalkRegistration.swift */,
+				B00000000000000000000025 /* WalkReview.swift */,
 				AF0000000000000000000133 /* CameraRoom.swift */,
 				AF0000000000000000000132 /* RoomPhotos.swift */,
 				AF0000000000000000000131 /* RoomTracking.swift */,
@@ -160,6 +178,12 @@
 				AF00000000000000000000C0 /* PhotoCapture.swift */,
 				AF00000000000000000000C3 /* LiveCamera.swift */,
 				AF0000000000000000000144 /* CameraRoomReview.swift */,
+				C00000000000000000000020 /* RecognitionGeometry.swift */,
+				C00000000000000000000021 /* RecognitionMovie.swift */,
+				C00000000000000000000022 /* RecognitionReview.swift */,
+				C00000000000000000000023 /* RecognitionVision.swift */,
+				C00000000000000000000024 /* WalkRegistration.swift */,
+				C00000000000000000000025 /* WalkReview.swift */,
 				AF0000000000000000000143 /* CameraRoom.swift */,
 				AF0000000000000000000142 /* RoomPhotos.swift */,
 				AF0000000000000000000141 /* RoomTracking.swift */,

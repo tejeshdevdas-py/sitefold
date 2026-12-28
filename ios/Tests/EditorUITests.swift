@@ -24,7 +24,10 @@ final class EditorUITests: XCTestCase {
         camera.tap()
         let fixtureWalls = app.buttons["testRoomWalls"].firstMatch
         XCTAssertTrue(fixtureWalls.waitForExistence(timeout: 25))
-        if !fixtureWalls.isHittable { app.swipeUp() }
+        for _ in 0..<4 {
+            if fixtureWalls.isHittable { break }
+            app.swipeUp()
+        }
         fixtureWalls.tap()
         let checked = app.switches["roomChecked"].firstMatch
         let review = app.navigationBars["Check measurements"].firstMatch

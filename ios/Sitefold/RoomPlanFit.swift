@@ -181,12 +181,12 @@ struct RoomPlanFit: Sendable {
     }
 
     func scan(photos: Bool, reference: Int? = nil, metres: Double? = nil,
-              enteredHeight: Double? = nil) throws -> Scan {
+              enteredHeight: Double? = nil, sharedOrigin: FloorPoint? = nil) throws -> Scan {
         let scale = try factor(reference: reference, metres: metres, photos: photos)
         let measured = height.map { $0 * scale }.flatMap { (1.2...30).contains($0) ? $0 : nil }
         let h = enteredHeight ?? measured ?? 2.7
         guard (1.2...30).contains(h) else { throw RoomIssue("Check the ceiling height in metres.") }
-        let origin = corners[0]
+        let origin = sharedOrigin ?? corners[0]
         func point(_ p: FloorPoint) -> Scan.Point {
             let local = (p - origin) * scale
             return Scan.Point(x: Float(local.x), y: Float(local.y))

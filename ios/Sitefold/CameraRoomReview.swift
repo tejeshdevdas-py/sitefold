@@ -84,6 +84,7 @@ struct RoomDiagram: View {
 struct CameraRoomReview: View {
     let fit: RoomPlanFit
     let photos: Bool
+    let recognition: RoomRecognition?
     let accept: (Scan) -> Void
     let restart: () -> Void
     @State private var reference: Int?
@@ -92,25 +93,37 @@ struct CameraRoomReview: View {
     @State private var comparison = ""
     @State private var checkIndex: Int?
     @State private var acknowledged = false
+    @State private var useMarker = true
+    @State private var selectedSuggestions: Set<Int> = []
     @FocusState private var editing: Bool
 
     private func number(_ string: String) -> Double? {
         Double(string.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",",with: "."))
     }
 
+    private var markerActive: Bool { reference == nil && useMarker && recognition?.marker != nil }
+    private var effectiveReference: Int? { markerActive ? 0 : reference }
+
+    private var effectiveLength: Double? {
+        if markerActive, let factor = recognition?.marker?.factor { return fit.lengths[0] * factor }
+        return number(length)
+    }
+
     private var measurement: Result<Scan,Error> {
         Result {
             if !height.isEmpty && number(height) == nil { throw RoomIssue("Enter a valid ceiling height.") }
-            return try fit.scan(photos: photos,reference: reference,metres: number(length),enteredHeight: number(height))
+            let scan = try fit.scan(photos: photos,reference: effectiveReference,metres: effectiveLength,enteredHeight: number(height))
+            guard let recognition, let scale else { return scan }
+            return recognition.applying(to: scan,fit: fit,scale: scale,selected: selectedSuggestions,markerUsed: markerActive)
         }
     }
 
     private var scale: Double? {
-        try? fit.factor(reference: reference,metres: number(length),photos: photos)
+        try? fit.factor(reference: effectiveReference,metres: effectiveLength,photos: photos)
     }
 
     private var difference: Double? {
-        guard let scale, let checkIndex, checkIndex != reference, let actual = number(comparison),
+        guard let scale, let checkIndex, checkIndex != effectiveReference, let actual = number(comparison),
               (0.12...100).contains(actual) else { return nil }
         return abs(fit.lengths[checkIndex]*scale - actual)
     }
@@ -144,11 +157,11 @@ struct CameraRoomReview: View {
                     Text("The green marker shows the first calibrated camera and its direction.").font(.footnote)
                 }
             } header: {
-                Text(photos ? "Room photos" : fit.guided ? "Guided corners" : "Automatic outline")
+                Text(recognition?.isMovie == true ? "Room video" : photos ? "Room photos" : fit.guided ? "Guided corners" : "Automatic outline")
             }
             Section {
                 Picker("Reference wall",selection: $reference) {
-                    Text(photos ? "Choose a wall" : "Camera motion").tag(Int?.none)
+                    Text(markerActive ? "Printed scale marker" : photos ? "Choose a wall" : "Camera motion").tag(Int?.none)
                     ForEach(fit.corners.indices,id: \.self) { i in Text("Wall \(i+1)").tag(Optional(i)) }
                 }
                 .onChange(of: reference) { _,_ in
@@ -158,8 +171,11 @@ struct CameraRoomReview: View {
                 }
                 if reference != nil { input("Measured length",$length) }
             } footer: {
-                Text(photos ? "Photos give relative size. Set the scale with a known inside wall length from corner to corner."
+                Text(photos ? "Set the scale with a verified marker or a known inside wall length from corner to corner."
                      : "The camera and motion sensors estimate scale. Use a known wall to correct all distances together.")
+            }
+            if let recognition {
+                RoomRecognitionReview(recognition: recognition,fit: fit,scale: scale,useMarker: $useMarker,selected: $selectedSuggestions)
             }
             Section("Measurements") {
                 if let scale {
@@ -186,7 +202,7 @@ struct CameraRoomReview: View {
                 Section {
                     Picker("Check another wall",selection: $checkIndex) {
                         Text("Optional").tag(Int?.none)
-                        ForEach(fit.corners.indices.filter { $0 != reference },id: \.self) { i in
+                        ForEach(fit.corners.indices.filter { $0 != effectiveReference },id: \.self) { i in
                             Text("Wall \(i+1)").tag(Optional(i))
                         }
                     }.onChange(of: checkIndex) { _,_ in comparison = "" }
@@ -214,6 +230,12 @@ struct CameraRoomReview: View {
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: [length,height,comparison]) { _,_ in acknowledged = false }
         .onChange(of: reference) { _,_ in acknowledged = false }
+        .onChange(of: useMarker) { _,_ in
+            acknowledged = false
+            checkIndex = nil
+            comparison = ""
+        }
+        .onChange(of: selectedSuggestions) { _,_ in acknowledged = false }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()

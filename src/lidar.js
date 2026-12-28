@@ -270,7 +270,7 @@ export function parseLidar(value, options = {}) {
   let referenceEdge
   if (value.camera != null) {
     const camera = readCameraRoom(value.camera)
-    if (camera.scaled) {
+    if (camera.scaled && !camera.scaleMarker) {
       const wall = walls[camera.referenceWall]
       if (!segment(wall) || Math.abs(dist(wall.a, wall.b) - camera.referenceLength) > 0.005)
         throw Error(
