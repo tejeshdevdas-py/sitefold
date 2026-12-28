@@ -177,6 +177,7 @@ function TrainingRun({ mesh, atlas, source, preset, file, open, lock }) {
             ...budget,
             frames: input.frames,
             seed: input.seed,
+            maskExterior: source === 'native',
             steps: Math.max(input.frames, budget.steps),
           }
       worker.postMessage(
@@ -368,7 +369,7 @@ export default function SplatStudio({ mesh, atlas, back, open }) {
               <p className="sf-twin-detail">
                 {source === 'file'
                   ? 'Use 3–400 posed JPEGs and a seed point cloud in one file up to 64 MB. Select the same file and budget to resume.'
-                  : 'The original camera poses and local photos stay aligned to your project.'}
+                  : 'Sitefold masks the background using your reconstructed exterior. Review the reference image for missing edges. The original photos stay unchanged.'}
               </p>
             </>
           ) : (

@@ -9,6 +9,8 @@ Open **Project studio → Digital twin → Train splats**. Select **Practice cab
 
 The result lives separately from room measurements, the original mesh and the project backup. A trained view can include floating fragments, blurred edges and invented detail in poorly observed areas. Check measurements on the plan or against the site.
 
+The native project option projects the starting surface into each camera view. It uses the estimated silhouette to mask sky and ground in the training copy. Check the reference preview for missed edges or a halo around the roof. Sparse surfaces, trees or a poor camera alignment can distort the mask. The score includes this masked background. Imported `.sftrain` images are used as supplied.
+
 ## Pick a budget
 
 | Preset | Photo long edge | Initial splats, up to | Maximum splats | Steps |
@@ -57,3 +59,9 @@ node scripts/rowanTraining.mjs Rowan.sftrain rowan-report standard
 ```
 
 The last command takes the downloadable example. To regenerate that fixture from [Rowan-Capture.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Capture.zip), use the repository's photogrammetry dependencies and run `python photogrammetry/rowan_training.py Rowan-Capture.zip Rowan.sftrain`. This optional fixture generator is separate from the on-device workflow.
+
+## Check the archive workflow
+
+Extract [the original Rowan photos](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Capture.zip) into a folder called `rowan`. Put [Rowan.sftrain](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan.sftrain) and [Rowan-Preview.sfmesh](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Preview.sfmesh) next to the extracted `Rowan-House.sitefold`. Run `node scripts/archiveTraining.mjs rowan compact preview.png` after building the editor. This check uses Chrome with networking disabled. It feeds the reconstructed surface, original photos and known synthetic camera poses through a simulated native bridge. On an iPhone the archive supplies the recovered camera poses.
+
+With sky and ground visible, the first Compact fit stretched the roof toward the background. Masking the training copies reduced mean squared error on the same 12,677 interior building pixels in the first withheld view from 0.01752 to 0.00781. The test compares against an independent synthetic reference silhouette. Neither the camera solve nor physical-device performance is measured by this comparison. [See the masked reference and prediction](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Archive-Training.png).

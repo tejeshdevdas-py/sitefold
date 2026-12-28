@@ -1,6 +1,7 @@
 import engine from './gaussian.wasm'
 import { optimizer } from './splatTraining.js'
 import { exampleTraining } from './splatExample.js'
+import { maskExterior } from './trainingMask.js'
 let paused = false,
   request
 self.onmessage = ({ data }) => {
@@ -28,6 +29,7 @@ async function run(input) {
   async function view(index) {
     if (cache.has(index)) return cache.get(index)
     const image = input.example ? source.frame(index) : await fetchFrame(index)
+    if (input.maskExterior) maskExterior(image, input.seed)
     cache.set(index, image)
     bytes += image.rgba.byteLength
     while (bytes > 24 * 1024 ** 2) {

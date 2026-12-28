@@ -110,7 +110,8 @@ export async function trainingInput(source, mesh, file, preset, atlas) {
 
 export async function trainingKey(source, mesh, file, preset) {
   if (source === 'example') return 'cabin-1'
-  if (source === 'native') return JSON.stringify([mesh.detail.id, preset, mesh.detail.fit, mesh.matrix])
+  if (source === 'native')
+    return JSON.stringify(['exterior-mask-1', mesh.detail.id, preset, mesh.detail.fit, mesh.matrix])
   if (!file || file.size > 64 * 1024 * 1024)
     throw Error('Choose a calibrated .sftrain file up to 64 MB.')
   const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
