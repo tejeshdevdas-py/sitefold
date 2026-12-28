@@ -94,4 +94,11 @@ close(slab_volume, (26 - 2.78 * 0.88) * 0.135)
 flight, = model.by_type("IfcStairFlight")
 flight_coords, _ = elements[flight.id()]
 close(flight_coords[:, 2].max(), 3.25)
+shaft, = upper_slab.HasOpenings
+shaft_coords, _ = elements[shaft.RelatedOpeningElement.id()]
+for points in (shaft_coords, flight_coords):
+    close(points[:, 0].min(), 1.2 - 0.88 / 2)
+    close(points[:, 0].max(), 1.2 + 0.88 / 2)
+    close(points[:, 1].min(), -3.8 - 2.78 / 2)
+    close(points[:, 1].max(), -3.8 + 2.78 / 2)
 print(f"IfcOpenShell checked {len(elements)} product meshes, hosted void volumes, SI units, and stable GUIDs.")

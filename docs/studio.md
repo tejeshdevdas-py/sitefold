@@ -4,7 +4,7 @@ Open the project menu in the top left and choose **Project studio**. The browser
 
 ## Try two sample buildings
 
-- Import [Sitefold Example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.sitefold). Open **Drawings → Sections**, move the section line across the stair and save the SVG. Compare the [matching IFC4 file](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.ifc) in an IFC reader. The upper floor sits 3.25 m above the lower floor.
+- Import [Sitefold Example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.sitefold). Open **Drawings → Sections → North–south** and move the cut to 1.20 m. Compare the [stair section](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Section.svg) and [matching IFC4 file](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.ifc). The upper floor sits 3.25 m above the lower floor.
 - Import [Rowan House](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-House.sitefold). Choose **Digital twin → Show measured outlines**. Pick a room to walk from, then switch to **Measured model** to hide the virtual furnishings. [Rowan Twin](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-Twin.splat) contains the exported surface samples. The standalone splat file has no registered plan. Use the project to see both together.
 
 These examples use synthetic data. They exercise the software and have no surveyed building behind them.

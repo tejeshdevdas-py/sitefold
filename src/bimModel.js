@@ -235,12 +235,10 @@ export function physicalBuilding(floors) {
         if (landing) holes.push({ key: landing.upperItemId, points: landing.hole })
         if (flight && !level.stairs.some((stair) => stair.key === flight.lowerItemId)) {
           const n = Math.min(96, Math.max(2, Math.round(riseToNext / 0.175)))
-          const { w, d } = flight.flight
+          const { w } = flight.flight
           const run = w / n
           const rise = riseToNext / n
-          const a = itemPoint(flight.flight, -w / 2, -d / 2)
-          const b = itemPoint(flight.flight, w / 2, -d / 2)
-          const far = itemPoint(flight.flight, -w / 2, d / 2)
+          const [a, b, , far] = flight.hole
           const profile = [
             { x: 0, z: 0 },
             { x: w, z: 0 },
