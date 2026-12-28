@@ -5,13 +5,15 @@ import { Drawing, defaults } from './Drawing.jsx'
 import { download } from './storage.js'
 
 export default function WalkBuildingReview({ batch, units, back, accept, setError }) {
+  const [omitted, exclude] = useState([])
+  const scans = useMemo(() => batch.scans.filter((_, i) => !omitted.includes(i)), [batch, omitted])
   const result = useMemo(() => {
     try {
-      return walkBuilding(batch)
+      return walkBuilding({ ...batch, scans })
     } catch (e) {
       return { error: e.message }
     }
-  }, [batch])
+  }, [batch, scans])
   const [checked, check] = useState(false),
     [name, rename] = useState('Building survey')
   const { floors } = result
@@ -28,6 +30,43 @@ export default function WalkBuildingReview({ batch, units, back, accept, setErro
       <button className="sf-secondary" onClick={save}>
         Save original capture
       </button>
+      <details className="sf-walk-list">
+        <summary>
+          Review individual rooms · {scans.length} of {batch.scans.length} selected
+        </summary>
+        <p>Keep at least one room per level. Save any excluded room separately to add it back later.</p>
+        {batch.scans.map(({ storey, elevation, ...room }, i) => {
+          const onlyRoom = scans.filter((s) => s.storey === storey).length === 1 && !omitted.includes(i)
+          return (
+            <div key={i}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!omitted.includes(i)}
+                  disabled={onlyRoom}
+                  onChange={(e) => {
+                    check(false)
+                    exclude(e.target.checked ? omitted.filter((j) => j !== i) : [...omitted, i])
+                  }}
+                />{' '}
+                Level {storey + 1} · {room.name}
+              </label>
+              <button
+                type="button"
+                className="sf-secondary"
+                onClick={() =>
+                  download(
+                    new Blob([JSON.stringify(room)], { type: 'application/json' }),
+                    'Room-' + (i + 1) + '.sitefold-room.json',
+                  )
+                }
+              >
+                Save room
+              </button>
+            </div>
+          )
+        })}
+      </details>
       {result.error ? (
         <p role="alert" className="sf-scan-error">
           {result.error}
@@ -35,7 +74,7 @@ export default function WalkBuildingReview({ batch, units, back, accept, setErro
       ) : (
         <>
           <p>
-            {floors.length} floors · {batch.scans.length} rooms in one coordinate system. Check the
+            {floors.length} floors · {scans.length} selected rooms in one coordinate system. Check the
             floor spacing and alignment. The original project stays in Projects.
           </p>
           {floors.map((f) => (

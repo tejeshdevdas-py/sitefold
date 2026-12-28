@@ -14,7 +14,7 @@ struct RecognitionMovieCheck {
         let moving = directory.appendingPathComponent("translated.mov")
         try await writeMovie(moving,type: .mov,moving: true)
         let frames = try await RecognitionMovie.extract(moving,into: directory) { _ in }
-        try check((6...40).contains(frames.count),"Moving MOV must supply bounded local keyframes")
+        try check((6...64).contains(frames.count),"Moving MOV must supply bounded local keyframes")
         var timestamps = [Int]()
         for frame in frames {
             guard let source = CGImageSourceCreateWithURL(frame as CFURL,nil),

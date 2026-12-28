@@ -51,6 +51,12 @@ function furnitureChange(b, a) {
   const changes = []
   if (b.type !== a.type) changes.push('replaced')
   if (!near(b, a)) changes.push('moved')
+  if (
+    b.type === 'stairs' &&
+    a.type === 'stairs' &&
+    (b.stairRole !== a.stairRole || !!b.stairUncertain !== !!a.stairUncertain)
+  )
+    changes.push('stair direction')
   if (!same(b.w, a.w) || !same(b.d, a.d)) changes.push('resized')
   if (!same(Math.sin(((b.angle - a.angle) * Math.PI) / 360), 0)) changes.push('rotated')
   return changes
@@ -74,7 +80,7 @@ function dimensionChange(b, a) {
   return (near(b.a, a.a) && near(b.b, a.b)) || (near(b.a, a.b) && near(b.b, a.a)) ? [] : ['changed']
 }
 
-function compareRoom(before, after) {
+export function compareRoom(before, after) {
   const changes = []
   if (!before) changes.push('added')
   else if (!after) changes.push('removed')

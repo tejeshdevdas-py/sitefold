@@ -17,7 +17,8 @@ import { arPreview } from './arPreview.js'
 import { Modal } from './ui.jsx'
 import { Drawing, defaults } from './Drawing.jsx'
 import { lengthText, areaText, bounds, uid, freePin, edges, mix, area, wallArea } from './geometry.js'
-import { readProject } from './model.js'
+import { readProject, furniture } from './model.js'
+import { compareRoom } from './comparison.js'
 import { replace } from './operations.js'
 import { photo, download } from './storage.js'
 import {
@@ -69,7 +70,7 @@ function Metric({ label, children }) {
 }
 function Sheet({ floor, units, other, children, labels = true, numbers, caption }) {
   const b = bounds([floor, other].flatMap((f) => f?.rooms.flatMap((r) => r.points) ?? []))
-  const scale = Math.min(520 / b.w, 360 / b.d),
+  const scale = Math.min(520 / Math.max(b.w, 0.01), 360 / Math.max(b.d, 0.01)),
     m = 32 / scale
   return (
     <figure className="fs-sheet">
@@ -299,6 +300,56 @@ function Changes({ floor, units, commit, run, visit, setVisit }) {
   )
 }
 
+function RoomDifferences({ change, units }) {
+  const { mine, theirs } = change
+  const delta = compareRoom(mine, theirs)
+  if (!delta) return null
+  return (
+    <details>
+      <summary>
+        {[
+          ...delta.changes,
+          ...(delta.items.length ? [delta.items.length + ' fixture changes'] : []),
+          ...(delta.openings.length ? [delta.openings.length + ' opening changes'] : []),
+        ].join(' · ')}
+      </summary>
+      {delta.changes.includes('finish') && mine && theirs && (
+        <p>
+          {finishes[roomFinish(mine)].name} → {finishes[roomFinish(theirs)].name}
+        </p>
+      )}
+      {delta.items.map(({ id, before, after, changes }) => (
+        <p key={id}>
+          {furniture[(after ?? before).type][0]} · {changes.join(', ')}
+          {after ? ' · ' + lengthText(after.w, units) + ' × ' + lengthText(after.d, units) : ''}
+        </p>
+      ))}
+      {delta.openings.map(({ id, before, after, changes }) => (
+        <p key={id}>
+          {(after ?? before).type} · {changes.join(', ')} · wall {(after ?? before).edge + 1} ·{' '}
+          {lengthText((after ?? before).width, units)}
+        </p>
+      ))}
+      <div className="fs-pair">
+        {[mine, theirs].map((r, i) =>
+          r ? (
+            <Sheet
+              key={i}
+              floor={{ rooms: [r] }}
+              other={{ rooms: [mine, theirs].filter(Boolean) }}
+              units={units}
+              caption={i ? 'Incoming' : 'Local'}
+              labels={false}
+            />
+          ) : (
+            <p key={i}>Absent</p>
+          ),
+        )}
+      </div>
+    </details>
+  )
+}
+
 function Crew({ floor, units, commit, run, visit, setVisit, choose, open }) {
   const [author, rename] = useState(''),
     [review, set] = useState(null),
@@ -310,6 +361,7 @@ function Crew({ floor, units, commit, run, visit, setVisit, choose, open }) {
       <div className="fs-view">
         <Sheet
           floor={floor}
+          other={review ? { rooms: review.changes.map((c) => c.theirs || c.old) } : null}
           units={units}
           caption={
             review ? 'Current plan · incoming edits outlined in blue' : 'Current layout · ' + floor.name
@@ -330,6 +382,9 @@ function Crew({ floor, units, commit, run, visit, setVisit, choose, open }) {
             <h3>
               {review.author || 'Field team'} · {review.changes.length} updates
             </h3>
+            {review.realigned && (
+              <p>The original floor moved. Incoming rooms have been aligned to the saved visit.</p>
+            )}
             {review.changes.map((c) => (
               <div key={c.id} className="fs-choice">
                 <b>
@@ -349,6 +404,7 @@ function Crew({ floor, units, commit, run, visit, setVisit, choose, open }) {
                     )
                     .join(' → ')}
                 </span>
+                <RoomDifferences change={c} units={units} />
                 <select
                   aria-label={'Keep version of ' + (c.theirs || c.old).name}
                   value={choices[c.id] ?? (c.conflict ? '' : 'incoming')}

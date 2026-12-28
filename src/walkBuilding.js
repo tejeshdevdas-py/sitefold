@@ -37,7 +37,9 @@ export function walkBuilding({ sharedFrame, scans }) {
         throw Error(
           'Overlapping measurements on floor ' +
             (i + 1) +
-            '. Save the capture and review the rooms separately.',
+            ' near ' +
+            r.name +
+            '. Open Review individual rooms to save and exclude one reading.',
         )
       rooms.push(r)
     }

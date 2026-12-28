@@ -9,6 +9,10 @@ if (process.argv[2]) {
   const raw = JSON.parse(readFileSync(process.argv[2], 'utf8'))
   const { room } = parseLidar(unpackScans([raw]).scans[0])
   assert.equal(room.camera.method, 'photos')
+  if (process.argv[3] === 'video') {
+    assert.equal(room.camera.capture, 'video')
+    assert.equal(room.camera.experimental, true)
+  }
   assert.equal(room.camera.referenceLength, 5.2)
   assert.equal(room.points.length, 4)
   assert.ok(Math.abs(area(room.points) - 20.8) < 1.05)

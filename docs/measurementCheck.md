@@ -1,6 +1,6 @@
 # Measurement check
 
-Select a room and open **Measurement check**. Use the numbered outline to match each wall to its two corners. Measure the horizontal, corner-to-corner distance with an independent tape or laser, including the span across openings. Enter the distances in metres for metric projects or decimal inches for imperial projects. Blanks mark walls you did not measure.
+Select a room and open **Project studio → Verify**. Use the numbered outline to match each wall to its two corners. Measure the horizontal, corner-to-corner distance with an independent tape or laser, including the span across openings. Enter the distances in metres for metric projects or decimal inches for imperial projects. Blanks mark walls you did not measure.
 
 Enter an **Allowed difference** appropriate for the work in millimetres or inches. Each wall shows the absolute difference between its plan length and your reading. Green walls are within tolerance, red walls are above tolerance, and grey walls are awaiting a reading. The mean and largest error cover the measured walls. Field readings and tolerances are supplied by the operator. They do not establish overall scan accuracy.
 

@@ -117,6 +117,10 @@ export default function BuildingSheets({ project, floor, units = 'm' }) {
       </div>
       <div className="sf-bim-layout">
         <aside className="sf-bim-controls">
+          <p className="sf-bim-message">
+            Model assumptions include 120 mm walls, 135 mm slabs and standard opening heights. Check on
+            site.
+          </p>
           {section ? (
             <>
               <div className="sf-bim-choice" role="group" aria-label="Section direction">

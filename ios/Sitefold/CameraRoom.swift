@@ -107,6 +107,7 @@ struct CameraRoom: View {
         ScrollView {
             VStack(alignment: .leading,spacing: 17) {
                 Label("Live room scan",systemImage: "viewfinder").font(.title2.bold())
+                Text("Experimental camera capture. Verify important lengths with a tape or laser.").font(.footnote).foregroundStyle(.secondary)
                 Text("Set the floor, then walk around one room. Sitefold finds the walls and estimates distances using the rear camera and motion sensors.")
                 if ARWorldTrackingConfiguration.isSupported {
                     Button { start(.room) } label: {

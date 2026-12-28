@@ -5,6 +5,7 @@ import sys
 import ifcopenshell
 import ifcopenshell.geom
 import ifcopenshell.util.shape
+import ifcopenshell.util.element
 import ifcopenshell.validate
 
 
@@ -53,6 +54,12 @@ for entity in model.by_type("IfcElement"):
     elements[entity.id()] = verts, volume
 
 for ent in model.by_type("IfcElement"):
+    assumptions = ifcopenshell.util.element.get_psets(ent)["Sitefold_Assumptions"]["ModelAssumptions"]
+    assert assumptions == ent.Description
+    if ent.is_a("IfcWall"):
+        assert "Assumed thickness 0.120 m" in assumptions
+    if ent.is_a("IfcSlab"):
+        assert "Assumed thickness 0.135 m" in assumptions
     if ent.is_a("IfcOpeningElement"):
         assert not ent.ContainedInStructure and len(ent.VoidsElements) == 1
     else:

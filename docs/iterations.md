@@ -303,3 +303,30 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 250. Added a second-wall comparison and distinguished entered, detected and default ceiling heights.
 251. Preserved camera measurement provenance in scans, project backups and the editor review.
 252. Tested incomplete rooms, conflicting walls, noisy surfaces, a tilted floor and an indoor image sequence without supplied poses.
+
+## Version 0.20.0
+
+The [decision log](decisions20.tsv) records the release experiments. Three proposed designs were scored on compatibility and undo, continuous tracking, model reuse, and offline verification. The local review selected the third proposal. Claude Fable 5.2 also selected it, breaking a tie with the second proposal in favor of explicit undo and testable loop closure. The editor keeps one accepted metric plan, checks incoming data and remembers applied change IDs. Claude Opus 5.6 reviewed the design and a later test summary. A field accuracy study remains open.
+
+253. Kept room landmarks and coverage in a shared walk, with reversible alignment on a recognized return.
+254. Separated confirmed levels while retaining one camera origin and measured floor spacing.
+255. Added individual room recovery and a full original download for conflicting walks.
+256. Required consistent viewpoints for suggested openings and furniture, and tested grid-boundary effects.
+257. Added a printable scale marker and retained the wall-length alternative for images and video.
+258. Added MOV and MP4 frame extraction and a synthetic indoor movie regression.
+259. Added an independent wall measurement diagram, discrepancy statistics and CSV exchange.
+260. Exported physical IFC elements, modeled hosted voids and labeled assumptions.
+261. Added elevation and section sheets with a movable cutting line and SVG download.
+262. Added a checked curved-wall edit and separate arch, vault and stair studies.
+263. Sampled fitted texture meshes into Gaussian views and added import, export, orbit and walk controls.
+264. Added clearance and sunlight estimates, partition alternatives and budgeted furnishing previews.
+265. Compared rectangular stock layouts and connected the selected quantity to the estimate.
+266. Added a limited local design command classifier with a preview before any plan edit.
+267. Added a native AR room overlay and before-and-after placement.
+268. Connected inspection photo candidates to reviewed observations and private notes.
+269. Added dated plan visits and wall comparisons with partial shared runs counted once.
+270. Linked rooms, stairs, estimate lines, visits and notes with room-to-room route queries.
+271. Added field copies, explicit conflict choices and validation after floor realignment.
+272. Exercised camera handoff, field review and downloads offline at phone and desktop sizes.
+
+See the [studio guide](studio.md) for what each tool measures and the limitations of synthetic checks.

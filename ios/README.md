@@ -2,7 +2,7 @@
 
 Use [camera room scanning](CameraRooms.md) to create a measured floor plan without LiDAR, [RoomPlan](https://developer.apple.com/documentation/roomplan/roomcaptureview) for a LiDAR survey or [exterior photogrammetry](OriginalResolution.md) for the building exterior. With photos stored locally, the app works offline without an account, Python or a desktop during use.
 
-The native app targets iOS and iPadOS 17 or later. Live camera rooms use [ARKit world tracking](https://developer.apple.com/documentation/arkit/understanding-world-tracking). Photo reconstruction requires Metal and overlapping images. A photo-only interior also requires one measured wall length. Only **Scan with LiDAR** needs [RoomPlan support](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). The web editor can import finished scans.
+The native app targets iOS and iPadOS 17 or later. Live camera rooms use [ARKit world tracking](https://developer.apple.com/documentation/arkit/understanding-world-tracking). Photo reconstruction requires Metal and overlapping images. A photo or video interior also requires a measured wall or a verified marker. Only **Scan with LiDAR** needs [RoomPlan support](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). The web editor can import finished scans.
 
 ## Install from source
 
@@ -27,7 +27,7 @@ This is developer source. The ZIP cannot be installed directly on a phone. There
 
 ## Scan a room without LiDAR
 
-In **Room capture → Scan with camera**, choose **Start live scan** to set the floor and walk around the room, or **Photos only** for a set of 6–100 overlapping photos. See the [camera room guide](CameraRooms.md) for setting scale, adding doors, checking dimensions and combining rooms.
+In **Room capture → Scan with camera**, choose **Start live scan** to set the floor and walk around the room, [Walk the whole floor](Storeys.md) to continue upstairs, or [photos or video](Recognition.md) for a local reconstruction. See the [camera room guide](CameraRooms.md) for measurement checks and the [AR guide](ARPreview.md) for renovation previews.
 
 ## Capture an entire floor with LiDAR
 

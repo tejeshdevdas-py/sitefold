@@ -95,7 +95,14 @@ test('merging a camera room with independent RoomPlan captures preserves its mea
 })
 
 test('video scale uses the verified printed marker without inventing a reference wall', () => {
-  const marker = { ...motion, method: 'photos', scaled: true, scaleMarker: 0.15, capture: 'video' }
+  const marker = {
+    ...motion,
+    method: 'photos',
+    scaled: true,
+    scaleMarker: 0.15,
+    capture: 'video',
+    experimental: true,
+  }
   const { room, referenceEdge } = parseLidar({ ...sampleScan, camera: marker })
   assert.equal(referenceEdge, undefined)
   assert.deepEqual(project([room]).floors[0].rooms[0].camera, marker)

@@ -4,9 +4,15 @@ Scan connected rooms, align floors by their staircases and reconstruct the outsi
 
 **[Open Sitefold](https://tejeshdevdas-py.github.io/sitefold/)** · [Download the standalone app](https://github.com/tejeshdevdas-py/sitefold/releases/latest/download/Sitefold.html) · [Source releases](https://github.com/tejeshdevdas-py/sitefold/releases) · [Improvement log](docs/iterations.md) · [MIT license](LICENSE)
 
+## New in 0.20
+
+Open the project menu and choose **Project studio**. Check a wall against a field measurement, compare two visits, preview a renovation or export building sections. See the [walkthrough and limits](docs/studio.md).
+
+Try [the two-storey sample](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.sitefold) with **Project menu → Import backup**. Open **Project studio → Drawings → Sections** and move the cut across the stairs. The [matching IFC](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.ifc) opens in an independent BIM reader.
+
 ## Scan a room without LiDAR
 
-Choose **Room capture → Scan with camera** in the [native app](ios/README.md). Live scans use the rear camera and motion sensors to generate a floor plan, including wall lengths, floor area and perimeter. For images alone, choose **Photos only** and set the scale with one measured wall. Use a second measurement to check the plan. Review the ceiling and openings before adding the room to a floor.
+Choose **Room capture → Scan with camera** in the [native app](ios/README.md). Live scans use the rear camera and motion sensors. [Walk through several rooms and levels](ios/Storeys.md) in one session or start with [photos or video](ios/Recognition.md). Set the scale of image-based scans with a known wall length or a verified marker. Check another dimension independently. Review the ceiling, suggested openings and furniture before accepting them.
 
 See the [camera room guide](ios/CameraRooms.md) for capture, measurement and accuracy limits. Both methods run locally on iOS and iPadOS 17 or later. A physical-device accuracy study is still needed. Try the [Studio example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Studio-Capture.zip) with its 64 indoor images, 5.20 m reference wall and generated room scan.
 
@@ -155,7 +161,7 @@ Use **Export → Project backup** or Ctrl/⌘ S regularly. The `.sitefold` file 
 | 2D floor plan | Export → SVG, PNG or printable floor plans |
 | Textured drawing | Export → Finish plan · SVG |
 | Layered 2D CAD drawing | Export → Current floor · DXF |
-| Multi-storey room volumes | Export → All spaces · IFC |
+| Multi-storey spaces, walls, slabs, openings, fixtures and stairs | Export → All spaces · IFC |
 | 3D snapshot | Camera in the dollhouse, building or walkthrough |
 | Inspection notes and measurements | Export → Site report → Print / PDF |
 | Cost estimate | Estimate → Export CSV or Print / PDF |
@@ -164,7 +170,7 @@ Use **Export → Project backup** or Ctrl/⌘ S regularly. The `.sitefold` file 
 
 ## CAD exchange
 
-DXF uses millimetres for geometry, with labels in your selected units. It includes wall centrelines cut at openings, door swings, windows, simplified furniture footprints, room names, areas and dimensions. IFC4 uses metres and represents rooms as extruded spaces with quantities. Floor elevations start at zero and follow the floor list, advancing by the tallest room on each storey or 2.7 m for an empty floor. Individual building elements such as walls, doors and furniture are outside the IFC model. Neither CAD file includes the plan image or field photos.
+DXF uses millimetres for geometry, with labels in your selected units. It includes wall centrelines cut at openings, door swings, windows, simplified furniture footprints, room names, areas and dimensions. [IFC4](docs/bim.md) uses metres and includes spaces, quantities, physical elements and hosted openings. Floor elevations start at zero and follow the measured or entered rise. The fallback is the tallest room on the storey or 2.7 m for an empty floor. Plan images and field photos stay out of both CAD files.
 
 ## Measurement assumptions
 

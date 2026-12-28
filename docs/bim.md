@@ -4,6 +4,8 @@ Sitefold exports the saved metric plan as an IFC4 building. The IFC contains the
 
 ## Geometry and defaults
 
+Each physical IFC element carries a description and a `Sitefold_Assumptions` property set. Inspect `ModelAssumptions` for the inferred wall and slab thicknesses, opening dimensions, generated treads and fixture simplifications. Spaces with original camera context identify the experimental source and scale method.
+
 | Geometry           | Source                                                                                                                                                                                                                                                                                     |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Plan coordinates   | Saved room outlines in metres. The IFC flips plan Y to use a right-handed coordinate system.                                                                                                                                                                                               |

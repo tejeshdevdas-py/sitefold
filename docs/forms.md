@@ -1,6 +1,6 @@
 # Work with measured room forms
 
-1. Select a room and open **Form studio**.
+1. Select a room and open **Project studio → Forms**.
 2. Choose a form and adjust its measurements. The orange line marks the selected wall.
 3. Drag to orbit. Scroll or pinch to zoom. With the preview focused, use the arrow keys to orbit and the plus and minus keys to zoom.
 4. Choose **Download GLB** to save the current study. The file uses metres, with Y up, and keeps its position within the floor plan.

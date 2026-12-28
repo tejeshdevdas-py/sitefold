@@ -18,6 +18,7 @@ on:
       - 'ios/Sitefold/StereoDepth.swift'
       - 'ios/Tests/Room*'
       - 'ios/Tests/IndoorFixture.cpp'
+      - 'ios/Tests/IndoorMovieCheck.swift'
       - 'src/cameraRoom.js'
       - 'src/lidar.js'
       - '.github/workflows/rooms.yml'
@@ -78,6 +79,12 @@ jobs:
           swiftc -O -swift-version 5 -I ios/Vision/include -lc++ "$RUNNER_TEMP/vision/"*.o ios/Sitefold/Survey*.swift ios/Sitefold/StereoDepth.swift ios/Sitefold/Scan.swift ios/Sitefold/RoomPlanFit.swift ios/Sitefold/RecognitionGeometry.swift ios/Sitefold/RecognitionVision.swift ios/Sitefold/RoomPhotos.swift ios/Tests/RoomPhotosCheck.swift -o "$RUNNER_TEMP/photos"
           "$RUNNER_TEMP/photos" "$RUNNER_TEMP/indoor" "$RUNNER_TEMP/Studio.sitefold-room.json"
           node ios/Tests/RoomFit.mjs "$RUNNER_TEMP/Studio.sitefold-room.json"
+      - name: Recover an editable measured room from an encoded video
+        if: ${{ !cancelled() }}
+        run: |
+          swiftc -O -swift-version 5 -I ios/Vision/include -lc++ "$RUNNER_TEMP/vision/"*.o ios/Sitefold/Survey*.swift ios/Sitefold/StereoDepth.swift ios/Sitefold/Scan.swift ios/Sitefold/RoomPlanFit.swift ios/Sitefold/RecognitionGeometry.swift ios/Sitefold/RecognitionVision.swift ios/Sitefold/RecognitionMovie.swift ios/Sitefold/RoomPhotos.swift ios/Tests/IndoorMovieCheck.swift -o "$RUNNER_TEMP/indoor-movie"
+          "$RUNNER_TEMP/indoor-movie" "$RUNNER_TEMP/indoor" "$RUNNER_TEMP"
+          node ios/Tests/RoomFit.mjs "$RUNNER_TEMP/Studio-Video.sitefold-room.json" video
       - name: Save synthetic room and measured outline for inspection
         uses: actions/upload-artifact@v4
         with:
@@ -86,3 +93,5 @@ jobs:
           path: |
             ${{ runner.temp }}/indoor
             ${{ runner.temp }}/Studio.sitefold-room.json
+            ${{ runner.temp }}/Studio-Video.mp4
+            ${{ runner.temp }}/Studio-Video.sitefold-room.json

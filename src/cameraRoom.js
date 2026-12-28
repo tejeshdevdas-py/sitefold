@@ -26,6 +26,7 @@ export function readCameraRoom(value) {
   )
     throw Error('Invalid camera measurements. Export the room scan again.')
   const camera = { method, heightMeasured, scaled, guided, residual }
+  if (value.experimental === true) camera.experimental = true
   if (heightEntered != null) camera.heightEntered = heightEntered
   if (capture != null) {
     if (capture !== 'video' || method !== 'photos') throw Error('Unknown camera input.')

@@ -2,6 +2,8 @@ import { uid, dist, edges, mix, clamp } from './geometry.js'
 import { readProject, newProject } from './model.js'
 import { snapshot } from './renovation.js'
 import { compareLayouts } from './comparison.js'
+import { transformFloor } from './stairAlignment.js'
+import { roomError } from './operations.js'
 
 export function checkpoint(floor, name) {
   return { ...snapshot(floor, name.trim().slice(0, 100) || 'Site visit'), id: uid() }
@@ -132,7 +134,33 @@ function cleanRooms(floor, rooms) {
 function byId(rooms) {
   return new Map(rooms.map((r) => [r.id, r]))
 }
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+function same(a, b) {
+  if (a === b) return true
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-8
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && same(a[k], b[k]))
+  )
+}
+function matchBase(original, other) {
+  if (same(original, other)) return null
+  if (original.length && original.length === other.length) {
+    const [a, b] = other[0].points
+    const [c, d] = original[0].points
+    const theta = Math.atan2(d.y - c.y, d.x - c.x) - Math.atan2(b.y - a.y, b.x - a.x)
+    const cos = Math.cos(theta),
+      sin = Math.sin(theta)
+    const frame = {
+      turn: (theta * 180) / Math.PI,
+      dx: c.x - a.x * cos + a.y * sin,
+      dy: c.y - a.x * sin - a.y * cos,
+    }
+    const aligned = transformFloor({ rooms: other, dimensions: [] }, frame)
+    if (same(original, aligned.rooms)) return frame
+  }
+  throw Error('The saved base does not match this file.')
+}
 export function reviewChanges(floor, file) {
   if (
     file?.format !== 'sitefold-changes' ||
@@ -152,8 +180,11 @@ export function reviewChanges(floor, file) {
       return r
     })
   const original = clean(base.rooms)
-  if (!same(original, clean(file.base))) throw Error('The saved base does not match this file.')
-  const remote = byId(clean(file.rooms)),
+  const frame = matchBase(original, clean(file.base))
+  const incoming = clean(file.rooms)
+  const remote = byId(
+      frame ? transformFloor({ rooms: incoming, dimensions: [] }, frame).rooms : incoming,
+    ),
     before = byId(original),
     local = byId(clean(snapshot(floor, 'Current').rooms))
   const changes = []
@@ -168,6 +199,7 @@ export function reviewChanges(floor, file) {
     id: file.id,
     base: base.name,
     author: file.author,
+    realigned: !!frame,
     changes,
     conflicts: changes.filter((c) => c.conflict),
     source: floor,
@@ -188,7 +220,7 @@ export function applyChanges(floor, review, decisions) {
       rooms.set(c.id, {
         ...c.theirs,
         notes,
-        ...(camera && same(c.mine.points, c.theirs.points) ? { camera } : {}),
+        ...(camera ? { camera } : {}),
       })
     else {
       if (notes.length) throw Error('Move local notes before accepting this deletion.')
@@ -201,5 +233,12 @@ export function applyChanges(floor, review, decisions) {
     appliedChanges: [...(floor.appliedChanges || []).slice(-199), review.id],
   }
   readProject({ floors: [next] })
+  for (const change of review.changes) {
+    const room = rooms.get(change.id)
+    if (room && room !== floor.rooms.find((r) => r.id === change.id)) {
+      const problem = roomError(room, next.rooms)
+      if (problem) throw Error(room.name + ' · ' + problem)
+    }
+  }
   return next
 }

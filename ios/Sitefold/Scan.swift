@@ -25,6 +25,7 @@ struct Scan: Encodable {
     var elevation: Double?
 
     struct CameraDetails: Encodable {
+        let experimental = true
         let method: String
         let heightMeasured: Bool
         let heightEntered: Bool

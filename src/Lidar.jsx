@@ -141,6 +141,7 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
             {camera && (
               <div className="sf-scan-calibration">
                 <strong>{cameraScale(camera, units)}</strong>
+                <span>Experimental camera capture · Verify dimensions on site</span>
                 {fit && <span>Wall fit · {fit}</span>}
               </div>
             )}

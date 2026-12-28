@@ -39,7 +39,7 @@ enum RecognitionMovie {
         generator.requestedTimeToleranceAfter = CMTime(seconds: 0.045, preferredTimescale: 600)
         defer { generator.cancelAllCGImageGeneration() }
 
-        let wanted = min(40, max(12, Int(duration * 2.4)))
+        let wanted = min(64, max(12, Int(duration * 2.4)))
         var urls = [URL]()
         var time: Double = -1
         var signatures = [[Double]]()

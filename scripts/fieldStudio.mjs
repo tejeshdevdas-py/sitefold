@@ -57,13 +57,14 @@ try {
     assert.ok(invite.floors[0].rooms.every((r) => !r.notes.length))
     const changes = JSON.parse(await save('Export my changes'))
     changes.rooms[0].height = 3.08
-    await modal
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'survey.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(changes)),
-      })
+    changes.rooms[0].finish = 'walnut'
+    await modal.locator('input[type=file]').setInputFiles({
+      name: 'survey.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(changes)),
+    })
+    await modal.locator('.fs-choice summary').first().click()
+    await modal.getByText('Oak → Walnut').waitFor()
     await click('Merge reviewed changes')
     assert.equal((await backup()).floors[0].rooms[0].height, 3.08)
     await click('Undo', p)

@@ -147,8 +147,32 @@ export function exportIFC(project) {
   }
 
   const placeAt = (parent) => add('IFCLOCALPLACEMENT', parent, origin)
+  const assumptions = {
+    IFCWALL: 'Assumed thickness 0.120 m. Inferred from room boundaries.',
+    IFCSLAB: 'Assumed thickness 0.135 m. Inferred from the room footprint.',
+    IFCSTAIRFLIGHT: 'Assumed straight flight and generated treads between paired stair markers.',
+    IFCWINDOW: 'Assumed sill, height and frame depth. Width and position follow the plan.',
+    IFCDOOR: 'Assumed height and panel depth. Width and position follow the plan.',
+    IFCOPENINGELEMENT: 'Inferred opening volume with clearance for the host subtraction.',
+  }
+  const sources = new Map()
   function element(entity, key, label, placement, shape, ...attributes) {
-    return add(entity, id(key), '$', quoted(label), '$', '$', placement, shape, '$', ...attributes)
+    const note = assumptions[entity] ?? 'Simplified fixture with assumed height and profile.'
+    const ref = add(
+      entity,
+      id(key),
+      '$',
+      quoted(label),
+      quoted(note),
+      '$',
+      placement,
+      shape,
+      '$',
+      ...attributes,
+    )
+    if (!sources.has(entity)) sources.set(entity, { note, refs: [] })
+    sources.get(entity).refs.push(ref)
+    return ref
   }
 
   function voidElement(key, label, host, hostPlace, geometry) {
@@ -288,7 +312,17 @@ export function exportIFC(project) {
       id(key),
       '$',
       label,
-      '$',
+      room.camera
+        ? quoted(
+            'Experimental camera dimensions. Verify on site. Original scale from ' +
+              (room.camera.scaleMarker
+                ? 'printed marker'
+                : room.camera.scaled
+                  ? 'reference wall'
+                  : 'camera motion') +
+              '.',
+          )
+        : '$',
       quoted(room.kind || 'other'),
       location,
       shape,
@@ -343,6 +377,24 @@ export function exportIFC(project) {
     return level
   })
   group('building', building, levels)
+  for (const [type, { note, refs }] of sources) {
+    const property = add(
+      'IFCPROPERTYSINGLEVALUE',
+      "'ModelAssumptions'",
+      '$',
+      'IFCTEXT(' + quoted(note) + ')',
+      '$',
+    )
+    const group = add(
+      'IFCPROPERTYSET',
+      id('assumptions:' + type),
+      '$',
+      "'Sitefold_Assumptions'",
+      '$',
+      list([property]),
+    )
+    add('IFCRELDEFINESBYPROPERTIES', id('inferred:' + type), '$', '$', '$', list(refs), group)
+  }
   return [
     'ISO-10303-21;',
     'HEADER;',

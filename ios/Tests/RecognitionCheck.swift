@@ -98,5 +98,30 @@ struct RecognitionCheck {
         let wallCloud = surface.map { RoomRecognition.Surface(point: RecognitionPoint($0.point.x,$0.point.y,0.02),view: $0.view) }
         let wallFixtures = try RoomRecognition.footprints(wallCloud,walls: walls,ceiling: 2.6)
         try check(wallFixtures.isEmpty, "Wall texture cannot produce a floor footprint")
+        var trials = 0
+        for pitch in [0.09, 0.105, 0.12] {
+            for offset in [0.0, 0.001, 0.024, 0.06, 0.119] {
+                for noise in [0.0, 0.003, 0.008] {
+                    var observed = [RoomRecognition.Surface]()
+                    for i in 0..<8 {
+                        for j in 0..<5 {
+                            for k in 0..<5 {
+                                let phase = Double(i*71+j*31+k*11)
+                                let x = 1.2 + offset + Double(i)*pitch + noise*sin(phase)
+                                let z = 1.2 - offset + Double(j)*pitch + noise*cos(phase)
+                                let p = RecognitionPoint(x, 0.18 + 0.14*Double(k), z)
+                                observed.append(RoomRecognition.Surface(point: p, view: (i+j+k)%cameras.count))
+                            }
+                        }
+                    }
+                    let boxes = try RoomRecognition.footprints(observed,walls: walls,ceiling: 2.6)
+                    try check(boxes.count == 1, "Grid phase split a measured component in trial \(trials)")
+                    try check(abs(boxes[0].width - 7*pitch) < 0.02 && abs(boxes[0].depth - 4*pitch) < 0.02,
+                              "Noisy measured footprint exceeded 2 cm synthetic tolerance")
+                    trials += 1
+                }
+            }
+        }
+        print("Passed \(trials) furniture point spacing, grid phase and noise trials")
     }
 }

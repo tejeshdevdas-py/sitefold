@@ -226,6 +226,13 @@
   overflow: auto;
   max-height: 120px;
 }
+.fs-choice .fs-sheet > svg {
+  height: 155px;
+}
+.fs-choice summary {
+  color: var(--sea);
+  font-weight: 620;
+}
 .fs-empty {
   display: grid;
   justify-items: center;

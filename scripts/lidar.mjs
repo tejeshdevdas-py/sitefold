@@ -191,7 +191,10 @@ try {
                 format: 'sitefold-lidar-floor',
                 version: 1,
                 sharedFrame: true,
-                scans: [0, 1, 2].map((storey) => ({ ...scan, storey, elevation: storey * 3.25 })),
+                scans: [
+                  { ...scan, name: 'Extra reading', storey: 0, elevation: 0 },
+                  ...[0, 1, 2].map((storey) => ({ ...scan, storey, elevation: storey * 3.25 })),
+                ],
               })
             if (attempts === 1) throw Error('Camera permission denied.')
             return attempts === 2 ? null : JSON.stringify(scan)
@@ -246,6 +249,11 @@ try {
   await phone.locator('.sf-project>button').click()
   await click(phone.locator('.sf-project'), 'Room capture')
   await click(sheet, 'Scan with camera')
+  await sheet.getByRole('alert').filter({ hasText: 'Overlapping' }).waitFor()
+  await sheet.getByText(/Review individual rooms ·/).click()
+  const raw = JSON.parse(await downloaded(phone, () => click(sheet, 'Save original capture')))
+  assert.equal(raw.scans.length, 4)
+  await sheet.getByLabel(/Extra reading/).uncheck()
   await sheet.getByLabel(/I checked all levels/).check()
   await click(sheet, 'Open building in 3D')
   await phone.locator('.sf-project>button').filter({ hasText: 'Building survey' }).waitFor()

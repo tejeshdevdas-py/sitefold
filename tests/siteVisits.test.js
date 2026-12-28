@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { newProject, newFloor, room, sample } from '../src/model.js'
 import { rect, move, uid } from '../src/geometry.js'
 import { readProject } from '../src/model.js'
+import { transformFloor } from '../src/stairAlignment.js'
 import {
   checkpoint,
   coverage,
@@ -112,4 +113,61 @@ test('cross-team edits cannot erase local notes or create overlap', () => {
   f.rooms[0].notes = []
   const collision = reviewChanges(f, crewChanges(guest, base, 'Field'))
   assert.throws(() => applyChanges(f, collision, {}), /overlap|outline/)
+})
+
+test('a guest edit cannot strand a private note outside the room', () => {
+  const f = project().floors[0],
+    base = checkpoint(f, 'Survey')
+  f.surveys = [base]
+  const team = structuredClone(f)
+  team.rooms[0].points = rect(0, 0, 3.5, 3)
+  f.rooms[0].notes = [
+    { id: uid(), x: 3.75, y: 1, title: 'Private', text: '', status: 'Open', photo: '' },
+  ]
+  const diff = reviewChanges(f, crewChanges(team, base, 'Field'))
+  assert.throws(() => applyChanges(f, diff, {}), /note outside/)
+  assert.equal(f.rooms[0].points[1].x, 4)
+})
+
+test('moving an existing room through team exchange retains the original scale evidence', () => {
+  const f = project().floors[0],
+    base = checkpoint(f, 'Survey')
+  f.surveys = [base]
+  f.rooms[0].camera = {
+    method: 'photos',
+    scaled: true,
+    referenceWall: 0,
+    referenceLength: 4,
+    heightMeasured: false,
+    residual: 0.012,
+    guided: false,
+  }
+  const guest = readProject(crewStart(f, base).project).floors[0]
+  guest.rooms[0] = move(guest.rooms[0], -0.25, 0)
+  const changes = crewChanges(guest, base, 'Field')
+  const result = applyChanges(f, reviewChanges(f, changes), {})
+  assert.deepEqual(result.rooms[0].camera, f.rooms[0].camera)
+  const forged = structuredClone(changes)
+  forged.rooms[0].camera = f.rooms[0].camera
+  assert.throws(() => reviewChanges(f, forged), /Only layout/)
+})
+
+test('a returned survey follows whole-floor alignment while a changed base cannot pass as a rotation', () => {
+  const f = sample().floors[0],
+    base = checkpoint(f, 'Survey')
+  f.surveys = [base]
+  const team = structuredClone(f)
+  team.rooms[0].height = 3.55
+  const change = crewChanges(team, base, 'West')
+  const local = transformFloor(f, { turn: 29, dx: 4, dy: -2 })
+  assert.equal(coverage(local.surveys[0], local, 0).fraction, 1)
+  const review = reviewChanges(local, change)
+  assert.equal(review.realigned, true)
+  assert.equal(review.changes.length, 1)
+  const result = applyChanges(local, review, {})
+  assert.equal(result.rooms[0].height, 3.55)
+  assert.ok(Math.abs(result.rooms[0].points[0].x - local.rooms[0].points[0].x) < 1e-8)
+  const stale = structuredClone(change)
+  stale.base[1].height = 3.3
+  assert.throws(() => reviewChanges(local, stale), /base/)
 })

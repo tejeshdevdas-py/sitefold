@@ -179,7 +179,7 @@ struct WalkReview: View {
                                 .disabled(!checked || !tracking.canContinueUpstairs)
                         }
                     } footer: {
-                        Text("Only saved rooms are included. Verify important measurements on site. Rooms without a detected ceiling use 2.70 m.")
+                        Text("Experimental camera capture. Only saved rooms are included. Verify measurements on site. Rooms without a detected ceiling use 2.70 m.")
                         if tracking.storeys.canContinue {
                             Text("Continuing upstairs clears the in-progress room. Save it before leaving this level.")
                         }

@@ -16,6 +16,14 @@ test('minimal older IFC callers can still export bare room outlines', () => {
   assert.match(file, /IFCSPACE\(/)
   assert.equal((file.match(/IFCWALL\(/g) || []).length, 4)
   assert.match(file, /IFCSLAB\(/)
+  assert.match(file, /Sitefold_Assumptions/)
+  assert.match(file, /Assumed thickness 0\.120 m/)
+  assert.match(file, /Assumed thickness 0\.135 m/)
+  floors[0].rooms[0].camera = { scaled: true }
+  assert.match(
+    exportIFC({ floors }),
+    /Experimental camera dimensions\. Verify on site\. Original scale from reference wall/,
+  )
 })
 
 test('shared walls survive T junctions, opposing observations and changed room order', () => {

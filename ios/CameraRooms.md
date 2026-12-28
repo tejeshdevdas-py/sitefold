@@ -5,7 +5,8 @@ Open **Room capture → Scan with camera** in the [iPhone or iPad app](README.md
 | Method | How it gets distances | Best use |
 | --- | --- | --- |
 | **Start live scan** | Rear camera and built-in motion sensors via [ARKit world tracking](https://developer.apple.com/documentation/arkit/understanding-world-tracking). A measured reference is optional. | Walking around the room now. |
-| **Photos only** | Sitefold estimates the camera poses, floor and wall geometry from ordinary images. One known wall length is required to convert the shape to metres. | Photos from Files or Photos, or a new set taken in Sitefold. No motion data needed. |
+| **Walk the whole floor** | Live tracking across rooms and [multiple levels](Storeys.md) with a shared origin. | A continuous session with up to 12 saved rooms. |
+| **Photos or video** | Sitefold estimates poses and wall geometry from images. A known wall length or verified marker sets the scale. | [Room video](Recognition.md), a photo set from Files or Photos, or new photos taken in Sitefold. |
 
 ## Live room scan
 
@@ -15,13 +16,13 @@ Open **Room capture → Scan with camera** in the [iPhone or iPad app](README.md
 4. For a missed wall, move closer and try again. Alternatively choose **Corners** and place the centre target at each floor corner in sequence. Tap **Mark corner** once per corner, including recesses. Leave out the repeated starting point. Three to 24 marks replace the entire automatic outline. Undo all corner marks to restore automatic fitting.
 5. To measure a doorway, choose **Doors**. Mark the left and right jambs at floor level in pairs. Door marks snap to the same wall when you build the plan. Check the width and swing in the editor. An open doorway does not imply a missing wall. Windows and furniture can be added in the editor.
 
-## Photos only
+## Photos and video
 
 - Use **Take room photos**, **Choose room photos** or **Choose from Files**. Move between exposures. Aim for 30–60 clear, overlapping views, including broad views of the floor and both walls meeting at each corner. Try a second loop with the camera tilted up. Keep the same lens and zoom. Avoid photographing a single wall from one position.
 - Select 6–100 images in capture order. Files uses numeric filename order. The app prepares inputs at up to 1,600 pixels on the longest side and matches depth at up to 640 pixels. It keeps temporary images on device. [Sitefold’s camera solver](OriginalResolution.md) recovers the poses from pixels without Apple photogrammetry, LiDAR or motion data.
 - Keep Sitefold in the foreground. In **Check measurements**, use the numbered diagram and the first calibrated camera marker to identify the reference wall. Enter its known inside length in metres. Photos alone cannot distinguish a room from an otherwise identical room at a different scale. The app hides absolute dimensions until you provide the reference.
 - If an in-app photo set lacks coverage and has fewer than 100 images, Sitefold can reopen the camera with the existing set. Add overlapping views and try again. Cancelling discards the temporary photos. For a permanent copy, take photos in the system Camera app before importing them.
-- Doors, windows and furniture are not inferred from these photos. Add them to the resulting plan in the editor.
+- Use [the review controls](Recognition.md) to check the scale marker and each suggested door, window or fixture. Suggestions stay out of the plan until selected.
 
 ### Try the example
 
