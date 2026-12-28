@@ -265,28 +265,35 @@ enum SurveyFusion {
                 return
             }
 
-            // Use identical one-pixel halos above and below each band, so
-            // independently filtered boundary vertices coincide exactly.
-            var raw = [Float](repeating: 0, count: size + w * 2)
-            for r in -1...(count + 1) where y + r >= 0 && y + r < grid.height {
+            // Stereo rejects individual pixels even on otherwise well
+            // measured roof planes. Without a local repair, one bad sample
+            // removes up to six faces. Keep a halo for the full filter so
+            // adjacent bands see identical support at their shared edge.
+            let span = min(9, max(6, Int(min(sampler.camera.fx, 1500) * 0.006)))
+            let halo = span + 1
+            let rawRows = count + 1 + 2 * halo
+            var raw = [Float](repeating: 0, count: rawRows * w)
+            for r in -halo...(count + halo) where y + r >= 0 && y + r < grid.height {
                 try Task.checkCancellation()
-                let base = (r + 1) * w
+                let base = (r + halo) * w
                 for x in 0..<w { raw[base + x] = sampler.depth(x, y + r) }
             }
+            Self.bridge(&raw, width: w, rows: rawRows, span: span, pitch: grid.pitch)
             // For a plane the inverse camera depth is affine in the pixels.
             // Suppress local jitter in this domain using opposing pairs only.
             let gate = min(0.025, max(0.004, 5 * grid.pitch))
             for i in depth.indices {
-                let z = raw[i + w]
+                let j = i + w * halo
+                let z = raw[j]
                 if z == 0 { continue }
                 let d = abs(z)
                 var total = 2 / d, weight: Float = 2
-                let l = abs(raw[i+w-1]), r = abs(raw[i+w+1])
+                let l = abs(raw[j-1]), r = abs(raw[j+1])
                 if i % w != 0 && i % w != w - 1 && max(abs(l-d), abs(r-d)) < gate * d {
                     total += 1/l + 1/r
                     weight += 2
                 }
-                let a = abs(raw[i]), b = abs(raw[i + 2*w])
+                let a = abs(raw[j-w]), b = abs(raw[j+w])
                 if max(abs(a-d), abs(b-d)) < gate * d {
                     total += 1/a + 1/b
                     weight += 2
@@ -306,6 +313,40 @@ enum SurveyFusion {
             }
             for x in stride(from: 0, to: w - 1, by: Band.size) {
                 subdivide(x, 0, Band.size, counts: counts)
+            }
+        }
+
+        // Fill short, bracketed runs only. Interpolate reciprocal depth,
+        // which is linear on a tilted plane. Never extrapolate, expand a
+        // run with its own filled samples or join different depth layers.
+        // First close gaps along scan lines, then across rows. The second
+        // pass handles holes spanning both dimensions. Neither pass changes
+        // the depth of a measured vertex.
+        private static func bridge(_ z: inout [Float], width: Int, rows: Int, span: Int, pitch: Float) {
+            @inline(__always) func interpolate(_ a: Int, _ b: Int, step: Int, distance: Int) {
+                guard distance > 1, distance <= span else { return }
+                let first = z[a], last = z[b]
+                let lo = abs(first), hi = abs(last)
+                let gate = min(0.018, max(0.004, 3 * Float(distance) * pitch))
+                guard abs(lo - hi) < gate * min(lo, hi) else { return }
+                let delta = (1 / hi - 1 / lo) / Float(distance)
+                for j in 1..<distance {
+                    let owner = 2 * j <= distance ? first : last
+                    z[a + j * step] = (owner > 0 ? 1 : -1) / (1 / lo + Float(j) * delta)
+                }
+            }
+            var above = [Int](repeating: -span - 1, count: width)
+            for row in 0..<rows {
+                let start = row * width
+                var previous = -span - 1
+                for x in 0..<width where z[start+x] != 0 {
+                    interpolate(start + previous, start + x, step: 1, distance: x - previous)
+                    previous = x
+                }
+                for x in 0..<width where z[start+x] != 0 {
+                    interpolate(above[x] * width + x, start + x, step: width, distance: row - above[x])
+                    above[x] = row
+                }
             }
         }
 

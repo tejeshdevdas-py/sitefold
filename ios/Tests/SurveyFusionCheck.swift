@@ -181,6 +181,14 @@ struct SurveyFusionCheck {
         precondition(visits == [0, 1, 2])
         precondition(faces <= 188_000 && area > 455 && area < 870, "Sparse preview area \(area)")
         print("Sparse wall preview area \(area) of 778 supported square units, \(faces) triangles.")
+        var detailedArea: Double = 0
+        _ = try run(scene) { a, b, c in
+            precondition(min(a.y, b.y, c.y) > 1 || max(a.y, b.y, c.y) < -1,
+                         "Local interpolation crossed an occluder.")
+            detailedArea += Double(simd_length(simd_cross(b-a, c-a))) * 0.5
+        }
+        precondition(detailedArea > 720 && detailedArea < 810, "Gaps in detailed wall \(detailedArea)")
+        print("Repaired small dropouts on \(detailedArea) square units without crossing the occluder.")
     }
 }
 #endif

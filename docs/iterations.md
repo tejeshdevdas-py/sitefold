@@ -272,3 +272,7 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 225. Added external glTF buffers for models beyond the GLB byte limit.
 226. Added model storage management and a preview-only export when an archive is absent.
 227. Added calibration, stereo, fusion, texture privacy, multi-buffer export and synthetic Rowan House checks.
+228. Saved the alignment preview alongside each detailed model to allow later refitting without reprocessing the original photos.
+229. Matched ground and roof trimming, exposed-wall clearance and review adjustments between preview and full-size exports.
+230. Tested a 48 MP depth map and a 40-view textured building export through the same editor alignment and native export code.
+231. Interpolated small gaps between consistent depth measurements and checked that a wider occlusion remains open.
