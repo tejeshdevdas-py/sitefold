@@ -177,7 +177,7 @@ export async function optimizer(wasm, { seed, limit, edge, checkpoint, frames, s
       ![count, step, splits, pruned].every((x) => Number.isInteger(x) && x >= 0) ||
       count < 1 ||
       count > limit ||
-      step > 20000
+      step > steps
     )
       throw Error('Invalid training checkpoint.')
     Object.assign(state, { count, step, splits, pruned })

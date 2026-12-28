@@ -200,7 +200,7 @@ function Pairing({ live, state, run, startCapture }) {
     <section className="fs-controls sf-live-control" aria-label="Live scan connection">
       <div className="sf-live-status">
         <h3>
-          <Wifi size={19} /> Local connection
+          <Wifi size={19} /> Local connection · Beta
         </h3>
         <span data-state={status} role="status">
           {labels[status]}
@@ -213,6 +213,10 @@ function Pairing({ live, state, run, startCapture }) {
       )}
       {idle && (
         <>
+          <p>
+            Once paired, each new capture you accept shares room names, measurements and included
+            fixtures. Photos and notes stay here.
+          </p>
           {nearbyAvailable && (
             <div className="sf-live-nearby">
               <h4>Nearby iPhone or iPad</h4>
@@ -233,7 +237,7 @@ function Pairing({ live, state, run, startCapture }) {
           )}
           <p>
             Connect two devices on the same Wi-Fi. Exchange the invitation and reply with someone you
-            trust.
+            trust. Pairing files can contain local network addresses.
           </p>
           <div className="fs-buttons">
             <button
@@ -323,7 +327,7 @@ function Pairing({ live, state, run, startCapture }) {
   )
 }
 
-export default function LiveStudio({ live, units, open, onReview, run }) {
+export default function LiveStudio({ live, units, open, onReview, run, choose }) {
   const state = useSyncExternalStore(live.subscribe, live.getSnapshot, live.getSnapshot)
   const [selected, select] = useState('')
   const item = state.inbox.find((entry) => entry.id === selected) ?? state.inbox[0]
@@ -335,6 +339,11 @@ export default function LiveStudio({ live, units, open, onReview, run }) {
         {state.error && (
           <p role="alert" className="fs-warning">
             {state.error}
+            {state.status === 'failed' && (
+              <button type="button" onClick={() => choose('crew')}>
+                Exchange files with Team
+              </button>
+            )}
           </p>
         )}
         {item ? (

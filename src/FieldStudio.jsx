@@ -1297,10 +1297,12 @@ export default function FieldStudio({
       fail(e.message || 'Unable to complete that action.')
     }
   }
-  function commit(next, message, done = true) {
-    const floors = replace(project.floors, next)
+  function commitFloors(floors, message, done = true) {
     readProject({ ...project, floors })
     apply({ floors }, message, done)
+  }
+  function commit(next, message, done = true) {
+    commitFloors(replace(project.floors, next), message, done)
   }
   const commitEstimate = (line, message = 'Stock added to the estimate', done = true) =>
     run(() =>
@@ -1390,6 +1392,7 @@ export default function FieldStudio({
                 project,
                 tab,
                 commit,
+                commitFloors,
                 run,
                 visit,
                 setVisit,

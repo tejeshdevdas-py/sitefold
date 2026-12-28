@@ -41,6 +41,7 @@ async function run(input) {
   const { state, trainCount } = model
   const holdout = frames - trainCount
   let before = input.checkpoint?.before
+  input.checkpoint = null
   const psnr = (mse) => -10 * Math.log10(Math.max(1e-12, mse))
   async function evaluate() {
     let total = 0,

@@ -15,6 +15,7 @@ const inboxLimit = 20
 const outboxLimit = 24
 const historyLimit = 48
 const timeout = 25000
+const replyWindow = 3 * 60 * 1000
 
 const initial = {
   status: 'idle',
@@ -135,11 +136,15 @@ export function createLiveSession(createPeer = peerConnection) {
     return active
   }
 
-  function arm(active) {
+  function arm(active, wait = timeout) {
     clearTimeout(active.timer)
     active.timer = setTimeout(
-      () => fail(active, 'Could not reach the other device. Check Wi-Fi and pair again.'),
-      timeout,
+      () =>
+        fail(
+          active,
+          'Pairing timed out. Check local network access and try a fresh invitation, or exchange files with Team.',
+        ),
+      wait,
     )
   }
 
@@ -194,6 +199,7 @@ export function createLiveSession(createPeer = peerConnection) {
       const answer = await gatherLocal(active.peer, await active.peer.createAnswer())
       if (link !== active) return
       change({ status: 'answer', signal: signalText(session, answer) })
+      arm(active, replyWindow)
     } catch (e) {
       fail(active, e.message)
     }
@@ -380,7 +386,7 @@ export function createLiveSession(createPeer = peerConnection) {
 
   function publish(value) {
     const active = link
-    if (!active) return false
+    if (!active || !['connected', 'reconnecting'].includes(state.status)) return false
     try {
       const { bundle, bytes, json } = encodeLiveBundle(value)
       if (active.published.has(json) || seen.has(json)) return false

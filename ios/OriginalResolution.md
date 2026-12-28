@@ -55,7 +55,7 @@ Photos with matching aspect ratios and focal length metadata share a lens group.
 
 ## Verification
 
-The [native checks](../.github/workflows/detail.yml) test feature matching, resistance to outliers, degenerate captures, lens correction, stereo at tile boundaries, depth fusion, texture handling and the GLB and glTF writers. They run the [Rowan capture](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-Capture.zip) both with known cameras and with only the 40 synthetic photographs. For the unposed run the reference camera file is read after the solve to measure focal, position and rotation errors. The test passes the recovered cameras into the depth engine and uses the editor’s fitted orientation to export a textured two-storey GLB.
+The [native checks](../.github/workflows/detail.yml) test feature matching, resistance to outliers, degenerate captures, lens correction, stereo at tile boundaries, depth fusion, texture handling and the GLB and glTF writers. They run the [Rowan capture](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Capture.zip) both with known cameras and with only the 40 synthetic photographs. For the unposed run the reference camera file is read after the solve to measure focal, position and rotation errors. The test passes the recovered cameras into the depth engine and uses the editor’s fitted orientation to export a textured two-storey GLB.
 
 On a Metal host the checks also run three synthetic 8064 × 6048 images through stereo. This checks one complete 48 MP depth map with two known surface depths. It does not measure the memory or battery required to reconstruct a whole building.
 

@@ -16,7 +16,7 @@ const prompts = [
   'What changed since the last visit?',
 ]
 const mode = {
-  ready: 'Apple Intelligence ready',
+  ready: 'Apple Intelligence ready · Beta',
   unsupported: 'Built-in project tools',
   unavailable: 'Apple Intelligence unavailable',
   disabled: 'Apple Intelligence is off',

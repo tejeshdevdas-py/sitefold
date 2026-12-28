@@ -8,7 +8,7 @@ const browsers = []
 const externalRequests = []
 const pageErrors = []
 const chromiumArgs =
-  process.env.LIVE_MDNS === '1' ? [] : ['--disable-features=WebRtcHideLocalIpsWithMdns']
+  process.env.LIVE_RAW_HOST_TEST === '1' ? ['--disable-features=WebRtcHideLocalIpsWithMdns'] : []
 
 try {
   const peerEngine = process.env.LIVE_PEER_CHANNEL === 'webkit' ? webkit : chromium
@@ -200,6 +200,11 @@ async function captureWithPreview(a, b, name) {
   await preview.waitFor()
   assert.equal(await preview.locator('line').count(), 2)
   assert.equal(await b.modal.getByRole('button', { name: 'Review scan' }).count(), 0)
+  await a.page.evaluate(() => {
+    const token = testScan.options.livePreviewToken
+    window.dispatchEvent(new CustomEvent('sitefold-live-capture', { detail: { token, walls: null } }))
+  })
+  await preview.waitFor({ state: 'hidden' })
   await a.page.evaluate((scan) => testScan.resolve(scan), scanFixture(name))
   await preview.waitFor({ state: 'hidden' })
   assert.equal(await b.modal.getByRole('button', { name: 'Review scan' }).count(), 0)

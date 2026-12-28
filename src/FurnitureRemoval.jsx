@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, ImagePlus, Paintbrush, ScanLine, Shield, Undo2 } from 'lucide-react'
 import { freePin, uid } from './geometry.js'
+import { furniture } from './model.js'
 import { replace } from './operations.js'
 import { download } from './storage.js'
 import { composeRemovalMask, reviewRegions, scaledSize } from './removalMask.js'
+import { clearPlanFurniture } from './removalPlan.js'
 import { loadRemovalPhoto, nativeRemovalMasks, removalJob, removalOutput } from './removalPhoto.js'
 import './removal.css'
 
@@ -214,7 +216,56 @@ function MaskPreview({
   )
 }
 
-export default function FurnitureRemoval({ floor, room, commit, run }) {
+function PlanFurniture({ project, floor, room, commitFloors, run, busy }) {
+  const [scope, setScope] = useState(room ? 'room' : 'floor')
+  const preview = useMemo(
+    () => clearPlanFurniture(project.floors, { scope, floorId: floor.id, roomId: room?.id }),
+    [project.floors, scope, floor.id, room?.id],
+  )
+  const { removed, rooms, types } = preview
+  const items = removed + (removed === 1 ? ' movable item' : ' movable items')
+  const affected = rooms + (rooms === 1 ? ' room' : ' rooms')
+
+  return (
+    <details className="sf-removal-plan">
+      <summary>Clear plan furniture</summary>
+      <div>
+        <label>
+          Plan scope
+          <select value={scope} onChange={(event) => setScope(event.target.value)} disabled={busy}>
+            {room && <option value="room">Selected room · {room.name}</option>}
+            <option value="floor">Current floor · {floor.name}</option>
+            <option value="project">All floors</option>
+          </select>
+        </label>
+        <p role="status">
+          {removed ? items + ' in ' + affected : 'No movable furniture in this selection.'}
+        </p>
+        {!!removed && (
+          <ul aria-label="Furniture to remove">
+            {[...types]
+              .sort(([a], [b]) => furniture[a][0].localeCompare(furniture[b][0]))
+              .map(([type, count]) => (
+                <li key={type}>
+                  {furniture[type][0]} × {count}
+                </li>
+              ))}
+          </ul>
+        )}
+        <p>Fixed fixtures, stairs and field notes stay in the plan.</p>
+        <button
+          type="button"
+          disabled={busy || !removed}
+          onClick={() => run(() => commitFloors(preview.floors, 'Removed ' + items, true))}
+        >
+          Remove plan furniture
+        </button>
+      </div>
+    </details>
+  )
+}
+
+export default function FurnitureRemoval({ project, floor, room, commit, commitFloors, run }) {
   const [photo, setPhoto] = useState(null)
   const [regions, setRegions] = useState([])
   const [edit, setEdit] = useState(empty)
@@ -400,7 +451,11 @@ export default function FurnitureRemoval({ floor, room, commit, run }) {
       <div className="fs-controls sf-removal-controls">
         <div>
           <h3>Furniture removal</h3>
-          <p>Remove furnishings from a room photo. Processing stays on this device.</p>
+          <p>
+            {photo
+              ? 'Photo processing stays on this device.'
+              : 'Clear movable items from the plan or edit a room photo.'}
+          </p>
         </div>
         <label className="fs-upload">
           <ScanLine size={17} aria-hidden="true" />
@@ -450,6 +505,7 @@ export default function FurnitureRemoval({ floor, room, commit, run }) {
             </button>
           </div>
         )}
+        {!photo && <PlanFurniture {...{ project, floor, room, commitFloors, run }} busy={!!busy} />}
         {photo && (
           <>
             <fieldset>

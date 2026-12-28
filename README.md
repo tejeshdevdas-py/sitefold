@@ -4,21 +4,36 @@ Scan connected rooms, align floors by their staircases and reconstruct the outsi
 
 **[Open Sitefold](https://tejeshdevdas-py.github.io/sitefold/)** · [Download the standalone app](https://github.com/tejeshdevdas-py/sitefold/releases/latest/download/Sitefold.html) · [Source releases](https://github.com/tejeshdevdas-py/sitefold/releases) · [Improvement log](docs/iterations.md) · [MIT license](LICENSE)
 
-## New in 0.20
+## New in 0.21
+
+Open the project menu and choose **Project studio**.
+
+| Tool | Try it |
+| --- | --- |
+| [Digital twin → Train splats](docs/training.md) | Train the practice cabin offline, or fit [40 calibrated views of Rowan House](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan.sftrain) on Balanced. On iPhone and iPad, use a new local exterior reconstruction. Pause, resume, orbit and export a directional PLY. |
+| [Furniture removal](docs/removal.md) | Review automatic photo masks, protect openings, then save an edited copy. Clear movable furniture from a room, floor or all floors with one undo. |
+| [Live scan](docs/live-scan.md) | Pair two devices. Follow provisional walls from an opted-in RoomPlan scan, then review the delivered geometry before adding it. |
+| [Assistant](docs/assistant.md) | Ask “How much floor area is in the kitchen?” then “How many boxes at 1.2 m² per box?” Review proposed edits before applying them. |
+
+[See the training comparison](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Training.png) · [Download the trained model](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Trained.ply) · [Reproduce the results](docs/training.md#implementation-and-reproduction)
+
+The trainer uses bounded, downscaled images. The results above use synthetic cameras and geometry. Furniture removal estimates obscured surfaces. Nearby pairing, Apple Intelligence and sustained mobile training still need physical-device checks.
+
+## Survey and renovation tools
 
 Open the project menu and choose **Project studio**. Check a wall against a field measurement, compare two visits, preview a renovation or export building sections. See the [walkthrough and limits](docs/studio.md).
 
-Try [the two-storey sample](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.sitefold) with **Project menu → Import backup**. Open **Project studio → Drawings → Sections** and move the cut across the stairs. The [matching IFC](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.ifc) opens in an independent BIM reader.
+Try [the two-storey sample](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Sitefold-Example.sitefold) with **Project menu → Import backup**. Open **Project studio → Drawings → Sections** and move the cut across the stairs. The [matching IFC](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Sitefold-Example.ifc) opens in an independent BIM reader.
 
 ## Scan a room without LiDAR
 
 Choose **Room capture → Scan with camera** in the [native app](ios/README.md). Live scans use the rear camera and motion sensors. [Walk through several rooms and levels](ios/Storeys.md) in one session or start with [photos or video](ios/Recognition.md). Set the scale of image-based scans with a known wall length or a verified marker. Check another dimension independently. Review the ceiling, suggested openings and furniture before accepting them.
 
-See the [camera room guide](ios/CameraRooms.md) for capture, measurement and accuracy limits. Both methods run locally on iOS and iPadOS 17 or later. A physical-device accuracy study is still needed. Try the [Studio example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Studio-Capture.zip) with its 64 indoor images, 5.20 m reference wall and generated room scan.
+See the [camera room guide](ios/CameraRooms.md) for capture, measurement and accuracy limits. Both methods run locally on iOS and iPadOS 17 or later. A physical-device accuracy study is still needed. Try the [Studio example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Studio-Capture.zip) with its 64 indoor images, 5.20 m reference wall and generated room scan.
 
 ## Reconstruct on iPhone and iPad
 
-The [native app](ios/README.md) processes overlapping photos, fits the textured mesh to the measured floors and exports the combined model on the device. It runs without a desktop, Python or a reconstruction service. Use [the app playground for iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-iPad.zip) or [the Xcode project for iPhone and iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-iOS.zip). The iPhone build needs signing before installation.
+The [native app](ios/README.md) processes overlapping photos, fits the textured mesh to the measured floors and exports the combined model on the device. It runs without a desktop, Python or a reconstruction service. Use [the app playground for iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Sitefold-iPad.zip) or [the Xcode project for iPhone and iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Sitefold-iOS.zip). The iPhone build needs signing before installation.
 
 1. Use **Room capture** to scan the interior or open a measured project. Align multi-storey plans by their stairs first.
 2. Select **Project menu → Photogrammetry → Reconstruct on device** on an iPhone or iPad with iOS or iPadOS 17 or later and Metal. **Compact** reduces memory use on older devices. **Original resolution** keeps fine roof and balcony details. Both use [Sitefold’s camera calibration and reconstruction](ios/OriginalResolution.md). You can take photos or import existing images. Only the optional RoomPlan scanner needs LiDAR.
@@ -35,13 +50,13 @@ See the [capture guide](ios/README.md#add-a-photographic-exterior) for hardware 
 
 ![Rowan House recovered from forty unposed photos, with a cross gable, dormer and balcony](docs/photogrammetry.png)
 
-The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
+The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
 
 Extract the desktop package, run `python start_sitefold.py` and import your measured project backup. Choose **Photogrammetry → Choose photo set → Reconstruct and align**. Review the measured wall overlay, then **Merge with interior**. For unattended processing, the [batch command](photogrammetry/README.md#automatic-batch-merge) writes a merged project directly.
 
 Use overlapping views from multiple heights with visible roof details. The engine requires enough common wall geometry for registration. It can leave holes or noise where the images lack detail. See the [capture and setup guide](photogrammetry/README.md) for limitations, privacy and the synthetic verification procedure.
 
-Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-Capture.zip)
+Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Capture.zip)
 
 ![Alder House with a fitted tile roof and brick elevations on a two-storey plan](docs/exterior.png)
 
@@ -149,7 +164,7 @@ Open the hosted app or the downloaded HTML file in a current browser. Choose **W
 
 ## Files and privacy
 
-Project data lives in the current browser's IndexedDB. Sitefold sends no projects, photos or usage events to a server. The hosted edition caches its application files after the first visit. The portable HTML embeds the runtime, icons, styles and font.
+Project data lives in the current browser's IndexedDB. Sitefold sends no projects, photos or usage events to a server. During a paired Live scan session, accepted room geometry and names go directly to the peer. Keep invitations and scans private. The hosted edition caches its application files after the first visit. The portable HTML embeds the runtime, training kernel, icons, styles and font.
 
 Use **Export → Project backup** or Ctrl/⌘ S regularly. The `.sitefold` file is plain JSON and includes the photos, underlay, estimate, site address and client details. Treat it as private. Importing makes a new copy. Clearing site data, changing origins or using private browsing can remove access to local projects. Browser storage for local files varies. If another tab changes a project, keep a backup of your edits before reloading.
 

@@ -4,8 +4,8 @@ Open the project menu in the top left and choose **Project studio**. The browser
 
 ## Try two sample buildings
 
-- Import [Sitefold Example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.sitefold). Open **Drawings → Sections → North–south** and move the cut to 1.20 m. Compare the [stair section](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Section.svg) and [matching IFC4 file](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Example.ifc). The upper floor sits 3.25 m above the lower floor.
-- Import [Rowan House](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-House.sitefold). Choose **Digital twin → Show measured outlines**. Pick a room to walk from, then switch to **Measured model** to hide the virtual furnishings. [Rowan Twin](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-Twin.splat) contains the exported surface samples. The standalone splat file has no registered plan. Use the project to see both together.
+- Import [Sitefold Example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Sitefold-Example.sitefold). Open **Drawings → Sections → North–south** and move the cut to 1.20 m. Compare the [stair section](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Sitefold-Section.svg) and [matching IFC4 file](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Sitefold-Example.ifc). The upper floor sits 3.25 m above the lower floor.
+- Import [Rowan House](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-House.sitefold). Choose **Digital twin → Show measured outlines**. Pick a room to walk from, then switch to **Measured model** to hide the virtual furnishings. [Rowan Twin](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Twin.splat) contains the exported surface samples. The standalone splat file has no registered plan. Use the project to see both together.
 
 These examples use synthetic data. They exercise the software and have no surveyed building behind them.
 
@@ -31,7 +31,10 @@ Capture and 1:1 AR are native features. Live tracking needs a compatible iPhone 
 | Cut list | Choose a rectangular room and enter stock dimensions, saw width and price. | Compares eight straight layouts and reuses offcuts. Download the cutting CSV or add a fixed quantity to the estimate. Review waste, grout and breakage separately. |
 | Forms | Adjust an arc, vault, arch or spiral stair. | An eligible curved wall can be applied as editable segments. The other shapes are GLB studies. [Form limits](forms.md) |
 | Drawings | Switch between elevations and sections. | SVG drawings and the IFC export use the same physical building model. Verify the [inferred wall, opening, fixture and slab defaults](bim.md). |
-| Digital twin | Open a project photo mesh or Gaussian file. | The viewer samples an aligned textured surface or loads an existing splat model. It does not train a view-dependent model or erase furniture in source photos. [Formats and limits](twin.md) |
+| Digital twin | Open a fitted mesh or Gaussian file, or [train a model](training.md). | Learn from calibrated views and export a directional PLY. [Formats and limits](twin.md) |
+| [Furniture removal](removal.md) | Open a room photo or choose **Clear plan furniture**. | Review masks or movable items before applying. Photo fills estimate hidden surfaces. |
+| [Live scan](live-scan.md) | Pair with one other device. | Optional live wall previews are temporary. Each accepted scan arrives as a separate proposal. |
+| [Assistant](assistant.md) | Ask about a room and follow up with a quantity or cost. | The plan supplies measurements and prices. Apply or discard proposed changes. |
 
 ## Site history and links
 
@@ -48,4 +51,4 @@ Capture and 1:1 AR are native features. Live tracking needs a compatible iPhone 
 3. On the original floor, choose **Open team changes**. Check new rooms, removals and changed finishes, openings and fixtures. Choose the local or incoming version for each conflict.
 4. Use **Merge reviewed changes**. The editor checks overlaps and note positions. Undo reverses the batch. If the floor was moved or rotated, the base must still match under one rigid transform.
 
-Field copies include the selected floor layout and dimensions. Change files contain room layouts, a contributor label and the base rooms. They omit project contacts, original camera metadata, photos, notes and the exterior. Keep the original scans if a recipient needs capture evidence. The last 200 applied file IDs are retained per floor. Share files through a channel you trust. There is no live synchronization or identity verification.
+Field copies include the selected floor layout and dimensions. Change files contain room layouts, a contributor label and the base rooms. They omit project contacts, original camera metadata, photos, notes and the exterior. Keep the original scans if a recipient needs capture evidence. The last 200 applied file IDs are retained per floor. Share files through a channel you trust. For simultaneous capture, use [Live scan](live-scan.md) and check the intended pairing with the other person. Neither workflow verifies personal identities.

@@ -148,6 +148,14 @@ struct CaptureScanner: View {
             }
             action(phase == .ready ? "Start scan" : "Try again", icon: "viewfinder", perform: start)
         case .scanning:
+            if sharePreview {
+                Button("Stop sharing live preview") {
+                    sharePreview = false
+                    onPreview?(nil)
+                }
+                .frame(minHeight: 44)
+                .accessibilityHint("Capture continues privately. Added scans still go to the paired device.")
+            }
             action(connected ? "Finish room" : "Finish scan", icon: "checkmark", perform: finishRoom)
         case .review:
             if rooms.count < Scan.roomLimit {
@@ -193,7 +201,14 @@ struct CaptureScanner: View {
     private func start() {
         guard capture == nil, rooms.isEmpty, phase != .closed, scenePhase == .active else { return }
         phase = .starting
-        capture = CaptureRun(connected: connected, preview: sharePreview ? onPreview : nil, receive: receive)
+        var preview: (@MainActor ([[Double]]?) -> Void)?
+        if sharePreview, let onPreview {
+            let enabled = $sharePreview
+            preview = { walls in
+                if enabled.wrappedValue { onPreview(walls) }
+            }
+        }
+        capture = CaptureRun(connected: connected, preview: preview, receive: receive)
     }
 
     private func nextRoom() {

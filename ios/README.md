@@ -4,11 +4,17 @@ Use [camera room scanning](CameraRooms.md) to create a measured floor plan witho
 
 The native app targets iOS and iPadOS 17 or later. Live camera rooms use [ARKit world tracking](https://developer.apple.com/documentation/arkit/understanding-world-tracking). Photo reconstruction requires Metal and overlapping images. A photo or video interior also requires a measured wall or a verified marker. Only **Scan with LiDAR** needs [RoomPlan support](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). The web editor can import finished scans.
 
+## Work on site
+
+Open **Project studio** to [train splats](../docs/training.md) from a new local reconstruction, [remove furniture](../docs/removal.md) from a plan or photo, or [ask about the project](../docs/assistant.md). Supported devices can also use Apple's local language model for read-only question interpretation. The built-in tools work independently.
+
+For [live scan](../docs/live-scan.md), allow local network access and pair with the other iPhone or iPad. Check the pairing code. Accepted scans go to that device until you end the session or change projects. The optional live wall preview uses RoomPlan and starts switched off.
+
 ## Install from source
 
 ### On an iPad with Swift Playground
 
-1. Install Apple's [Swift Playground](https://apps.apple.com/app/swift-playground/id908519492). Save [Sitefold-iPad.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-iPad.zip) in Files and tap the ZIP to expand it.
+1. Install Apple's [Swift Playground](https://apps.apple.com/app/swift-playground/id908519492). Save [Sitefold-iPad.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Sitefold-iPad.zip) in Files and tap the ZIP to expand it.
 2. Open **Sitefold.swiftpm** in Swift Playground. Use [Run App](https://support.apple.com/guide/playgrounds-ipad/run-your-app-itc650868b1f/4.6/ipados/18.0) in full screen. Allow camera access when prompted. The package includes the editor and uses no third-party Swift dependencies.
 3. Export a project backup to Files before replacing the playground or changing its app identity. This is a source project you run inside Apple's development app. It has not been field-tested in Swift Playground on a physical iPad.
 
@@ -89,7 +95,7 @@ Use the same lens and avoid changing zoom. Include two heights and viewpoints th
 
 ### Try the example without scanning a property
 
-Unzip [Rowan-Capture.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-Capture.zip) in Files. In Sitefold, choose **Project menu → Import backup** and open the enclosed `Rowan-House.sitefold`. This file has two interior floors and no exterior mesh. Use **Photogrammetry → Reconstruct on device → Choose from Files** and select all 40 JPEGs in the `photos` folder. This is a synthetic input set. The separate Rowan-House.glb file is the desktop reference. The native regression uses the same photographs without supplied poses.
+Unzip [Rowan-Capture.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Rowan-Capture.zip) in Files. In Sitefold, choose **Project menu → Import backup** and open the enclosed `Rowan-House.sitefold`. This file has two interior floors and no exterior mesh. Use **Photogrammetry → Reconstruct on device → Choose from Files** and select all 40 JPEGs in the `photos` folder. This is a synthetic input set. The separate Rowan-House.glb file is the desktop reference. The native regression uses the same photographs without supplied poses.
 
 ### What the automatic merge checks
 

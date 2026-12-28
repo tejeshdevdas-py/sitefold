@@ -26,8 +26,9 @@ export function partitions(floor, r, step) {
 }
 
 const stationary = new Set(['stairs', 'counter', 'sink', 'stove', 'fridge', 'toilet', 'bath', 'shower'])
+export const isStationaryFixture = (item) => stationary.has(item.type)
 function emptyRoom(r) {
-  return { ...r, items: r.items.filter((i) => stationary.has(i.type)) }
+  return { ...r, items: r.items.filter(isStationaryFixture) }
 }
 
 export function optionsFor(floor, r, budget, price, width = 0.9) {

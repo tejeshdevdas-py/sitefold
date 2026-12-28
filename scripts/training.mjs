@@ -70,9 +70,11 @@ try {
     }
     await page.goto(url)
     await page.locator('.sf-board').waitFor()
+    const hosted = /^https?:/.test(url)
+    if (hosted) await page.waitForFunction(() => navigator.serviceWorker.controller != null)
     await page.context().setOffline(true)
-    page.on('request', (req) => {
-      if (/^https?:/.test(req.url())) errors.push(req.url())
+    page.on('response', (res) => {
+      if (/^https?:/.test(res.url()) && !res.fromServiceWorker()) errors.push(res.url())
     })
     await open()
     if (width > 400) {
@@ -113,8 +115,7 @@ try {
     await click('Pause')
     await button('Resume training').waitFor()
     assert.match(await modal.innerText(), /Saved step \d+/)
-    if (!process.env.TRAIN_URL) await page.reload()
-    else await modal.getByRole('button', { name: 'Close', exact: true }).first().click()
+    await page.reload()
     await open()
     await click('Resume training')
     await done()

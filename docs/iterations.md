@@ -330,3 +330,20 @@ The [decision log](decisions20.tsv) records the release experiments. Three propo
 272. Exercised camera handoff, field review and downloads offline at phone and desktop sizes.
 
 See the [studio guide](studio.md) for what each tool measures and the limitations of synthetic checks.
+
+## Version 0.21.0
+
+273. Stored calibrated camera transforms next to the retained native reconstruction photos.
+274. Implemented an offline C++ Gaussian rasterizer with reverse-mode gradients and an Adam optimizer.
+275. Added splitting, pruning, held-out view scores, local checkpoints and resume.
+276. Displayed directional color and preserved first-order spherical harmonics through PLY export.
+277. Checked numerical derivatives and fitted two synthetic scenes with independent reference views.
+278. Detected furniture in local photos and added editable masks with protected openings.
+279. Reconstructed masked areas and saved a separate PNG or field observation.
+280. Cleared movable plan objects by room, floor or project with one undo.
+281. Paired two nearby native devices or browsers over a local network.
+282. Shared opt-in provisional wall previews and delivered completed room scans for review.
+283. Answered follow-up questions about quantities, rates, notes, measurements and site visits.
+284. Constrained native language interpretation to read-only intents and checked project references.
+285. Previewed plan edits, notes and estimate changes before confirmation.
+286. Exercised offline camera, browser, training, review and transfer workflows with synthetic inputs.

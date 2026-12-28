@@ -26,7 +26,7 @@ Open **Room capture → Scan with camera** in the [iPhone or iPad app](README.md
 
 ### Try the example
 
-Download and expand [Studio-Capture.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Studio-Capture.zip) in Files. Open **Scan with camera → Choose from Files**. Select the 64 numbered BMP images inside **indoor**. These synthetic views use textured surfaces to exercise the solver. Choose either long wall in the resulting diagram and enter **5.20 m**. The other dimension is 4.00 m and the ceiling is 2.80 m. The expected floor area is 20.80 m².
+Download and expand [Studio-Capture.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.21.0/Studio-Capture.zip) in Files. Open **Scan with camera → Choose from Files**. Select the 64 numbered BMP images inside **indoor**. These synthetic views use textured surfaces to exercise the solver. Choose either long wall in the resulting diagram and enter **5.20 m**. The other dimension is 4.00 m and the ceiling is 2.80 m. The expected floor area is 20.80 m².
 
 To inspect the generated plan directly, use **Import scans** and select **Studio.sitefold-room.json**. This file is separate from the images. Reconstruction receives the images alone.
 

@@ -43,6 +43,13 @@ function TrainingRun({ mesh, atlas, source, preset, file, open, lock }) {
   useEffect(() => {
     const run = { alive: true, saves: Promise.resolve() }
     ref.current = run
+    setStatus('loading')
+    setSaved(null)
+    setStats(null)
+    setSample(null)
+    setCloud(null)
+    setError('')
+    setWarning('')
     const pause = () => {
       if (document.hidden && run.worker) run.worker.postMessage({ type: 'pause' })
     }
@@ -56,7 +63,8 @@ function TrainingRun({ mesh, atlas, source, preset, file, open, lock }) {
           if (!run.alive) return
           if (value) {
             run.resume = value
-            setStats(value)
+            const { step, steps, count, splits, pruned } = value
+            setStats({ step, steps, count, splits, pruned })
             setSaved(value.step)
           }
         } catch {
@@ -322,7 +330,7 @@ export default function SplatStudio({ mesh, atlas, back, open }) {
       <div className="sf-learn-grid">
         <aside className="sf-twin-side">
           <h3>
-            <Cpu size={17} /> Train splats
+            <Cpu size={17} /> Train splats · Beta
           </h3>
           <label className="sf-twin-field">
             Photo source

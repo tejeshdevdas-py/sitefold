@@ -1,6 +1,14 @@
 # Furniture removal
 
-Open **Project studio → Furniture removal** and upload one room photo or choose a photo from a Field note. The mask view shows selected objects in orange and protected openings in teal. Review each candidate, then use **Add to mask** or **Restore area** to adjust the outline. In brush mode, keyboard users can focus the image, move with the arrow keys, and paint with Enter or Space.
+Open **Project studio → Furniture removal**.
+
+## Plan furniture
+
+Open **Clear plan furniture** and choose the selected room, current floor or all floors. Review the counts and furniture types, then select **Remove plan furniture**. Fixed fixtures, stairs, room geometry, openings, notes, photos and saved layouts stay intact. **Undo** restores all affected rooms together.
+
+## Room photos
+
+Upload one room photo or choose a photo from a Field note. The mask view shows selected objects in orange and protected openings in teal. Review each candidate, then use **Add to mask** or **Restore area** to adjust the outline. In brush mode, keyboard users can focus the image, move with the arrow keys, and paint with Enter or Space.
 
 Select **Remove selected areas** to preview a reconstruction. Use **Original** and **Result** to compare. Download a PNG or save a JPEG copy as a new Field note in the selected room. The working photo has a maximum edge of 1,600 pixels. Notes and downloads use the existing project and share flows.
 
@@ -10,6 +18,6 @@ Review the masks before editing. Low contrast, crowded rooms and objects cut off
 
 ## Verification
 
-`node --test tests/removal.test.js` covers automatic segmentation, architectural protection, missed detections, brush overrides, invalid native mask responses, and pixel comparisons between the reconstruction and a scene with known background.
+`node --test tests/removal.test.js tests/removalPlan.test.js` covers photo segmentation and reconstruction, protected photo regions, and scope and fixed-fixture preservation for plans.
 
-Run `node scripts/removalBrowser.mjs` after building the portable app, or pass a path to a separate portable build. It checks mask review, invalid input and native fallback, comparison views, pixel-preserving PNG export outside the mask, and Field note export at desktop and mobile widths with networking disabled.
+Run `node scripts/removalBrowser.mjs` after building the portable app, or pass a path to a separate portable build. It checks plan previews, apply and Undo, mask review, native fallback, comparison views, PNG export and Field note export at desktop and mobile widths with networking disabled.

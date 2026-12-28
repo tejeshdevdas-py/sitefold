@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { roomFixture, uniformFixture } from './removalFixture.mjs'
 import { readProject } from '../src/model.js'
+import { isStationaryFixture } from '../src/proposals.js'
 
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || 'chrome',
@@ -39,6 +40,54 @@ async function openedRemoval(page) {
   return modal
 }
 
+async function backupProject(page) {
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const backup = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Project backup' }).click()
+  return readProject(JSON.parse(await readFile(await (await backup).path(), 'utf8')).project)
+}
+
+async function verifyPlanRemoval(page) {
+  const before = await backupProject(page)
+  let modal = await openedRemoval(page)
+  const showPreview = async (scope) => {
+    await modal.getByText('Clear plan furniture', { exact: true }).click()
+    await modal.getByLabel('Plan scope').selectOption(scope)
+    await modal.getByRole('list', { name: 'Furniture to remove' }).waitFor()
+  }
+  await showPreview('project')
+  await modal.getByRole('button', { name: 'Close', exact: true }).click()
+  assert.deepEqual((await backupProject(page)).floors, before.floors)
+
+  for (const scope of ['room', 'floor', 'project']) {
+    modal = await openedRemoval(page)
+    await showPreview(scope)
+    const expected = before.floors.map((floor, level) => ({
+      ...floor,
+      rooms: floor.rooms.map((room, index) => {
+        const selected = scope === 'project' || (level === 0 && (scope === 'floor' || index === 0))
+        return selected ? { ...room, items: room.items.filter(isStationaryFixture) } : room
+      }),
+    }))
+    const countItems = (floors) =>
+      floors.flatMap((floor) => floor.rooms).reduce((n, room) => n + room.items.length, 0)
+    const removed = countItems(before.floors) - countItems(expected)
+    assert.ok(removed > 0)
+    await modal
+      .getByRole('status')
+      .filter({ hasText: new RegExp('^' + removed + ' movable item') })
+      .waitFor()
+    assert.ok(await modal.evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+    await modal.getByRole('button', { name: 'Remove plan furniture', exact: true }).click()
+    await modal.waitFor({ state: 'hidden' })
+    const edited = await backupProject(page)
+    assert.deepEqual(edited.floors, expected)
+    assert.deepEqual(edited.estimate, before.estimate)
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    assert.deepEqual((await backupProject(page)).floors, before.floors)
+  }
+}
+
 try {
   for (const width of [1340, 375]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, acceptDownloads: true })
@@ -68,6 +117,7 @@ try {
     await page.context().setOffline(true)
     await page.goto(url)
     await page.locator('.sf-board').waitFor()
+    await verifyPlanRemoval(page)
     const modal = await openedRemoval(page)
     const click = (name) => modal.getByRole('button', { name, exact: true }).click()
     const upload = modal.getByLabel('Upload a room photo')
@@ -82,6 +132,7 @@ try {
       .waitFor()
     await upload.setInputFiles(await encode(page, uniformFixture(), 'plain-room.png'))
     await modal.getByText('No distinct objects found.', { exact: false }).waitFor()
+    assert.equal(await modal.getByText('Clear plan furniture', { exact: true }).count(), 0)
     const render = modal.getByRole('button', { name: 'Remove selected areas' })
     await render.and(modal.locator('button:disabled')).waitFor()
     await click('Add to mask')
@@ -156,6 +207,8 @@ try {
     await click('Create project')
     await openedRemoval(page)
     assert.equal(await modal.getByLabel('Study room').count(), 0)
+    await modal.getByText('Clear plan furniture', { exact: true }).click()
+    assert.equal(await modal.getByRole('button', { name: 'Remove plan furniture' }).isDisabled(), true)
     await upload.setInputFiles(await encode(page, scene, 'room-without-plan.png'))
     await render.and(modal.locator('button:enabled')).waitFor()
     await click('Remove selected areas')
@@ -165,7 +218,7 @@ try {
     assert.deepEqual(errors, [])
     await page.close()
     console.log(
-      'Verified offline furniture detection, protected architecture, brush, PNG and room notes at',
+      'Verified offline plan clearing and undo, furniture detection, protected architecture, brush, PNG and room notes at',
       width,
     )
   }

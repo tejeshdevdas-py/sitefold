@@ -69,7 +69,14 @@ test('queued transfers can be cancelled, delivered scans are deduplicated and in
   live.setScope('first project')
   assert.equal(live.publish(sampleScan), false)
   await live.createInvite()
-
+  assert.equal(live.publish(sampleScan), false)
+  const invitation = JSON.parse(live.getSnapshot().signal)
+  await live.connect(signalText(invitation.session, { type: 'answer', sdp }))
+  assert.equal(live.publish(sampleScan), false)
+  peer.channel.open()
+  assert.equal(live.getSnapshot().status, 'connected')
+  assert.equal(peer.channel.sent.length, 0)
+  peer.channel.bufferedAmount = 100000
   assert.equal(live.publish(sampleScan), true)
   const [queued] = live.getSnapshot().outbox
   assert.equal(queued.status, 'queued')
@@ -78,10 +85,8 @@ test('queued transfers can be cancelled, delivered scans are deduplicated and in
   assert.equal(live.publish(sampleScan), true)
   assert.equal(live.publish(sampleScan), false)
 
-  const invitation = JSON.parse(live.getSnapshot().signal)
-  await live.connect(signalText(invitation.session, { type: 'answer', sdp }))
-  peer.channel.open()
-  assert.equal(live.getSnapshot().status, 'connected')
+  peer.channel.bufferedAmount = 0
+  peer.channel.dispatchEvent(new Event('bufferedamountlow'))
   const [sending] = live.getSnapshot().outbox
   assert.equal(sending.status, 'sending')
   peer.channel.receive(JSON.stringify({ id: sending.id, type: 'received' }))
