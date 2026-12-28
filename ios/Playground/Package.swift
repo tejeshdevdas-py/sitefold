@@ -10,7 +10,7 @@ let package = Package(
             name: "Sitefold",
             targets: ["AppModule"],
             bundleIdentifier: "io.github.tejeshdevdas-py.Sitefold",
-            displayVersion: "0.20.0",
+            displayVersion: "0.21.0",
             bundleVersion: "1",
             appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.green),
@@ -20,6 +20,8 @@ let package = Package(
                 .portraitUpsideDown(.when(deviceFamilies: [.pad]))
             ],
             capabilities: [
+                .localNetwork(purposeString: "Find another Sitefold device to exchange scans during a live session.",
+                              bonjourServiceTypes: ["_sitefold-live._tcp", "_sitefold-live._udp"]),
                 .camera(purposeString: "Scan interior rooms and capture exterior photos to build your 3D model on this device.")
             ]
         )

@@ -31,6 +31,43 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         switch message.name {
+        case "sitefoldNearby":
+            guard let nearby = editor.nearby else {
+                replyHandler(nil, "Nearby scanning is unavailable.")
+                return
+            }
+            nearby.handle(message.body, reply: replyHandler)
+        case "sitefoldAssistant":
+            Task { @MainActor in replyHandler(await AssistantModel.handle(message.body), nil) }
+        case "sitefoldFurnitureMasks":
+            guard let body = message.body as? [String: Any],
+                  let jpeg = body["base64"] as? String, jpeg.utf8.count <= 2 * 1024 * 1024 else {
+                replyHandler(nil, "Invalid room photo.")
+                return
+            }
+            Task { @MainActor in
+                do {
+                    let result = try await Task.detached(priority: .userInitiated) {
+                        try FurnitureRemoval.analyze(base64: jpeg)
+                    }.value
+                    replyHandler(result, nil)
+                } catch { replyHandler(nil, error.localizedDescription) }
+            }
+        case "sitefoldTraining":
+            guard let body = message.body as? [String: Any],
+                  let key = body["id"] as? String, let id = UUID(uuidString: key),
+                  let index = body["index"] as? Int, let edge = body["edge"] as? Int else {
+                replyHandler(nil, "Invalid training request.")
+                return
+            }
+            Task { @MainActor in
+                do {
+                    let result = try await Task.detached(priority: .userInitiated) {
+                        try SurveyTraining.read(id: id, index: index, edge: edge)
+                    }.value
+                    replyHandler(result, nil)
+                } catch { replyHandler(nil, error.localizedDescription) }
+            }
         case "sitefoldScan": editor.startScan(reply: replyHandler)
         case "sitefoldCameraRoom": editor.startCameraRoom(reply: replyHandler)
         case "sitefoldRenovationAR": editor.startRenovationAR(message.body, reply: replyHandler)
@@ -54,6 +91,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
     private var scanReply: ((Any?, String?) -> Void)?
     private weak var scanner: UIViewController?
     private var transfer: PhotoTransfer?
+    fileprivate var nearby: LiveNearby?
     private var request: UUID?
     var pendingExport: Task<Void, Never>?
 
@@ -77,10 +115,13 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         let bridge = Bridge()
         bridge.editor = self
-        for name in ["sitefoldScan", "sitefoldCameraRoom", "sitefoldRenovationAR", "sitefoldShare", "sitefoldPrint", "sitefoldPhotos", "sitefoldPhotoRead", "sitefoldDetail"] {
+        for name in ["sitefoldScan", "sitefoldCameraRoom", "sitefoldRenovationAR", "sitefoldShare",
+                     "sitefoldPrint", "sitefoldPhotos", "sitefoldPhotoRead", "sitefoldDetail",
+                     "sitefoldTraining", "sitefoldFurnitureMasks", "sitefoldAssistant", "sitefoldNearby"] {
             config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: name)
         }
         let web = WKWebView(frame: .zero, configuration: config)
+        nearby = LiveNearby(webView: web, presenter: self)
         web.uiDelegate = self
         web.navigationDelegate = self
         web.scrollView.contentInsetAdjustmentBehavior = .never
@@ -103,6 +144,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        nearby?.end()
         pendingExport?.cancel()
         transfer = nil
         if scanReply != nil { finishScan(nil, error: "Editor closed.") }

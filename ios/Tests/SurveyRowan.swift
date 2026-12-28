@@ -47,6 +47,15 @@ struct SurveyRowan {
         precondition(preview.indices.count == preview.uv.count && !preview.positions.isEmpty)
         let folder = work.appendingPathComponent("Master", isDirectory: true)
         let manifest = try SurveyArchive.read(folder)
+        let training = try SurveyTraining.read(id: manifest.detail.id, index: -1, edge: 160, folder: folder)
+        let views = try JSONDecoder().decode([SurveyManifest.TrainingView].self, from: Data(training.utf8))
+        precondition(views.count >= 3 && views.allSatisfy { $0.pose.count == 16 })
+        let raw = try SurveyTraining.read(id: manifest.detail.id, index: 0, edge: 160, folder: folder)
+        struct TrainingFrame: Decodable { let width, height: Int; let rgba: Data }
+        let image = try JSONDecoder().decode(TrainingFrame.self, from: Data(raw.utf8))
+        precondition(image.width * image.height * 4 == image.rgba.count && image.rgba[3] == 255)
+        precondition((try? SurveyTraining.read(id: UUID(), index: 0, edge: 160, folder: folder)) == nil)
+        print("Decoded a training target from \(views.count) local calibrated views")
         // A failed alignment can be retried from the local model alone.
         // The editor receives the same unaligned mesh, with no source path.
         let recovered = try SurveyArchive.preview(in: folder, id: manifest.detail.id)

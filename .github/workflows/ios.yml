@@ -35,6 +35,8 @@ jobs:
           app="$RUNNER_TEMP/Device/Build/Products/Release-iphoneos/Sitefold.app"
           cmp dist/Sitefold.html "$app/Sitefold.html"
           plutil -extract NSCameraUsageDescription raw "$app/Info.plist"
+          plutil -extract NSBonjourServices.0 raw "$app/Info.plist"
+          plutil -extract NSLocalNetworkUsageDescription raw "$app/Info.plist"
       - name: Build the standalone iPad app playground
         run: |
           node scripts/ipad.mjs "$RUNNER_TEMP/Sitefold.swiftpm"
@@ -45,6 +47,8 @@ jobs:
           app=$(find "$RUNNER_TEMP/Tablet/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)
           cmp "$GITHUB_WORKSPACE/dist/Sitefold.html" "$(find "$app" -name Sitefold.html -print -quit)"
           plutil -extract NSCameraUsageDescription raw "$app/Info.plist"
+          plutil -extract NSBonjourServices.0 raw "$app/Info.plist"
+          plutil -extract NSLocalNetworkUsageDescription raw "$app/Info.plist"
       - name: Test native mesh conversion, materials and UVs
         if: ${{ !cancelled() && hashFiles('dist/Sitefold.html') != '' }}
         run: |

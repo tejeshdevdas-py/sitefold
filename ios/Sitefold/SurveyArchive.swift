@@ -19,11 +19,16 @@ struct SurveyDetail: Codable {
 }
 
 struct SurveyManifest: Codable {
+    struct TrainingView: Codable {
+        let image, width, height: Int
+        let pose: [Float]
+    }
     struct Part: Codable {
         let camera, vertices, indices: Int
     }
     let detail: SurveyDetail
     let parts: [Part]
+    var training: [TrainingView]? = nil
 }
 
 /// One archive per reconstruction. Positions are in camera-solve space so
@@ -162,7 +167,17 @@ final class SurveyArchive {
                                   pixels: originals.reduce(0) { $0 + $1.width * $1.height },
                                   views: originals.count, maxWidth: largest.width, maxHeight: largest.height,
                                   bytes: size, created: Date(), compact: compact, reprojection: reprojection)
-        try JSONEncoder().encode(SurveyManifest(detail: detail, parts: parts))
+        // The archive already owns the rectified JPEGs. Keep their calibration
+        // alongside them, never in the portable project or a peer's scan.
+        let views = cameras.indices.filter { used.contains($0) }.map { i -> SurveyManifest.TrainingView in
+            let c = cameras[i]
+            var pose = [c.fx, c.fy, c.cx, c.cy, c.center.x, c.center.y, c.center.z]
+            for row in 0..<3 {
+                for column in 0..<3 { pose.append(c.rotation[column][row]) }
+            }
+            return SurveyManifest.TrainingView(image: i, width: c.width, height: c.height, pose: pose)
+        }
+        try JSONEncoder().encode(SurveyManifest(detail: detail, parts: parts, training: views))
             .write(to: directory.appendingPathComponent("manifest.json"), options: .atomic)
         return detail
     }

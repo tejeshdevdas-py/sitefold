@@ -8,6 +8,10 @@
 		B00000000000000000000040 /* RenovationPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RenovationPreview.swift"; sourceTree = "<group>"; };
 		B00000000000000000000041 /* RenovationARView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RenovationARView.swift"; sourceTree = "<group>"; };
 		B00000000000000000000042 /* RenovationScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RenovationScene.swift"; sourceTree = "<group>"; };
+		B00000000000000000000051 /* AssistantModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AssistantModel.swift"; sourceTree = "<group>"; };
+		B00000000000000000000052 /* FurnitureRemoval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FurnitureRemoval.swift"; sourceTree = "<group>"; };
+		B00000000000000000000053 /* SurveyTraining.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurveyTraining.swift"; sourceTree = "<group>"; };
+		B00000000000000000000054 /* LiveNearby.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LiveNearby.swift"; sourceTree = "<group>"; };
 		B00000000000000000000020 /* RecognitionGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecognitionGeometry.swift"; sourceTree = "<group>"; };
 		B00000000000000000000021 /* RecognitionMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecognitionMovie.swift"; sourceTree = "<group>"; };
 		B00000000000000000000022 /* RecognitionReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecognitionReview.swift"; sourceTree = "<group>"; };
@@ -18,6 +22,10 @@
 		C00000000000000000000040 = {isa = PBXBuildFile; fileRef = B00000000000000000000040; };
 		C00000000000000000000041 = {isa = PBXBuildFile; fileRef = B00000000000000000000041; };
 		C00000000000000000000042 = {isa = PBXBuildFile; fileRef = B00000000000000000000042; };
+		C00000000000000000000051 = {isa = PBXBuildFile; fileRef = B00000000000000000000051; };
+		C00000000000000000000052 = {isa = PBXBuildFile; fileRef = B00000000000000000000052; };
+		C00000000000000000000053 = {isa = PBXBuildFile; fileRef = B00000000000000000000053; };
+		C00000000000000000000054 = {isa = PBXBuildFile; fileRef = B00000000000000000000054; };
 		C00000000000000000000020 = {isa = PBXBuildFile; fileRef = B00000000000000000000020; };
 		C00000000000000000000021 = {isa = PBXBuildFile; fileRef = B00000000000000000000021; };
 		C00000000000000000000022 = {isa = PBXBuildFile; fileRef = B00000000000000000000022; };
@@ -136,6 +144,10 @@
 				B00000000000000000000040 /* RenovationPreview.swift */,
 				B00000000000000000000041 /* RenovationARView.swift */,
 				B00000000000000000000042 /* RenovationScene.swift */,
+				B00000000000000000000051 /* AssistantModel.swift */,
+				B00000000000000000000052 /* FurnitureRemoval.swift */,
+				B00000000000000000000053 /* SurveyTraining.swift */,
+				B00000000000000000000054 /* LiveNearby.swift */,
 				B00000000000000000000020 /* RecognitionGeometry.swift */,
 				B00000000000000000000021 /* RecognitionMovie.swift */,
 				B00000000000000000000022 /* RecognitionReview.swift */,
@@ -190,6 +202,10 @@
 				C00000000000000000000040 /* RenovationPreview.swift */,
 				C00000000000000000000041 /* RenovationARView.swift */,
 				C00000000000000000000042 /* RenovationScene.swift */,
+				C00000000000000000000051 /* AssistantModel.swift */,
+				C00000000000000000000052 /* FurnitureRemoval.swift */,
+				C00000000000000000000053 /* SurveyTraining.swift */,
+				C00000000000000000000054 /* LiveNearby.swift */,
 				C00000000000000000000020 /* RecognitionGeometry.swift */,
 				C00000000000000000000021 /* RecognitionMovie.swift */,
 				C00000000000000000000022 /* RecognitionReview.swift */,
@@ -319,7 +335,8 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.20.0;
+				INFOPLIST_FILE = Network.plist;
+				MARKETING_VERSION = 0.21.0;
 				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -359,7 +376,8 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.20.0;
+				INFOPLIST_FILE = Network.plist;
+				MARKETING_VERSION = 0.21.0;
 				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
