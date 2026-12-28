@@ -50,7 +50,7 @@ export async function readScans(files) {
     try {
       data.push(JSON.parse(await f.text()))
     } catch {
-      throw Error('Unreadable JSON in ' + f.name + '. Choose a Sitefold LiDAR scan.')
+      throw Error('Unreadable JSON in ' + f.name + '. Choose a Sitefold room scan.')
     }
   }
   return unpackScans(data)

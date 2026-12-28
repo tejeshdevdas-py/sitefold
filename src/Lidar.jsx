@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import {
+  Camera,
   Scan,
   FileUp,
   Download,
@@ -11,7 +12,15 @@ import {
 } from 'lucide-react'
 import { Modal } from './ui.jsx'
 import { types } from './model.js'
-import { nativeScanner, scanRoom } from './native.js'
+import {
+  captureLabel,
+  nativeScanner,
+  nativeCameraRoom,
+  nativeCapture,
+  scanCameraRoom,
+  scanRoom,
+} from './native.js'
+import { cameraScale, cameraSource, wallFit } from './cameraRoom.js'
 import { area, areaText, bounds, lengthText, perimeter, edges, dist } from './geometry.js'
 import { Drawing, defaults } from './Drawing.jsx'
 import { download } from './storage.js'
@@ -22,8 +31,9 @@ import { readScans, unpackScans, packScans } from './scanBundle.js'
 import MergeReview from './MergeReview.jsx'
 import './lidar.css'
 
-function Preview({ room, units, markers }) {
+function Preview({ room, units, markers, referenceEdge }) {
   const box = bounds(room.points)
+  const reference = referenceEdge >= 0 && edges(room.points)[referenceEdge]
   const scale = Math.min(350 / box.w, 237 / box.d)
   const margin = 47 / scale + 0.1
   const viewBox = [box.x - margin, box.y - margin, box.w + 2 * margin, box.d + 2 * margin].join(' ')
@@ -35,6 +45,20 @@ function Preview({ room, units, markers }) {
         floor={{ rooms: [room], dimensions: [] }}
         prefs={{ ...defaults, style: 'finishes', labels: false }}
       />
+      {reference && (
+        <line
+          x1={reference[0].x}
+          y1={reference[0].y}
+          x2={reference[1].x}
+          y2={reference[1].y}
+          stroke="#00b99c"
+          strokeWidth="3"
+          vectorEffect="non-scaling-stroke"
+          strokeLinecap="round"
+        >
+          <title>Reference wall · {lengthText(room.camera.referenceLength, units)}</title>
+        </line>
+      )}
       {markers.map(({ x, y, label }, i) => (
         <g key={i} transform={'translate(' + x + ' ' + y + ') scale(' + 1 / scale + ')'}>
           <title>{label} · low confidence</title>
@@ -61,6 +85,15 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
     }
   }, [raw, flags, kind])
   const { room, source, warnings } = result
+  const camera = room?.camera
+  const fit = wallFit(camera, units)
+  const sourceName = { sample: 'Sample scan', native: 'RoomPlan', file: 'Imported scan' }
+  const ceiling =
+    camera && !camera.heightMeasured
+      ? 'Default height'
+      : camera?.heightEntered
+        ? 'Entered height'
+        : 'Height'
   const submit = (e) => {
     e.preventDefault()
     if (!room || !name.trim()) return
@@ -71,16 +104,14 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
     const label = name.trim() || 'Scanned room'
     download(
       new Blob([JSON.stringify({ ...raw, name: label })], { type: 'application/json' }),
-      label + '.sitefold-lidar.json',
+      label + (raw.camera ? '.sitefold-room.json' : '.sitefold-lidar.json'),
     )
   }
   return (
     <form className="sf-scan-review" onSubmit={submit}>
       <div className="sf-scan-image">
         <div className="sf-scan-line">
-          <b>
-            {origin === 'sample' ? 'Sample scan' : origin === 'native' ? 'RoomPlan' : 'Imported scan'}
-          </b>
+          <b>{camera ? cameraSource(camera) : sourceName[origin]}</b>
           <button type="button" className="sf-link" onClick={save}>
             <Download size={15} />
             Save scan
@@ -88,7 +119,12 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
         </div>
         {room && (
           <>
-            <Preview room={room} units={units} markers={result.markers} />
+            <Preview
+              room={room}
+              units={units}
+              markers={result.markers}
+              referenceEdge={result.referenceEdge}
+            />
             <div className="sf-scan-metrics">
               <div>
                 Floor area<strong>{areaText(area(room.points), units)}</strong>
@@ -97,18 +133,26 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
                 Perimeter<strong>{lengthText(perimeter(room.points), units)}</strong>
               </div>
               <div>
-                Height<strong>{lengthText(room.height, units)}</strong>
+                {ceiling}
+                <strong>{lengthText(room.height, units)}</strong>
               </div>
             </div>
+            {camera && (
+              <div className="sf-scan-calibration">
+                <strong>{cameraScale(camera, units)}</strong>
+                {fit && <span>Wall fit · {fit}</span>}
+              </div>
+            )}
             <details className="sf-scan-sizes">
               <summary>
-                {room.points.length} walls · {room.openings.length} openings · {room.items.length}{' '}
-                objects
+                {room.points.length} walls · {room.openings.length} openings
+                {(!camera || room.items.length > 0) && ' · ' + room.items.length + ' objects'}
               </summary>
               <div>
                 {edges(room.points).map(([a, b], i) => (
                   <span key={i}>
-                    Wall {i + 1} <b>{lengthText(dist(a, b), units)}</b>
+                    Wall {i + 1}
+                    {result.referenceEdge === i && ' (ref)'} <b>{lengthText(dist(a, b), units)}</b>
                   </span>
                 ))}
                 {room.openings.map((o) => (
@@ -164,8 +208,8 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
         <div className="sf-scan-checks">
           {Object.entries({
             align: 'Level the longest wall',
-            includeOpenings: 'Doors, windows and passages',
-            includeObjects: 'Furniture and fixtures',
+            ...((!camera || raw.openings.length) && { includeOpenings: 'Doors, windows and passages' }),
+            ...((!camera || raw.objects.length) && { includeObjects: 'Furniture and fixtures' }),
           }).map(([key, label]) => (
             <label key={key}>
               <input
@@ -191,11 +235,20 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
           </div>
         )}
         <p className="sf-scan-hint">
-          {source === 'walls'
-            ? 'Outline reconstructed from wall ends. '
-            : 'Floor outline from the scan. '}
-          Check dimensions{room?.openings.some((o) => o.type === 'door') ? ' and door swings' : ''} on
-          site.
+          {camera ? (
+            <span>
+              {fit && 'Wall fit measures agreement between the scan and the outline. '}
+              Verify a separate length on site before estimating.
+            </span>
+          ) : (
+            <span>
+              {source === 'walls'
+                ? 'Outline reconstructed from wall ends. '
+                : 'Floor outline from the scan. '}
+              Check dimensions{room?.openings.some((o) => o.type === 'door') ? ' and door swings' : ''}{' '}
+              on site.
+            </span>
+          )}
         </p>
         <button
           type="button"
@@ -271,7 +324,7 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
       }
       setError(
         e instanceof SyntaxError
-          ? 'Unreadable JSON. Choose a Sitefold LiDAR scan.'
+          ? 'Unreadable JSON. Choose a Sitefold room scan.'
           : e.message || 'Unable to open the scan. Try again.',
       )
     } finally {
@@ -280,7 +333,7 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
   }
   return (
     <Modal
-      title={scan?.batch ? 'Align room scans' : scan ? 'Review room' : 'LiDAR capture'}
+      title={scan?.batch ? 'Align room scans' : scan ? 'Review room' : captureLabel}
       close={() => leave(close)}
     >
       {error && (
@@ -298,7 +351,9 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
               onClick={() =>
                 download(
                   new Blob([JSON.stringify(scan.failed)], { type: 'application/json' }),
-                  'Original capture.sitefold-lidar.json',
+                  scan.failed.camera
+                    ? 'Original capture.sitefold-room.json'
+                    : 'Original capture.sitefold-lidar.json',
                 )
               }
             >
@@ -347,22 +402,55 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
         />
       ) : (
         <div className="sf-scan-start">
-          <div className="sf-scan-intro">
-            <Scan size={32} strokeWidth={1.6} />
-            <h3>{nativeScanner ? 'Scan a room or floor' : 'Open room scans'}</h3>
-            <p>
-              {nativeScanner
-                ? 'Choose Connected rooms in the scanner to capture a whole floor. Keep the camera tracking as you move between rooms.'
-                : 'Select up to 12 room files together, or open a connected floor scan from Sitefold for iOS. Review the aligned plan before adding it.'}
-            </p>
-            {nativeScanner && (
+          <div className={nativeCameraRoom ? 'sf-scan-choices' : 'sf-scan-intro'}>
+            {nativeCameraRoom ? (
+              <>
+                <button
+                  className="sf-primary"
+                  aria-label="Scan with camera"
+                  disabled={busy}
+                  onClick={() => load('native', scanCameraRoom)}
+                >
+                  <Camera size={23} />
+                  <span>
+                    Scan with camera<small>One room · No LiDAR needed</small>
+                  </span>
+                  <ChevronRight size={17} />
+                </button>
+                {nativeScanner && (
+                  <button
+                    className="sf-secondary"
+                    aria-label="Scan with LiDAR"
+                    disabled={busy}
+                    onClick={() => load('native', scanRoom)}
+                  >
+                    <Scan size={23} />
+                    <span>
+                      Scan with LiDAR<small>One room or a connected floor</small>
+                    </span>
+                    <ChevronRight size={17} />
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <Scan size={32} strokeWidth={1.6} />
+                <h3>{nativeScanner ? 'Scan a room or floor' : 'Open room scans'}</h3>
+                <p>
+                  {nativeScanner
+                    ? 'Choose Connected rooms in the scanner to capture a whole floor. Keep the camera tracking as you move between rooms.'
+                    : 'Select up to 12 camera or LiDAR scans together, or open a connected floor from Sitefold for iOS. Review the aligned plan before adding it.'}
+                </p>
+              </>
+            )}
+            {nativeScanner && !nativeCameraRoom && (
               <button className="sf-primary" disabled={busy} onClick={() => load('native', scanRoom)}>
                 Scan with LiDAR
                 <ChevronRight size={16} />
               </button>
             )}
             <button
-              className={nativeScanner ? 'sf-secondary' : 'sf-primary'}
+              className={nativeCapture ? 'sf-secondary' : 'sf-primary'}
               disabled={busy}
               onClick={() => file.current.click()}
             >
@@ -399,11 +487,11 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
             </button>
           </div>
           <p>
-            {nativeScanner ? (
-              'Processing stays on your device. Save a scan to transfer it to another device.'
+            {nativeCapture ? (
+              'Scans are processed on this device. Check each measurement before adding a room to your plan.'
             ) : (
               <>
-                Live capture requires the{' '}
+                Use the{' '}
                 <a
                   href="https://github.com/tejeshdevdas-py/sitefold/tree/main/ios"
                   target="_blank"
@@ -411,7 +499,8 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
                 >
                   native iOS app
                 </a>{' '}
-                and a LiDAR-equipped iPhone or iPad. Files are processed locally.
+                to scan with the camera on iPhones and iPads without LiDAR. Imported scans are processed
+                locally.
               </>
             )}
           </p>

@@ -1,6 +1,9 @@
 // Only the self-contained iOS build installs handlers in its local main frame.
 const handlers = globalThis.location?.protocol === 'file:' && globalThis.webkit?.messageHandlers
 export const nativeScanner = !!handlers?.sitefoldScan
+export const nativeCameraRoom = !!handlers?.sitefoldCameraRoom
+export const nativeCapture = nativeScanner || nativeCameraRoom
+export const captureLabel = nativeCameraRoom ? 'Room capture' : 'LiDAR capture'
 export const nativePhotos = !!(handlers?.sitefoldPhotos && handlers?.sitefoldPhotoRead)
 
 // Keep each WebKit reply small, including when a UTF-8 character crosses
@@ -45,6 +48,15 @@ export async function capturePhotoMesh(signal, progress) {
 export async function scanRoom() {
   const response = await handlers.sitefoldScan.postMessage({})
   return response ? JSON.parse(response) : null
+}
+
+export async function scanCameraRoom() {
+  if (!nativeCameraRoom) throw Error('Open Sitefold on an iPhone or iPad to scan a room.')
+  const response = await handlers.sitefoldCameraRoom.postMessage({})
+  if (response == null) return null
+  const scan = JSON.parse(response)
+  if (!scan?.camera) throw Error('Camera measurements are missing. Try scanning the room again.')
+  return scan
 }
 
 export async function hasDetailedModel(id) {

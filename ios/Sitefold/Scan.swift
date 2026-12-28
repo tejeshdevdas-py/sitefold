@@ -20,6 +20,18 @@ struct Scan: Encodable {
     var walls: [Wall] = []
     var openings: [Opening] = []
     var objects: [Fixture] = []
+    var camera: CameraDetails?
+
+    struct CameraDetails: Encodable {
+        let method: String
+        let heightMeasured: Bool
+        let heightEntered: Bool
+        let scaled: Bool
+        let referenceWall: Int?
+        let referenceLength: Double?
+        let residual: Double
+        let guided: Bool
+    }
 
     enum Confidence: String, Encodable { case low, medium, high }
     enum OpeningType: String, Encodable { case door, window, passage }
@@ -29,6 +41,11 @@ struct Scan: Encodable {
 
     struct Point: Encodable {
         let x, y: Float
+
+        init(x: Float, y: Float) {
+            self.x = x
+            self.y = y
+        }
 
         // RoomPlan uses an upright Y axis. Project world X and Z down onto the plan.
         init(_ local: SIMD3<Float>, in transform: ScanTransform) {

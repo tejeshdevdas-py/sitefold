@@ -38,7 +38,7 @@ import { copyFloor, exampleProject, reorderFloor, restoreLayout, snapshot } from
 import { replace, roomError, attach } from './operations.js'
 import { furnishRooms } from './layout.js'
 import { projects, persist, download, fetchProject } from './storage.js'
-import { nativeScanner } from './native.js'
+import { captureLabel, nativeCapture } from './native.js'
 import { Icon, Modal, Menu, Choice } from './ui.jsx'
 import { Sidebar } from './Sidebar.jsx'
 import { Notes, Report, Plate, exportGraphic, NoteEditor } from './Reports.jsx'
@@ -301,7 +301,7 @@ function App({ initial, library, storageOK }) {
     if (here && floor.rooms.length >= 500) return 'This floor is full. Select another destination.'
     if (destination === 'level' && project.floors.length >= 50)
       return 'This project has reached 50 floors.'
-    // Independent RoomPlan sessions have unrelated origins. Leave a visible gap
+    // Independent scans have unrelated origins. Leave a visible gap
     // so doors never join existing walls until the room is positioned by hand.
     const next = here && floor.rooms.length ? move(attach(r, floor.rooms), 0.35, 0) : r
     const error = roomError(next, here ? floor.rooms : [])
@@ -575,7 +575,7 @@ function App({ initial, library, storageOK }) {
                   Scan or trace plan
                 </Choice>
                 <Choice icon={Scan} onClick={() => open('lidar')}>
-                  LiDAR capture
+                  {captureLabel}
                 </Choice>
                 <Choice icon={Building2} onClick={() => open('stairs')}>
                   Align by stairs
@@ -1279,7 +1279,7 @@ async function start() {
     <App
       library={library}
       storageOK={storageOK}
-      initial={initial || (nativeScanner ? newProject('My project') : exampleProject())}
+      initial={initial || (nativeCapture ? newProject('My project') : exampleProject())}
     />,
   )
   if (

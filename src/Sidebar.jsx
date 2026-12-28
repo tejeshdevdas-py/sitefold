@@ -33,6 +33,8 @@ import {
 } from 'lucide-react'
 import { Icon, Menu, Choice, Field } from './ui.jsx'
 import { types, furniture } from './model.js'
+import { captureLabel } from './native.js'
+import { cameraScale, cameraSource } from './cameraRoom.js'
 import { fitsObject } from './lidar.js'
 import { area, areaText, bounds, wallArea, lengthText, perimeter, dist } from './geometry.js'
 import { scaleRoom, replace } from './operations.js'
@@ -218,7 +220,7 @@ export function Sidebar(props) {
             </button>
             <button className="sf-secondary" onClick={() => open('lidar')}>
               <Scan size={17} />
-              LiDAR capture
+              {captureLabel}
             </button>
             <div>
               <button className="sf-link sf-review-link" onClick={() => open('review')}>
@@ -424,6 +426,13 @@ export function Sidebar(props) {
                 max={100}
                 onChange={(height) => change({ height })}
               />
+              {r.camera && (
+                <p>
+                  {cameraSource(r.camera)} · {cameraScale(r.camera, units)}.
+                  {!r.camera.heightMeasured && ' The original scan used a default ceiling height.'}
+                  {r.camera.heightEntered && ' The ceiling height was entered by hand.'}
+                </p>
+              )}
               <WallPicker room={r} units={units} select={select} />
               <FinishPicker room={r} change={change} />
               <div className="sf-insights">

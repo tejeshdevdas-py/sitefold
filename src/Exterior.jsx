@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { Modal, Field } from './ui.jsx'
+import { captureLabel } from './native.js'
 import { lengthText } from './geometry.js'
 import {
   exteriorFrame,
@@ -339,7 +340,7 @@ function Survey({ project, units, close, apply, scan, multiView }) {
                   </p>
                   <button className="sf-primary" onClick={scan}>
                     <Scan size={16} />
-                    LiDAR capture
+                    {captureLabel}
                   </button>
                 </>
               )}

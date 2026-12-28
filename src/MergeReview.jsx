@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { area, areaText, dist, edges, lengthText, factor } from './geometry.js'
 import { types } from './model.js'
+import { cameraScale, cameraSource } from './cameraRoom.js'
 import { download } from './storage.js'
 import { mergeScans, maxScans } from './mergeScans.js'
 import { readScans, unpackScans, packScans } from './scanBundle.js'
@@ -495,6 +496,11 @@ export default function MergeReview({
                 </select>
               </label>
             </div>
+            {chosen.original.camera && (
+              <p className="sf-scan-hint">
+                {cameraSource(chosen.original.camera)} · {cameraScale(chosen.original.camera, units)}
+              </p>
+            )}
             <div className="sf-merge-controls">
               {(active !== 0 || anchors.length > 0) && targets.length > 0 && (
                 <button

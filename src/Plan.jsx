@@ -1,4 +1,4 @@
-import { nativeScanner } from './native.js'
+import { captureLabel, nativeCameraRoom, nativeCapture } from './native.js'
 import { useEffect, useLayoutEffect, useState, useRef, useMemo } from 'react'
 import {
   MousePointer2,
@@ -712,14 +712,18 @@ export default function Plan({
             <ScanLine size={37} />
           </div>
           <h2>Start your floor plan</h2>
-          <p>Measure a room, scan with LiDAR, trace a drawing or mark corners on the grid.</p>
-          {nativeScanner && (
+          <p>
+            {nativeCameraRoom
+              ? 'Scan a room with your camera, trace a drawing or mark corners on the grid.'
+              : 'Measure a room, import a scan, trace a drawing or mark corners on the grid.'}
+          </p>
+          {nativeCapture && (
             <button className="sf-primary" onClick={() => open('lidar')}>
               <Scan size={16} />
-              LiDAR capture
+              {captureLabel}
             </button>
           )}
-          <button className={nativeScanner ? 'sf-secondary' : 'sf-primary'} onClick={() => addRoom()}>
+          <button className={nativeCapture ? 'sf-secondary' : 'sf-primary'} onClick={() => addRoom()}>
             <Plus size={17} />
             Add room
           </button>

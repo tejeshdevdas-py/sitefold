@@ -2,6 +2,7 @@ import { uid, pt, rect, clockwise, validPoly, overlaps, fitsOpening, inside } fr
 import { blankEstimate, sampleEstimate, validateEstimate } from './costing.js'
 import { finishes } from './finishes.js'
 import { readExterior } from './exterior.js'
+import { readCameraRoom } from './cameraRoom.js'
 
 export const types = {
   living: ['Living room', '#e1efdf'],
@@ -240,6 +241,7 @@ function readFloor(f, ids, snapshot = false) {
     if (typeof v.finish === 'string' && Object.hasOwn(finishes, v.finish)) r.finish = v.finish
     if (typeof v.color === 'string' && /^#[a-fA-F0-9]{6}$/.test(v.color)) r.color = v.color
     r.height = number(v.height, 0.1, 100)
+    if (v.camera != null) r.camera = readCameraRoom(v.camera)
     if (v.label && inside(point(v.label), points)) r.label = point(v.label)
     r.items = array(v.items, 500).map((a) => {
       if (typeof a.type !== 'string' || !Object.hasOwn(furniture, a.type))

@@ -11,6 +11,7 @@ import {
   validPoly,
 } from './geometry.js'
 import { furniture, item, room, types } from './model.js'
+import { readCameraRoom } from './cameraRoom.js'
 
 const confidences = ['high', 'medium', 'low']
 const joinTolerance = 0.06
@@ -217,8 +218,8 @@ export function fitsObject(object, points) {
 
 export function parseLidar(value, options = {}) {
   if (value?.format !== 'sitefold-lidar' || value.version !== 1)
-    throw Error('Choose a Sitefold LiDAR scan exported in version 1 format.')
-  if (value.units !== 'm') throw Error('LiDAR scans must use metres.')
+    throw Error('Choose a Sitefold room scan exported in version 1 format.')
+  if (value.units !== 'm') throw Error('Room scans must use metres.')
   if (typeof value.name !== 'string' || value.name.length > 1024) throw Error('Check the scan name.')
   const { floors, walls, openings, objects } = value
   if (!Array.isArray(floors)) throw Error('The scan is missing its list of floor outlines.')
@@ -228,7 +229,7 @@ export function parseLidar(value, options = {}) {
   limit(openings, 300, 'openings')
   limit(objects, 500, 'objects')
   if (!options || typeof options !== 'object' || Array.isArray(options))
-    throw Error('Check the LiDAR import options.')
+    throw Error('Check the room import options.')
   const {
     align = true,
     includeObjects = true,
@@ -243,7 +244,7 @@ export function parseLidar(value, options = {}) {
     name.length > 1024 ||
     ![align, includeObjects, includeOpenings].every((v) => typeof v === 'boolean')
   )
-    throw Error('Check the LiDAR import options.')
+    throw Error('Check the room import options.')
 
   const source = floors.length ? 'floor' : 'walls'
   const warnings = []
@@ -266,7 +267,31 @@ export function parseLidar(value, options = {}) {
   const result = room(kind, corners.map(position), title)
   if (!validPoly(result.points))
     throw Error('The measured floor does not form a usable room. Check the corners.')
-  result.height = ceiling(usable, warnings)
+  let referenceEdge
+  if (value.camera != null) {
+    const camera = readCameraRoom(value.camera)
+    if (camera.scaled) {
+      const wall = walls[camera.referenceWall]
+      if (!segment(wall) || Math.abs(dist(wall.a, wall.b) - camera.referenceLength) > 0.005)
+        throw Error(
+          'The reference length does not match the scanned wall. Check the scale in the scanner.',
+        )
+      // Winding normalization may reverse the edge order. Highlight only an
+      // exact match, never a longer wall joined across a redundant corner.
+      const a = position(wall.a),
+        b = position(wall.b)
+      referenceEdge = edges(result.points).findIndex(
+        ([p, q]) =>
+          (dist(p, a) < 1e-5 && dist(q, b) < 1e-5) || (dist(p, b) < 1e-5 && dist(q, a) < 1e-5),
+      )
+    }
+    if (camera.heightMeasured && !usable.some((wall) => range(wall.height, 1.2, 30)))
+      throw Error('The camera scan is missing a usable ceiling height.')
+    if (!camera.heightMeasured)
+      warnings.push('Ceiling height was unavailable. Check the default height in room settings.')
+    result.camera = camera
+  }
+  if (!result.camera || result.camera.heightMeasured) result.height = ceiling(usable, warnings)
   // Structural stair footprints still connect levels in an unfurnished import.
   const fixtures = includeObjects ? objects : objects.filter((o) => o?.type === 'stairs')
   const scanned = [...usable, ...fixtures, ...(includeOpenings ? openings : [])]
@@ -349,5 +374,5 @@ export function parseLidar(value, options = {}) {
           ' with invalid dimensions, position or orientation.',
       )
   }
-  return { room: result, warnings, source, lowConfidence, markers, uncertainOpenings }
+  return { room: result, warnings, source, lowConfidence, markers, uncertainOpenings, referenceEdge }
 }

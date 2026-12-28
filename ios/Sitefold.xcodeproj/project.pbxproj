@@ -4,6 +4,15 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		AF0000000000000000000136 /* SitefoldRoom.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "SitefoldRoom.h"; sourceTree = "<group>"; };
+		AF0000000000000000000135 /* Room.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "Room.cpp"; sourceTree = "<group>"; };
+		AF0000000000000000000145 = {isa = PBXBuildFile; fileRef = AF0000000000000000000135; };
+		AF0000000000000000000132 /* RoomPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoomPhotos.swift"; sourceTree = "<group>"; };
+		AF0000000000000000000142 = {isa = PBXBuildFile; fileRef = AF0000000000000000000132; };
+		AF0000000000000000000131 /* RoomTracking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoomTracking.swift"; sourceTree = "<group>"; };
+		AF0000000000000000000141 = {isa = PBXBuildFile; fileRef = AF0000000000000000000131; };
+		AF0000000000000000000130 /* RoomPlanFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoomPlanFit.swift"; sourceTree = "<group>"; };
+		AF0000000000000000000140 = {isa = PBXBuildFile; fileRef = AF0000000000000000000130; };
 		AF00000000000000000000B3 /* LiveCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LiveCamera.swift"; sourceTree = "<group>"; };
 		AF00000000000000000000C3 = {isa = PBXBuildFile; fileRef = AF00000000000000000000B3; };
 		AF0000000000000000000100 /* Features.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "Features.cpp"; sourceTree = "<group>"; };
@@ -32,6 +41,7 @@
 				AF0000000000000000000103 /* Bundle.cpp */,
 				AF0000000000000000000104 /* Resection.cpp */,
 				AF0000000000000000000105 /* CameraBridge.cpp */,
+				AF0000000000000000000135 /* Room.cpp */,
 				AF0000000000000000000106 /* Vision.hpp */,
 				AF0000000000000000000107 /* Math.hpp */,
 				AF0000000000000000000108 /* Solver.hpp */,
@@ -44,6 +54,7 @@
 			isa = PBXGroup;
 			children = (
 				AF0000000000000000000109 /* SitefoldVision.h */,
+				AF0000000000000000000136 /* SitefoldRoom.h */,
 				AF000000000000000000010A /* module.modulemap */,
 			);
 			path = include;
@@ -99,6 +110,9 @@
 				AF0000000000000000000004 /* RoomPlanAdapter.swift */,
 				AF00000000000000000000B0 /* PhotoCapture.swift */,
 				AF00000000000000000000B3 /* LiveCamera.swift */,
+				AF0000000000000000000132 /* RoomPhotos.swift */,
+				AF0000000000000000000131 /* RoomTracking.swift */,
+				AF0000000000000000000130 /* RoomPlanFit.swift */,
 				AF00000000000000000000B1 /* PhotoMesh.swift */,
 				AF00000000000000000000B2 /* PhotoTransfer.swift */,
 				AF00000000000000000000E0 /* SurveyTypes.swift */,
@@ -139,6 +153,9 @@
 				AF0000000000000000000014 /* RoomPlanAdapter.swift */,
 				AF00000000000000000000C0 /* PhotoCapture.swift */,
 				AF00000000000000000000C3 /* LiveCamera.swift */,
+				AF0000000000000000000142 /* RoomPhotos.swift */,
+				AF0000000000000000000141 /* RoomTracking.swift */,
+				AF0000000000000000000140 /* RoomPlanFit.swift */,
 				AF00000000000000000000C1 /* PhotoMesh.swift */,
 				AF00000000000000000000C2 /* PhotoTransfer.swift */,
 				AF00000000000000000000F0 /* SurveyTypes.swift */,
@@ -155,6 +172,7 @@
 				AF0000000000000000000113 /* Bundle.cpp */,
 				AF0000000000000000000114 /* Resection.cpp */,
 				AF0000000000000000000115 /* CameraBridge.cpp */,
+				AF0000000000000000000145 /* Room.cpp */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -252,12 +270,12 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/Vision/include", );
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan rooms with LiDAR and capture exterior photos to reconstruct a building on this device.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan rooms using your camera or LiDAR and reconstruct buildings from photos on this device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.11.0;
+				MARKETING_VERSION = 0.12.0;
 				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -292,12 +310,12 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/Vision/include", );
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan rooms with LiDAR and capture exterior photos to reconstruct a building on this device.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan rooms using your camera or LiDAR and reconstruct buildings from photos on this device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.11.0;
+				MARKETING_VERSION = 0.12.0;
 				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";

@@ -20,6 +20,7 @@ import {
   Building2,
 } from 'lucide-react'
 import { Modal } from './ui.jsx'
+import { captureLabel, nativeCameraRoom } from './native.js'
 import { area, areaText } from './geometry.js'
 
 export default function Commands({
@@ -44,7 +45,12 @@ export default function Commands({
   const commands = [
     ['Plan review', ListChecks, () => open('review'), 'Check geometry and access'],
     ['Scan or trace plan', ScanLine, () => open('capture'), 'Image import'],
-    ['LiDAR capture', Scan, () => open('lidar'), 'RoomPlan · scan or import'],
+    [
+      captureLabel,
+      Scan,
+      () => open('lidar'),
+      nativeCameraRoom ? 'Camera · LiDAR · import scans' : 'Import camera or RoomPlan scans',
+    ],
     ['Align by stairs', Building2, () => open('stairs'), 'Match staircases between floors'],
     ['Exterior photos', Building2, () => open('exterior'), 'Reconstruct facade and roof'],
     [

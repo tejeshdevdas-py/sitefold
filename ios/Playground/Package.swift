@@ -10,7 +10,7 @@ let package = Package(
             name: "Sitefold",
             targets: ["AppModule"],
             bundleIdentifier: "io.github.tejeshdevdas-py.Sitefold",
-            displayVersion: "0.11.0",
+            displayVersion: "0.12.0",
             bundleVersion: "1",
             appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.green),

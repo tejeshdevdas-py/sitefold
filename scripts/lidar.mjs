@@ -40,6 +40,7 @@ try {
   const modal = p.locator('dialog[open]')
   await click(p.locator('.sf-drawer'), 'LiDAR capture')
   assert.equal(await button(modal, 'Scan with LiDAR').count(), 0)
+  assert.equal(await button(modal, 'Scan with camera').count(), 0)
   await uploaded(modal, 'not a scan')
   await modal.getByRole('alert').filter({ hasText: 'Unreadable' }).waitFor()
   await uploaded(modal, ' '.repeat(2 * 1024 * 1024 + 1))
@@ -146,6 +147,78 @@ try {
   assert.deepEqual(errors, [])
   console.log(
     'Passed simulated iOS bridge, permission errors, cancellation, discard protection, mobile layout and native export',
+  )
+  await m.close()
+
+  const phone = await makePage(375)
+  await phone.context().setOffline(true)
+  phone.on('request', (req) => {
+    if (/^https?:/.test(req.url())) errors.push(req.url())
+  })
+  const camera = {
+    ...sampleScan,
+    objects: [],
+    camera: {
+      method: 'motion',
+      heightMeasured: false,
+      guided: false,
+      scaled: true,
+      referenceWall: 0,
+      referenceLength: 5.4,
+      residual: 0.012,
+    },
+  }
+  await phone.addInitScript((scan) => {
+    let attempts = 0
+    window.webkit = {
+      messageHandlers: {
+        sitefoldScan: {
+          postMessage: async () => {
+            throw Error('No LiDAR sensor.')
+          },
+        },
+        sitefoldCameraRoom: {
+          postMessage: async () => {
+            attempts++
+            if (attempts === 1) throw Error('Camera permission denied.')
+            return attempts === 2 ? null : JSON.stringify(scan)
+          },
+        },
+      },
+    }
+  }, camera)
+  await phone.goto(url)
+  const sheet = phone.locator('dialog[open]')
+  await click(phone.locator('.sf-empty'), 'Room capture')
+  assert.ok(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await click(sheet, 'Scan with LiDAR')
+  await sheet.getByRole('alert').filter({ hasText: 'No LiDAR' }).waitFor()
+  await click(sheet, 'Scan with camera')
+  await sheet.getByRole('alert').filter({ hasText: 'Camera permission denied' }).waitFor()
+  await click(sheet, 'Scan with camera')
+  await sheet.getByRole('alert').waitFor({ state: 'hidden' })
+  await click(sheet, 'Scan with camera')
+  await sheet.getByText('Camera scan', { exact: true }).waitFor()
+  assert.ok(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  assert.match(await sheet.locator('.sf-scan-calibration').textContent(), /5\.40 m.*1\.2 cm/)
+  assert.match(await sheet.locator('.sf-scan-metrics').textContent(), /Default height.*2\.70 m/)
+  assert.equal(await sheet.getByLabel('Furniture and fixtures').count(), 0)
+  assert.deepEqual(JSON.parse(await downloaded(phone, () => click(sheet, 'Save scan'))), camera)
+  phone.once('dialog', (d) => d.dismiss())
+  await click(sheet, 'Back')
+  await click(sheet, 'Add to floor')
+  const savedRoom = (await backup(phone)).floors[0].rooms[0]
+  assert.deepEqual(savedRoom.camera, camera.camera)
+  assert.equal(savedRoom.openings.length, 3)
+  await click(phone, 'Undo')
+  await phone.locator('.sf-empty').waitFor()
+  await click(phone, 'Redo')
+  await phone.locator('[aria-label="Saved"]').waitFor({ state: 'attached' })
+  await phone.reload()
+  assert.deepEqual((await backup(phone)).floors[0].rooms[0], savedRoom)
+  assert.deepEqual(errors, [])
+  console.log(
+    'Passed offline camera-only capture handoff, scale review, missing height, save, undo and reload',
   )
 } finally {
   await browser.close()
