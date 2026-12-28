@@ -90,7 +90,7 @@ struct RenovationARView: View {
             switch ar.phase {
             case .placed:
                 if preview.baseline != nil {
-                    Picker("Layout", selection: Binding(get: { ar.layout }, set: ar.select)) {
+                    Picker("Layout", selection: Binding(get: { ar.layout }, set: { ar.select($0) })) {
                         Text("Current").tag(RenovationARSession.Layout.current)
                         Text("Saved").tag(RenovationARSession.Layout.saved)
                     }
@@ -105,7 +105,7 @@ struct RenovationARView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "rotate.3d")
                         .accessibilityHidden(true)
-                    Slider(value: Binding(get: { ar.rotation }, set: ar.rotate), in: -180...180, step: 1) {
+                    Slider(value: Binding(get: { ar.rotation }, set: { ar.rotate($0) }), in: -180...180, step: 1) {
                         Text("Room rotation")
                     }
                     .accessibilityValue(Text(rotationText))
@@ -307,7 +307,7 @@ private final class RenovationARSession: NSObject, ObservableObject, ARSessionDe
             guard let plane = result.anchor as? ARPlaneAnchor else { continue }
             let drop = cameraY - result.worldTransform.columns.3.y
             if plane.classification == .floor && drop > 0.15 { return result }
-            if fallback == nil, plane.classification == .none, (0.65...2.3).contains(drop) {
+            if fallback == nil, case .none(_) = plane.classification, (0.65...2.3).contains(drop) {
                 fallback = result
             }
         }
