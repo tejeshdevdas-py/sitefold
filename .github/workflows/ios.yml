@@ -9,7 +9,7 @@ permissions:
 jobs:
   ios:
     # A rerun can still build when the original macOS pool is at capacity.
-    runs-on: ${{ github.run_attempt == 1 && 'macos-26-intel' || 'macos-latest' }}
+    runs-on: ${{ github.run_attempt == 1 && 'macos-latest' || 'macos-26-intel' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
