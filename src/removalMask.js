@@ -25,6 +25,33 @@ function sideColor(data, width, height, y, side) {
   return colors.map((values) => values.sort((a, b) => a - b)[values.length >> 1])
 }
 
+// Reduce single-pixel color variation before it can join or distort silhouettes.
+function smoothColors(data, width, height) {
+  const horizontal = new Uint8ClampedArray(data.length)
+  const output = new Uint8ClampedArray(data.length)
+  const row = width * 4
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * row + x * 4
+      const left = x > 0 ? i - 4 : i
+      const right = x < width - 1 ? i + 4 : i
+      for (let c = 0; c < 3; c++)
+        horizontal[i + c] = (data[left + c] + 2 * data[i + c] + data[right + c]) / 4
+    }
+  }
+  for (let y = 0; y < height; y++) {
+    const above = y > 0 ? row : 0
+    const below = y < height - 1 ? row : 0
+    for (let x = 0; x < width; x++) {
+      const i = y * row + x * 4
+      for (let c = 0; c < 3; c++)
+        output[i + c] =
+          (horizontal[i - above + c] + 2 * horizontal[i + c] + horizontal[i + below + c]) / 4
+    }
+  }
+  return output
+}
+
 function areaMask(mask, width, height, radius, grow) {
   if (!radius) return mask
   const temp = new Uint8Array(mask.length),
@@ -136,8 +163,9 @@ function openingKind(data, width, height, region) {
 }
 
 // Finds distinct foreground silhouettes and protects strong upright opening shapes.
-export function detectRemoval({ width, height, data }) {
+export function detectRemoval({ width, height, data: pixels }) {
   if (width < 24 || height < 24) return []
+  const data = smoothColors(pixels, width, height)
   const foreground = new Uint8Array(width * height)
   const scores = new Float32Array(foreground.length)
   const left = Array.from({ length: height }, (_, y) => sideColor(data, width, height, y, 0))
@@ -145,7 +173,7 @@ export function detectRemoval({ width, height, data }) {
   for (let y = 1; y < height - 1; y++) {
     const l = left[y],
       r = right[y],
-      threshold = 16 + Math.min(8, colorDistance(l, ...r) * 0.09)
+      threshold = 14 + Math.min(8, colorDistance(l, ...r) * 0.09)
     for (let x = 1; x < width - 1; x++) {
       const i = y * width + x,
         j = i * 4,

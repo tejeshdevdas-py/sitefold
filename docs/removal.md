@@ -21,3 +21,5 @@ Review the masks before editing. Low contrast, crowded rooms and objects cut off
 `node --test tests/removal.test.js tests/removalPlan.test.js` covers photo segmentation and reconstruction, protected photo regions, and scope and fixed-fixture preservation for plans.
 
 Run `node scripts/removalBrowser.mjs` after building the portable app, or pass a path to a separate portable build. It checks plan previews, apply and Undo, mask review, native fallback, comparison views, PNG export and Field note export at desktop and mobile widths with networking disabled.
+
+Run `node scripts/removalSweep.mjs` to vary position, image noise and foreground contrast in 100 versions of one synthetic room. In this sweep, no tested interior pixels of the door or window entered the removal mask. At one eighth of the original furniture contrast, the mask covered 66.7% of furniture pixels. Real rooms may differ. Use the brush to check edges and faint objects.

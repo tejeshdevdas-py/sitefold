@@ -51,6 +51,38 @@ test('finds two furnishing silhouettes, preserves door and window, and reconstru
   }
 })
 
+test('independent RGB noise preserves opening protection and useful foreground masks', () => {
+  const { width, height, data, expected } = roomFixture()
+  let state = 0x712469
+  for (let i = 0; i < data.length; i++) {
+    if (i % 4 === 3) continue
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    data[i] += (state / 2 ** 32 - 0.5) * 24
+  }
+  const regions = reviewRegions([], detectRemoval({ width, height, data }))
+  const { mask, protectedMask, area } = composeRemovalMask(
+    width,
+    height,
+    regions,
+    regions.map(({ id }) => id),
+    [],
+  )
+  let detected = 0,
+    furniture = 0
+  for (let i = 0; i < expected.length; i++) {
+    const x = i % width,
+      y = Math.floor(i / width)
+    if ((x >= 58 && x <= 112 && y >= 28 && y <= 83) || (x >= 224 && x <= 267 && y >= 26 && y <= 151)) {
+      assert.equal(protectedMask[i], 1, 'opening protection')
+      assert.equal(mask[i], 0, 'removal excludes openings')
+    }
+    furniture += expected[i]
+    detected += expected[i] * mask[i]
+  }
+  assert.ok(detected / furniture > 0.95, 'furniture recall under independent color noise')
+  assert.ok(detected / area > 0.78, 'furniture-mask precision under independent color noise')
+})
+
 test('manual strokes recover a missed object and can restore part of the mask', () => {
   const image = uniformFixture()
   const { width, height } = image
