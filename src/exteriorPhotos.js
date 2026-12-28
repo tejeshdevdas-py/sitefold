@@ -146,6 +146,39 @@ export function reopen(exterior) {
   )
 }
 
+async function elevationPixels({ src, width, height }, side) {
+  const image = await decode(src)
+  const ctx = paint(width, height)
+  try {
+    ctx.drawImage(image, 0, 0)
+    return pixels(ctx)
+  } catch (error) {
+    if (error.name !== 'InvalidStateError') throw error
+  } finally {
+    release(ctx)
+  }
+
+  // WebKit can fail to provide the full pixel buffer. Read the same rows
+  // through a smaller surface without rescaling or changing control points.
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const rows = Math.min(64, height)
+  const strip = paint(width, rows)
+  try {
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y += rows) {
+      const count = Math.min(rows, height - y)
+      strip.drawImage(image, 0, y, width, count, 0, 0, width, count)
+      data.set(strip.getImageData(0, 0, width, count).data, y * width * 4)
+    }
+    return { data, width, height }
+  } catch (error) {
+    if (error.name !== 'InvalidStateError') throw error
+    throw Error('Could not read the ' + side + ' photo. Retry or replace that elevation.')
+  } finally {
+    release(strip)
+  }
+}
+
 export async function bakeExterior(photos, frame, angle, roof, progress) {
   const faces = {}
   for (const [side, p] of Object.entries(photos)) {
@@ -154,21 +187,14 @@ export async function bakeExterior(photos, frame, angle, roof, progress) {
       continue
     }
     await progress('Fitting ' + side + ' elevation…')
-    const img = await decode(p.src)
-    const ctx = paint(p.width, p.height)
-    try {
-      ctx.drawImage(img, 0, 0)
-      const projection = rectifyElevation(pixels(ctx), p, {
-        aspect: sideAspect(frame, side),
-        maxSize: 1536,
-      })
-      const { rise, span } = measureElevation(p)
-      faces[side] = { src: jpeg(projection.wall), measure: { rise, span } }
-      if (projection.roof) faces[side].slope = jpeg(projection.roof)
-      if (projection.gable) faces[side].gable = jpeg(projection.gable)
-    } finally {
-      release(ctx)
-    }
+    const projection = rectifyElevation(await elevationPixels(p, side), p, {
+      aspect: sideAspect(frame, side),
+      maxSize: 1536,
+    })
+    const { rise, span } = measureElevation(p)
+    faces[side] = { src: jpeg(projection.wall), measure: { rise, span } }
+    if (projection.roof) faces[side].slope = jpeg(projection.roof)
+    if (projection.gable) faces[side].gable = jpeg(projection.gable)
   }
   const value = readExterior({ version: 1, angle, faces, roof })
   originals.set(value, photos)

@@ -83,7 +83,37 @@ try {
   await click('Hip', modal)
   await modal.getByRole('slider').waitFor()
   await click('Fit from photos')
+  // Simulate an unavailable WebKit canvas pixel buffer after the elevation review.
+  await p.evaluate(() => {
+    const read = CanvasRenderingContext2D.prototype.getImageData
+    let expected, offset
+    window.failedReads = 0
+    window.verifiedFaces = 0
+    CanvasRenderingContext2D.prototype.getImageData = function (...args) {
+      const pixels = read.apply(this, args)
+      if (this.canvas.width === 768 && this.canvas.height === 512 && args[3] === 512) {
+        expected = pixels.data
+        offset = 0
+        window.failedReads++
+        throw new DOMException('The object is in an invalid state.', 'InvalidStateError')
+      }
+      if (expected && this.canvas.width === 768 && this.canvas.height < 512) {
+        if (pixels.data.some((value, i) => value !== expected[offset + i]))
+          throw Error('A recovered scanline differs from the original photo')
+        offset += pixels.data.length
+        if (offset === expected.length) {
+          window.verifiedFaces++
+          expected = null
+        }
+      }
+      return pixels
+    }
+  })
   await click('Build example')
+  await p.locator('.sf-building, .sf-ext [role=alert]').first().waitFor()
+  assert.equal(await modal.getByRole('alert').count(), 0)
+  assert.equal(await p.evaluate(() => window.failedReads), 4)
+  assert.equal(await p.evaluate(() => window.verifiedFaces), 4)
   await p.locator('.sf-building').waitFor()
   const fitted = await project()
   assert.equal(fitted.floors.length, 2)
