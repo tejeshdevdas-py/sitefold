@@ -231,7 +231,8 @@ struct RoomRecognition: Sendable {
             }
             guard !nearWall else { continue }
             let x = p.x*right.x+p.z*right.y, z = p.x*back.x+p.z*back.y
-            cells[SIMD2(Int(floor(x/pitch)), Int(floor(z/pitch))), default: []].append(sample)
+            let cell = SIMD2(Int(floor(x/pitch + 1e-9)), Int(floor(z/pitch + 1e-9)))
+            cells[cell, default: []].append(sample)
         }
         var remaining = Set(cells.keys)
         var found = [(Footprint, Int)]()

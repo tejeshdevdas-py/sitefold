@@ -2,6 +2,12 @@
 const handlers = globalThis.location?.protocol === 'file:' && globalThis.webkit?.messageHandlers
 export const nativeScanner = !!handlers?.sitefoldScan
 export const nativeCameraRoom = !!handlers?.sitefoldCameraRoom
+export const nativeAR = !!handlers?.sitefoldRenovationAR
+
+export async function previewAR(data) {
+  if (!nativeAR) throw Error('Open the iPhone or iPad app for an AR preview.')
+  return handlers.sitefoldRenovationAR.postMessage(JSON.stringify(data))
+}
 export const nativeCapture = nativeScanner || nativeCameraRoom
 export const captureLabel = nativeCameraRoom ? 'Room capture' : 'LiDAR capture'
 export const nativePhotos = !!(handlers?.sitefoldPhotos && handlers?.sitefoldPhotoRead)

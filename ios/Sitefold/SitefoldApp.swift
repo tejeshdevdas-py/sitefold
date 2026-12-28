@@ -33,6 +33,7 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         switch message.name {
         case "sitefoldScan": editor.startScan(reply: replyHandler)
         case "sitefoldCameraRoom": editor.startCameraRoom(reply: replyHandler)
+        case "sitefoldRenovationAR": editor.startRenovationAR(message.body, reply: replyHandler)
         case "sitefoldPhotos": editor.startPhotos(reply: replyHandler)
         case "sitefoldPhotoRead": editor.readPhotos(message.body, reply: replyHandler)
         case "sitefoldDetail": editor.detailStatus(message.body, reply: replyHandler)
@@ -76,7 +77,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         let bridge = Bridge()
         bridge.editor = self
-        for name in ["sitefoldScan", "sitefoldCameraRoom", "sitefoldShare", "sitefoldPrint", "sitefoldPhotos", "sitefoldPhotoRead", "sitefoldDetail"] {
+        for name in ["sitefoldScan", "sitefoldCameraRoom", "sitefoldRenovationAR", "sitefoldShare", "sitefoldPrint", "sitefoldPhotos", "sitefoldPhotoRead", "sitefoldDetail"] {
             config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: name)
         }
         let web = WKWebView(frame: .zero, configuration: config)
@@ -156,6 +157,27 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         }
         if transfer?.offset == transfer?.bytes.count { transfer = nil }
         reply(chunk, nil)
+    }
+
+    fileprivate func startRenovationAR(_ body: Any, reply: @escaping (Any?, String?) -> Void) {
+        guard scanReply == nil, viewIfLoaded?.window != nil, presentedViewController == nil else {
+            return reply(nil, "Close the current sheet before previewing.")
+        }
+        do {
+            let preview = try RenovationPreview.decode(body)
+            let id = UUID()
+            request = id
+            scanReply = reply
+            let view = RenovationARView(preview: preview) { [weak self] in
+                guard let self, self.request == id else { return }
+                self.finishScan(true)
+            }
+            let host = UIHostingController(rootView: view)
+            host.modalPresentationStyle = .fullScreen
+            host.isModalInPresentation = true
+            scanner = host
+            present(host, animated: true)
+        } catch { reply(nil, error.localizedDescription) }
     }
 
     fileprivate func startCameraRoom(reply: @escaping (Any?, String?) -> Void) {

@@ -8,6 +8,8 @@ on:
       - 'ios/Sitefold/CameraRoom*.swift'
       - 'ios/Sitefold/Walk*.swift'
       - 'ios/Sitefold/Recognition*.swift'
+      - 'ios/Sitefold/Renovation*.swift'
+      - 'ios/Tests/Renovation*'
       - 'ios/Sitefold/PhotoCapture.swift'
       - 'ios/Tests/Walk*'
       - 'ios/Tests/Recognition*'
@@ -43,6 +45,11 @@ jobs:
         run: |
           swiftc -swift-version 5 ios/Sitefold/RecognitionGeometry.swift ios/Tests/RecognitionCheck.swift -o "$RUNNER_TEMP/objects"
           "$RUNNER_TEMP/objects"
+      - name: Check room and renovation geometry for AR
+        if: ${{ !cancelled() }}
+        run: |
+          swiftc -swift-version 5 ios/Sitefold/RenovationPreview.swift ios/Tests/RenovationPreviewCheck.swift -o "$RUNNER_TEMP/ar-test"
+          "$RUNNER_TEMP/ar-test"
       - name: Read local movie files into overlapping views
         if: ${{ !cancelled() }}
         run: |
