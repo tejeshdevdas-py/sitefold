@@ -4,12 +4,18 @@ Scan connected rooms, align floors by their staircases and reconstruct the outsi
 
 **[Open Sitefold](https://tejeshdevdas-py.github.io/sitefold/)** · [Download the standalone app](https://github.com/tejeshdevdas-py/sitefold/releases/latest/download/Sitefold.html) · [Source releases](https://github.com/tejeshdevdas-py/sitefold/releases) · [Improvement log](docs/iterations.md) · [MIT license](LICENSE)
 
+## Scan a room without LiDAR
+
+Choose **Room capture → Scan with camera** in the [native app](ios/README.md). Live scans use the rear camera and motion sensors to generate a floor plan, including wall lengths, floor area and perimeter. For images alone, choose **Photos only** and set the scale with one measured wall. Use a second measurement to check the plan. Review the ceiling and openings before adding the room to a floor.
+
+See the [camera room guide](ios/CameraRooms.md) for capture, measurement and accuracy limits. Both methods run locally on iOS and iPadOS 17 or later. A physical-device accuracy study is still needed. Try the [Studio example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Studio-Capture.zip) with its 64 indoor images, 5.20 m reference wall and generated room scan.
+
 ## Reconstruct on iPhone and iPad
 
-The [native app](ios/README.md) processes overlapping photos, fits the textured mesh to the measured floors and exports the combined model on the device. It runs without a desktop, Python or a reconstruction service. Use [the app playground for iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Sitefold-iPad.zip) or [the Xcode project for iPhone and iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Sitefold-iOS.zip). The iPhone build needs signing before installation.
+The [native app](ios/README.md) processes overlapping photos, fits the textured mesh to the measured floors and exports the combined model on the device. It runs without a desktop, Python or a reconstruction service. Use [the app playground for iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Sitefold-iPad.zip) or [the Xcode project for iPhone and iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Sitefold-iOS.zip). The iPhone build needs signing before installation.
 
-1. Use **LiDAR capture** to scan the interior or open a measured project. Align multi-storey plans by their stairs first.
-2. Select **Project menu → Photogrammetry → Reconstruct on device** on an iPhone or iPad with iOS or iPadOS 17 or later and Metal. **Compact** reduces memory use on older devices. **Original resolution** keeps fine roof and balcony details. Both use [Sitefold’s camera calibration and reconstruction](ios/OriginalResolution.md). You can take photos or import existing images. LiDAR is only needed for live interior scans.
+1. Use **Room capture** to scan the interior or open a measured project. Align multi-storey plans by their stairs first.
+2. Select **Project menu → Photogrammetry → Reconstruct on device** on an iPhone or iPad with iOS or iPadOS 17 or later and Metal. **Compact** reduces memory use on older devices. **Original resolution** keeps fine roof and balcony details. Both use [Sitefold’s camera calibration and reconstruction](ios/OriginalResolution.md). You can take photos or import existing images. Only the optional RoomPlan scanner needs LiDAR.
 3. Clear matches open directly in the building view. Use **Undo** to revert. For uncertain fits, check the entrance and corners against the turquoise wall overlay, then confirm **Merge with interior**.
 4. Open **Export GLB** on the capture device and keep **Use detailed mesh** selected. The regular editor and project backups use a compact preview. Choose **Embed exterior photos** only if you intend to share full image textures.
 
@@ -23,13 +29,13 @@ See the [capture guide](ios/README.md#add-a-photographic-exterior) for hardware 
 
 ![Rowan House recovered from forty unposed photos, with a cross gable, dormer and balcony](docs/photogrammetry.png)
 
-The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
+The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
 
-Extract the desktop package, run `python start_sitefold.py` and import your LiDAR project backup. Choose **Photogrammetry → Choose photo set → Reconstruct and align**. Review the measured wall overlay, then **Merge with interior**. For unattended processing, the [batch command](photogrammetry/README.md#automatic-batch-merge) writes a merged project directly.
+Extract the desktop package, run `python start_sitefold.py` and import your measured project backup. Choose **Photogrammetry → Choose photo set → Reconstruct and align**. Review the measured wall overlay, then **Merge with interior**. For unattended processing, the [batch command](photogrammetry/README.md#automatic-batch-merge) writes a merged project directly.
 
 Use overlapping views from multiple heights with visible roof details. The engine requires enough common wall geometry for registration. It can leave holes or noise where the images lack detail. See the [capture and setup guide](photogrammetry/README.md) for limitations, privacy and the synthetic verification procedure.
 
-Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Rowan-Capture.zip)
+Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Rowan-Capture.zip)
 
 ![Alder House with a fitted tile roof and brick elevations on a two-storey plan](docs/exterior.png)
 
@@ -93,9 +99,9 @@ Choose a room to change its floor finish. The 2D plan and 3D model use the same 
 
 ## Align and merge LiDAR scans
 
-The [iOS project and setup guide](ios/README.md) include a native RoomPlan scanner and the offline editor. It targets iOS and iPadOS 17 or later on [devices with LiDAR](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). There is no App Store or TestFlight build.
+The [iOS project and setup guide](ios/README.md) include a native RoomPlan scanner and the offline editor. The RoomPlan option requires [devices with LiDAR](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). There is no App Store or TestFlight build.
 
-Try **LiDAR capture → Try four room scans**. Sitefold aligns four independent surveys into a 66 m² floor. The bathroom connects through the kitchen even though its file arrives first. Choose **Merge floor** to edit the rooms and walk through them in 3D. A new floor is selected by default if the current one is occupied.
+Try **Room capture → Try four room scans** in the new native app or **LiDAR capture → Try four room scans** in the browser. Sitefold aligns four independent surveys into a 66 m² floor. The bathroom connects through the kitchen even though its file arrives first. Choose **Merge floor** to edit the rooms and walk through them in 3D. A new floor is selected by default if the current one is occupied.
 
 ![Four scans aligned into an editable apartment with three shared openings](docs/merge-scans.png)
 
@@ -144,8 +150,8 @@ Use **Export → Project backup** or Ctrl/⌘ S regularly. The `.sitefold` file 
 | Output | Where to find it |
 | --- | --- |
 | Editable project | Export → Project backup |
-| Single room scan | LiDAR capture → Review room → Save scan |
-| Source scans for a floor | LiDAR capture → Align room scans → Save scans |
+| Single room scan | Room capture (LiDAR capture in the browser) → Review room → Save scan |
+| Source scans for a floor | Room capture (LiDAR capture in the browser) → Align room scans → Save scans |
 | 2D floor plan | Export → SVG, PNG or printable floor plans |
 | Textured drawing | Export → Finish plan · SVG |
 | Layered 2D CAD drawing | Export → Current floor · DXF |
@@ -163,7 +169,7 @@ DXF uses millimetres for geometry, with labels in your selected units. It includ
 ## Measurement assumptions
 
 - Coordinates use metres internally. The alternate ruler displays decimal feet. Each quote line keeps its own billing unit. Currency selection changes the denomination without performing an exchange.
-- Measurements come from native RoomPlan scans, imported Sitefold scans, supplied dimensions or a calibrated drawing. The browser cannot start a live RoomPlan session. Sitefold does not survey an ordinary room photo, connect to Bluetooth meters or sync through a cloud service.
+- Measurements come from live camera tracking, scaled photo reconstructions, native RoomPlan scans, imported Sitefold scans, supplied dimensions or a calibrated drawing. The browser cannot start a live RoomPlan session. Sitefold cannot measure a room from a single photo, connect to Bluetooth meters or sync through a cloud service.
 - Room polygons define the area. Wall thickness in the drawing is a visual aid. Changing room width or depth scales one outline. Use the wall tool for coordinated changes to adjacent rooms.
 - The 3D building uses the same floor order and estimated storey heights as IFC. Walking stays on one storey. You can choose a different storey to explore it.
 - A door placed once on a shared wall affects the finish area on both sides. Wall paint estimates deduct 2.1 m high doors and passages and 1.2 m high windows, capped at ceiling height. Room heights are editable.

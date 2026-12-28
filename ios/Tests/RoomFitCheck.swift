@@ -9,6 +9,18 @@ struct RoomFitCheck {
 
     static func main() throws {
         let p: [FloorPoint] = [[0,0],[5,0],[5,4],[0,4]]
+        let level = FloorReference(confirmed: -1.25)
+        let point = FloorReference.intersection(origin: [0,1.5,2],direction: [0,-0.6,-0.8],level: 0)
+        precondition(abs(point!.y) < 0.00001)
+        precondition(FloorReference.intersection(origin: [0,1.5,2],direction: [0,-0.1,-0.995],level: 0) == nil)
+        precondition(FloorReference.intersection(origin: [0,1.5,2],direction: [0,1,0],level: 0) == nil)
+        precondition(level.accepts(-1.23,marks: [-1.25]))
+        precondition(!level.accepts(-1.20,marks: [-1.25]))
+        precondition(!level.accepts(-1.14,marks: []))
+        var adjacent = try RoomPlanFit.marked(p,height: nil)
+        try adjacent.addDoor([0.1,0],[1,0])
+        try adjacent.addDoor([0,0.1],[0,1])
+        precondition(adjacent.doors.count == 2)
         var evidence = RoomEvidence(path: [1,1,1.8,1.2,2,2],floor: -1.25,ceiling: 1.55)
         for i in p.indices {
             let a = p[i], b = p[(i+1)%4]

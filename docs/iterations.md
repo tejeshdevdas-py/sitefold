@@ -290,3 +290,16 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 240. Reported camera reprojection error separately from the wall alignment gap.
 241. Tested shuffled cameras with two lenses, missing observations, false matches and cancellation.
 242. Added a reconstruction from the 40 synthetic Rowan photos with reference camera poses withheld until scoring.
+
+## Version 0.12.0
+
+243. Added an interior camera scanner for iPhones and iPads without LiDAR.
+244. Confirmed the floor from a stable horizontal surface before recording wall observations.
+245. Tracked sparse features, wall patches, ceiling candidates and the camera path in metres.
+246. Fitted closed room boundaries from finite wall segments, including angled and concave rooms.
+247. Added a live outline, guided floor corners and doorway marks.
+248. Added a separate photos-only path using local pose estimation, stereo and multi-view surface checks.
+249. Required a measured reference wall before reporting real dimensions for an unscaled set of images.
+250. Added a second-wall comparison and distinguished entered, detected and default ceiling heights.
+251. Preserved camera measurement provenance in scans, project backups and the editor review.
+252. Tested incomplete rooms, conflicting walls, noisy surfaces, a tilted floor and an indoor image sequence without supplied poses.

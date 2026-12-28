@@ -194,6 +194,15 @@ struct CameraRoom: View {
                 result = plan
             } catch {
                 guard id == token, !Task.isCancelled else { return }
+                // In-app photographs have no library copy. Preserve the set
+                // on an unsuccessful solve so the user can add coverage.
+                if captured != nil, count < 100, let resumed = try? LiveCamera() {
+                    token = UUID()
+                    progress = nil
+                    camera = resumed
+                    self.error = error.localizedDescription + " Your photos are still here. Add overlapping views and try again."
+                    return
+                }
                 restart()
                 self.error = error.localizedDescription
             }
@@ -272,6 +281,7 @@ private actor RoomBuilder {
 @MainActor
 private struct LiveRoomControls: View {
     @ObservedObject var session: RoomTracking
+    @Environment(\.verticalSizeClass) private var vertical
     let restart: () -> Void
     let build: () -> Void
 
@@ -282,7 +292,9 @@ private struct LiveRoomControls: View {
                 Button("Start over",action: restart).buttonStyle(.borderedProminent)
             }.padding()
         } else {
-            VStack(spacing: 0) {
+            let compact = vertical == .compact
+            let layout = compact ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
                 RoomViewfinder(tracking: session)
                     .frame(maxWidth: .infinity,maxHeight: .infinity)
                     .clipped()
@@ -300,7 +312,7 @@ private struct LiveRoomControls: View {
                             RoomDiagram(points: auto?.corners ?? session.corners,closed: auto != nil,
                                         segments: session.walls,position: session.position,
                                         heading: session.heading,jambs: session.jambs)
-                                .frame(width: 150,height: 126).padding(12)
+                                .frame(width: compact ? 114 : 150,height: compact ? 88 : 126).padding(10)
                         }
                     }
                 VStack(spacing: 10) {
@@ -340,7 +352,8 @@ private struct LiveRoomControls: View {
                         else if session.corners.count == 1 || session.corners.count == 2 { Text("Mark at least three corners or undo all to use Auto.").font(.footnote) }
                         Button("Restart",role: .destructive,action: restart).font(.footnote)
                     }
-                }.buttonStyle(.bordered).controlSize(.large).padding(12).frame(maxWidth: 540)
+                }.buttonStyle(.bordered).controlSize(compact ? .regular : .large)
+                    .padding(12).frame(maxWidth: compact ? 330 : 540)
             }
         }
     }

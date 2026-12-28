@@ -164,6 +164,7 @@ struct LiveCameraView: View {
     let finish: () -> Void
     let failed: (Error) -> Void
     var interior = false
+    @Environment(\.verticalSizeClass) private var vertical
     @State private var ready = false
     @State private var shooting = false
     @State private var closed = false
@@ -171,7 +172,9 @@ struct LiveCameraView: View {
     @State private var writing: Task<Void, Never>?
 
     var body: some View {
-        VStack(spacing: 0) {
+        let compact = vertical == .compact
+        let layout = compact ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        layout {
             Viewfinder(camera: camera) { error in
                 guard !closed else { return }
                 if let error { failed(error) }
@@ -197,6 +200,7 @@ struct LiveCameraView: View {
             }
             .multilineTextAlignment(.center)
             .padding()
+            .frame(maxWidth: compact ? 300 : .infinity)
         }
         .onDisappear {
             closed = true

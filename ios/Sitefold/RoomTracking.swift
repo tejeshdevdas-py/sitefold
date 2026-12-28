@@ -12,6 +12,7 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     struct Mark {
         let id: UUID
         let kind: Tool
+        let level: Double
         var position: FloorPoint
     }
     private struct Feature {
@@ -38,9 +39,12 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     @Published var tool: Tool = .automatic
 
     private var floorID: UUID?
+    private var reference: FloorReference?
+    private var missingFloorSince: TimeInterval?
     private var floorCandidate: (UUID,Double)?
     private var floorFrames = 0
     private var target: FloorPoint?
+    private var aim = [FloorPoint]()
     private var path = [FloorPoint]()
     private var patches = [UUID: [Patch]]()
     private var landmarks = [UInt64:Feature]()
@@ -115,6 +119,7 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         target = nil
         canMark = false
         guard case .normal = frame.camera.trackingState else {
+            aim.removeAll()
             if lostSince == nil { lostSince = frame.timestamp }
             tracking = false
             floorFrames = 0
@@ -163,19 +168,39 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             if let first = path.first, floorDistance(first,here) > 0.45 { travelled = true }
         }
         let planes = frame.anchors.compactMap { $0 as? ARPlaneAnchor }
-        if let tracked = planes.first(where: { $0.identifier == floorID }) {
-            let y = Double(tracked.transform.columns.3.y)
-            if abs(y-floorHeight) > 0.09 { return fail("The measured floor shifted. Set the floor again in a new scan.") }
-            self.floorHeight = y
+        // ARKit can replace an anchor when two horizontal patches merge.
+        // A replacement must agree with the confirmed level and the last
+        // known height. Never substitute a table or a different storey.
+        let ground = planes.filter { $0.alignment == .horizontal }
+        func gap(_ plane: ARPlaneAnchor) -> Double { abs(Double(plane.transform.columns.3.y) - floorHeight) }
+        let tracked = ground.first(where: { $0.identifier == floorID }) ??
+            ground.filter { gap($0) < 0.04 }.min { gap($0) < gap($1) }
+        guard let tracked else {
+            tracking = false
+            aim.removeAll()
+            hint = "Face the floor again to recover tracking."
+            if missingFloorSince == nil { missingFloorSince = frame.timestamp }
+            if let missingFloorSince, frame.timestamp - missingFloorSince > 5 {
+                fail("The floor could no longer be verified. Set the floor again in a new scan.")
+            }
+            return
         }
-        let level = self.floorHeight ?? floorHeight
+        missingFloorSince = nil
+        let level = Double(tracked.transform.columns.3.y)
+        guard reference?.accepts(level, marks: marks.map(\.level)) == true else {
+            return fail("The measured floor shifted. Set the floor again in a new scan.")
+        }
+        floorID = tracked.identifier
+        self.floorHeight = level
         let anchors = Dictionary(uniqueKeysWithValues: frame.anchors.map { ($0.identifier, $0) })
-        for i in marks.indices {
-            if let anchor = anchors[marks[i].id] {
+        var updated = marks
+        for i in updated.indices {
+            if let anchor = anchors[updated[i].id] {
                 let p = anchor.transform.columns.3
-                marks[i].position = FloorPoint(Double(p.x),Double(p.z))
+                updated[i].position = FloorPoint(Double(p.x),Double(p.z))
             }
         }
+        if !updated.isEmpty { marks = updated }
         let visible = Set(planes.map(\.identifier))
         patches = patches.filter { visible.contains($0.key) }
         var high: (area: Double,y: Double)?
@@ -213,15 +238,15 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
                 }
             }
         }
-        if let query = view.raycastQuery(from: center, allowing: .estimatedPlane, alignment: .horizontal),
-           query.direction.y < -0.18 {
-            let d = (Float(level)-query.origin.y)/query.direction.y
-            if d > 0 && d < 6 {
-                let point = query.origin + query.direction*d
-                target = FloorPoint(Double(point.x),Double(point.z))
+        target = projectedTarget(view,level: level)
+        if let p = target {
+            aim.append(p)
+            if aim.count > 3 { aim.removeFirst() }
+            if aim.count == 3 && aim.allSatisfy({ floorDistance($0,p) <= 0.055 }) {
+                target = aim.reduce(FloorPoint.zero) { $0 + $1 } / Double(aim.count)
+                canMark = true
             }
-        }
-        canMark = target != nil
+        } else { aim.removeAll() }
         if corners.isEmpty, travelled, fitTask == nil, frame.timestamp-lastFit > 2,
            let evidence = try? snapshot() {
             lastFit = frame.timestamp
@@ -238,7 +263,7 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             else if outline != nil { hint = "Check that the outline covers the whole room. Scan the ceiling or build the plan." }
             else { hint = "Walk around the room. Include each wall and both sides of every corner." }
         case .corner:
-            hint = canMark ? "Mark each floor corner in order, just once." : "Aim down at the floor where two walls meet."
+            hint = canMark ? "Mark each floor corner in order, just once." : "Aim down at a floor corner and hold steady."
         case .door:
             hint = jambs.count.isMultiple(of: 2) ? "Aim at the base of one door jamb." : "Mark the opposite jamb on the same wall."
         }
@@ -264,21 +289,47 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         return [a.x,a.y,b.x,b.y,bottom,top,min(1,0.5+(top-bottom)*0.28)]
     }
 
+    private func projectedTarget(_ view: ARSCNView, level: Double) -> FloorPoint? {
+        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        guard let query = view.raycastQuery(from: center, allowing: .estimatedPlane, alignment: .horizontal)
+            else { return nil }
+        return FloorReference.intersection(origin: query.origin,direction: query.direction,level: level)
+    }
+
     func mark() {
-        guard tracking, canMark, let view = preview else { return }
+        guard tracking, canMark, let view = preview, let frame = view.session.currentFrame,
+              case .normal = frame.camera.trackingState, frame.timestamp-lastTime < 0.25 else { return }
         if floorHeight == nil, let (id,level) = floorCandidate {
+            let center = CGPoint(x: view.bounds.midX,y: view.bounds.midY)
+            guard let query = view.raycastQuery(from: center,allowing: .existingPlaneGeometry,alignment: .horizontal),
+                  let hit = view.session.raycast(query).first, hit.anchor?.identifier == id,
+                  abs(Double(hit.worldTransform.columns.3.y)-level) < 0.025 else {
+                floorFrames = 0
+                canMark = false
+                return
+            }
             floorID = id
+            reference = FloorReference(confirmed: level)
             floorHeight = level
             canMark = false
             return
         }
-        guard let p = target, let y = floorHeight, tool != .automatic, marks.count < 64 else { return }
+        guard let mean = target, let y = floorHeight, tool != .automatic, marks.count < 64 else { return }
+        guard let fresh = projectedTarget(view,level: y), floorDistance(fresh,mean) < 0.04 else {
+            aim.removeAll()
+            canMark = false
+            hint = "Hold steady on the mark until the circle turns green."
+            return
+        }
+        let p = (fresh + mean*3) * 0.25
         if tool == .corner && (corners.count >= 24 || corners.contains(where: { floorDistance(p,$0) < 0.12 })) { return }
         var m = matrix_identity_float4x4
         m.columns.3 = SIMD4(Float(p.x),Float(y),Float(p.y),1)
         let anchor = ARAnchor(transform: m)
         view.session.add(anchor: anchor)
-        marks.append(Mark(id: anchor.identifier, kind: tool, position: p))
+        marks.append(Mark(id: anchor.identifier, kind: tool, level: y, position: p))
+        aim.removeAll()
+        canMark = false
     }
 
     func undo() {

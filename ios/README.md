@@ -1,14 +1,14 @@
 # Sitefold for iPhone and iPad
 
-Use [RoomPlan](https://developer.apple.com/documentation/roomplan/roomcaptureview) to scan a single room or up to 12 adjoining rooms on one floor. Use the [independent camera solver](OriginalResolution.md) to reconstruct an exterior on iOS and iPadOS 17 or later. With photos stored on the device, capture, reconstruction, alignment and export work without a desktop, Python, an account or a network connection.
+Use [camera room scanning](CameraRooms.md) to create a measured floor plan without LiDAR, [RoomPlan](https://developer.apple.com/documentation/roomplan/roomcaptureview) for a LiDAR survey or [exterior photogrammetry](OriginalResolution.md) for the building exterior. With photos stored locally, the app works offline without an account, Python or a desktop during use.
 
-Live interior scans require [RoomPlan support](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). Exterior capture only needs a camera and Metal. Devices without LiDAR can use drawn or imported plans. Unsupported hardware can open existing projects and try synthetic examples. These camera features are unavailable in Safari and the installed web app.
+The native app targets iOS and iPadOS 17 or later. Live camera rooms use [ARKit world tracking](https://developer.apple.com/documentation/arkit/understanding-world-tracking). Photo reconstruction requires Metal and overlapping images. A photo-only interior also requires one measured wall length. Only **Scan with LiDAR** needs [RoomPlan support](https://developer.apple.com/documentation/roomplan/roomcapturesession/issupported). The web editor can import finished scans.
 
 ## Install from source
 
 ### On an iPad with Swift Playground
 
-1. Install Apple's [Swift Playground](https://apps.apple.com/app/swift-playground/id908519492). Save [Sitefold-iPad.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Sitefold-iPad.zip) in Files and tap the ZIP to expand it.
+1. Install Apple's [Swift Playground](https://apps.apple.com/app/swift-playground/id908519492). Save [Sitefold-iPad.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Sitefold-iPad.zip) in Files and tap the ZIP to expand it.
 2. Open **Sitefold.swiftpm** in Swift Playground. Use [Run App](https://support.apple.com/guide/playgrounds-ipad/run-your-app-itc650868b1f/4.6/ipados/18.0) in full screen. Allow camera access when prompted. The package includes the editor and uses no third-party Swift dependencies.
 3. Export a project backup to Files before replacing the playground or changing its app identity. This is a source project you run inside Apple's development app. It has not been field-tested in Swift Playground on a physical iPad.
 
@@ -21,16 +21,20 @@ Use Xcode with an iOS 17 or newer SDK. The automated build uses Xcode 26. The C+
 1. Unzip **Sitefold-iOS.zip** from the [release](https://github.com/tejeshdevdas-py/sitefold/releases/latest). Keep the `dist` and `ios` folders together. The ZIP already includes the standalone editor. If working from a Git checkout or GitHub’s automatic source archive, run `npm ci` and `npm run build` from the repository root with Node 22 or newer first. Repeat the build after changing the web editor.
 2. Open **ios/Sitefold.xcodeproj**. Choose the Sitefold target, open **Signing & Capabilities** and select your development team. Use your own unique bundle identifier. No provisioning profile or signing identity is bundled.
 3. Choose your paired device as the run destination. Follow [Apple’s device setup instructions](https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device) and use **Product → Run**.
-4. Choose **Photogrammetry → Reconstruct on device** for exterior photos. Use **LiDAR capture → Scan with LiDAR** for a supported interior scan. The first live capture asks for camera access. If denied, allow camera use in Settings and try again. You can also import files.
+4. Choose **Photogrammetry → Reconstruct on device** for exterior photos. Use **Room capture → Scan with camera** to [generate a floor plan without LiDAR](CameraRooms.md). The first live capture asks for camera access. If denied, allow camera use in Settings and try again. You can also import files.
 
 This is developer source. The ZIP cannot be installed directly on a phone. There is no App Store or TestFlight listing.
 
-## Capture an entire floor
+## Scan a room without LiDAR
 
-1. Select **Connected rooms → Start scan**. Include each wall and doorway. Tap **Finish room** and allow the room to finish processing.
+In **Room capture → Scan with camera**, choose **Start live scan** to set the floor and walk around the room, or **Photos only** for a set of 6–100 overlapping photos. See the [camera room guide](CameraRooms.md) for setting scale, adding doors, checking dimensions and combining rooms.
+
+## Capture an entire floor with LiDAR
+
+1. Select **Room capture → Scan with LiDAR → Connected rooms → Start scan**. Include each wall and doorway. Tap **Finish room** and allow the room to finish processing.
 2. Keep the camera uncovered while walking through the doorway. Stay on this floor. Choose **Next room** once inside the next space. If tracking is limited, hold still facing a well-lit wall before retrying.
 3. Use **Finish floor** after the final room. Sitefold keeps one [AR session running across room captures](https://developer.apple.com/documentation/roomplan/roomcapturesession/stop(pausearsession:)) and uses [StructureBuilder](https://developer.apple.com/documentation/roomplan/structurebuilder/capturedstructure(from:)) to check that the processed rooms share a compatible coordinate system. If tracking breaks, finish with the rooms already captured or restart. Repeated scans of the same room and changes of storey are unsupported.
-4. Choose **Save scans** to transfer a `*.sitefold-floor.json` file. Open it separately in **LiDAR capture → Import scans**. The saved batch contains measurements and edited room names. It preserves whether the rooms shared a tracking frame. A project backup retains the final layout and manual corrections.
+4. Choose **Save scans** to transfer a `*.sitefold-floor.json` file. Open it separately in **Room capture → Import scans**. The saved batch contains measurements and edited room names. It preserves whether the rooms shared a tracking frame. A project backup retains the final layout and manual corrections.
 5. In **Align room scans**, check room names, types, furniture, joins and destination. The first room sets the origin on a fresh floor. To extend an existing layout, select that floor as the destination. Existing rooms, annotations and openings stay fixed. Choose **Merge floor** to commit all rooms together. A merge into an existing project can be undone in one step.
 
 ## How alignment works
@@ -43,9 +47,9 @@ Sitefold keeps the existing opening when both sides agree. It rejects room overl
 
 Independent files have no common origin. A matching door can be coincidental, especially with standard sizes. Verify the arrangement and swings in the field. Connected sessions from different origins must be imported separately. The app accepts Sitefold JSON files, including single rooms from 0.4.0. It does not import arbitrary point clouds or USDZ meshes.
 
-## Capture a single room
+## Capture a single room with LiDAR
 
-1. Choose **Start scan** facing a corner. Move slowly, keep the full height of each wall in view and follow the prompts. Scan one room. Use **Finish scan** and wait for RoomPlan to process the result.
+1. Choose **Room capture → Scan with LiDAR → Start scan** facing a corner. Move slowly, keep the full height of each wall in view and follow the prompts. Scan one room. Use **Finish scan** and wait for RoomPlan to process the result.
 2. Review the outline. Expand the wall count for individual lengths and opening widths. Check the amber markers and notices. Toggle alignment, openings and furniture to see their effects. Enter a room name and type.
 3. Choose **Save scan** to keep the original measurements plus the entered name as `*.sitefold-lidar.json`. Save before leaving the preview if you want to reuse the readings. The filters only affect the room added to your project.
 4. Choose **Align with other rooms** to look for matching doors on the current floor or add more independent scans. **Add to floor** by itself leaves a small gap beside an occupied plan so you can position the room manually.
@@ -85,7 +89,7 @@ Use the same lens and avoid changing zoom. Include two heights and viewpoints th
 
 ### Try the example without scanning a property
 
-Unzip [Rowan-Capture.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Rowan-Capture.zip) in Files. In Sitefold, choose **Project menu → Import backup** and open the enclosed `Rowan-House.sitefold`. This file has two interior floors and no exterior mesh. Use **Photogrammetry → Reconstruct on device → Choose from Files** and select all 40 JPEGs in the `photos` folder. This is a synthetic input set. The separate Rowan-House.glb file is the desktop reference. The native regression uses the same photographs without supplied poses.
+Unzip [Rowan-Capture.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Rowan-Capture.zip) in Files. In Sitefold, choose **Project menu → Import backup** and open the enclosed `Rowan-House.sitefold`. This file has two interior floors and no exterior mesh. Use **Photogrammetry → Reconstruct on device → Choose from Files** and select all 40 JPEGs in the `photos` folder. This is a synthetic input set. The separate Rowan-House.glb file is the desktop reference. The native regression uses the same photographs without supplied poses.
 
 ### What the automatic merge checks
 
@@ -107,7 +111,7 @@ For a field check, compare an independent height measurement with the roof estim
 
 ## Verification
 
-The macOS checks exercise scene transforms, triangle strips, mirrored winding, UV seams, embedded textures and a synthetic textured USDZ. The simulator checks the unsupported-device sheet and forwards that test model through the native converter, WebKit and the local alignment worker. The fixture is restricted to the test bundle. Regenerate it with `node scripts/fixture.mjs` after installing the browser test dependencies. The offline test in `scripts/device.mjs` simulates the native response and verifies automatic merging, cancellation, unchanged room data, undo and review. The unposed regression exercises the camera solver on macOS. Physical camera capture still needs device testing.
+The macOS checks exercise scene transforms, triangle strips, mirrored winding, UV seams, embedded textures and a synthetic textured USDZ. The simulator checks a camera floor plan from synthetic wall patches and the unsupported-device sheet and forwards that test model through the native converter, WebKit and the local alignment worker. The fixture is restricted to the test bundle. Regenerate it with `node scripts/fixture.mjs` after installing the browser test dependencies. The offline test in `scripts/device.mjs` simulates the native response and verifies automatic merging, cancellation, unchanged room data, undo and review. The unposed regression exercises the camera solver on macOS. Physical camera capture still needs device testing.
 
 To check the full pipeline, start with a small asymmetric building. Put the device in airplane mode after saving the images locally. Reconstruct the same project using the picker and **Take photos**. Compare identifiable openings and roof heights with independent measurements, repeat with missing sides, then cancel and retry. Export a backup and a textured GLB. Reopen the backup and verify that the interior dimensions and openings match the original.
 

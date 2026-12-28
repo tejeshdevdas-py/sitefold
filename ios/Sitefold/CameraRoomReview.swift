@@ -65,7 +65,7 @@ struct RoomDiagram: View {
                 for i in points.indices {
                     let center = (points[i]+points[(i+1)%points.count])*0.5
                     dot(center,radius: 12,color: highlight == i ? accent : ink)
-                    let label = Text("\(i+1)").font(.caption.bold()).foregroundColor(.white)
+                    let label = Text("\(i+1)").font(.caption.bold()).foregroundColor(light ? .white : .black)
                     context.draw(label,at: project(center))
                 }
             }

@@ -22,6 +22,24 @@ func floorDistance(_ a: FloorPoint, _ b: FloorPoint) -> Double {
     hypot(a.x-b.x, a.y-b.y)
 }
 
+// Bound cumulative drift from floor confirmation as well as shifts after
+// each manual observation. A slowly moving anchor can pass a per-frame gate.
+struct FloorReference {
+    let confirmed: Double
+    func accepts(_ value: Double, marks: [Double]) -> Bool {
+        abs(value-confirmed) <= 0.09 && marks.allSatisfy { abs(value-$0) <= 0.03 }
+    }
+
+    static func intersection(origin: SIMD3<Float>, direction: SIMD3<Float>, level: Double) -> FloorPoint? {
+        guard direction.y < -0.18 else { return nil }
+        let distance = (Float(level)-origin.y)/direction.y
+        guard distance > 0, distance < 6 else { return nil }
+        let p = origin + direction*distance
+        guard p.x.isFinite && p.z.isFinite else { return nil }
+        return FloorPoint(Double(p.x),Double(p.z))
+    }
+}
+
 struct RoomPlanFit: Sendable {
     struct Side: Sendable {
         let support: Double
@@ -33,7 +51,7 @@ struct RoomPlanFit: Sendable {
     let sides: [Side]
     let height: Double?
     let guided: Bool
-    var doors = [(FloorPoint, FloorPoint)]()
+    var doors = [(FloorPoint, FloorPoint, Int)]()
     var viewpoint: FloorPoint?
     var heading: FloorPoint?
 
@@ -121,7 +139,7 @@ struct RoomPlanFit: Sendable {
     // Only keep jambs on the same wall. A failed projection is surfaced to
     // the user instead of silently shifting a doorway around a corner.
     mutating func addDoor(_ a: FloorPoint, _ b: FloorPoint) throws {
-        var best: (FloorPoint, FloorPoint, Double)?
+        var best: (FloorPoint, FloorPoint, Double, Int)?
         for i in corners.indices {
             let p = corners[i], q = corners[(i+1) % corners.count]
             let v = q-p, length = floorDistance(p,q)
@@ -133,17 +151,17 @@ struct RoomPlanFit: Sendable {
             guard start >= -0.035, end <= length + 0.035, (0.35...4).contains(end-start) else { continue }
             let d = max(floorDistance(a,p+axis*along(a)),floorDistance(b,p+axis*along(b)))
             if d <= 0.15 && d < (best?.2 ?? .infinity) {
-                best = (p+axis*max(0,start),p+axis*min(length,end),d)
+                best = (p+axis*max(0,start),p+axis*min(length,end),d,i)
             }
         }
-        guard let (l,r,_) = best else {
+        guard let (l,r,_,wall) = best else {
             throw RoomIssue("A door does not line up with a measured wall. Undo its marks and try again.")
         }
         let midpoint = (l+r)*0.5
-        for (u,v) in doors where floorDistance(midpoint,(u+v)*0.5) < (floorDistance(l,r)+floorDistance(u,v))*0.5 {
+        for (u,v,i) in doors where i == wall && floorDistance(midpoint,(u+v)*0.5) < (floorDistance(l,r)+floorDistance(u,v))*0.5 {
             throw RoomIssue("Door measurements overlap. Remove the repeated marks.")
         }
-        doors.append((l,r))
+        doors.append((l,r,wall))
     }
 
     func factor(reference: Int?, metres: Double?, photos: Bool) throws -> Double {

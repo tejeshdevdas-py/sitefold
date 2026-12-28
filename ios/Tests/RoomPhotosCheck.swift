@@ -96,5 +96,15 @@ struct RoomPhotosCheck {
         print("Recovered \(evidence.path.count / 2) views and \(evidence.samples.count / 3) wall samples from \(inputs.count) photos")
         let outline = try RoomPlanFit.automatic(evidence)
         try check(outline, tolerance: 0.15)
+        // Keep the new scan separate from the input directory. Only after
+        // reconstruction do we enter the one known length, as in review.
+        if CommandLine.arguments.count > 2 {
+            let lengths = outline.lengths
+            let reference = lengths.indices.max { lengths[$0] < lengths[$1] }!
+            var scan = try outline.scan(photos: true, reference: reference, metres: 5.2)
+            scan.name = "Studio"
+            let destination = URL(fileURLWithPath: CommandLine.arguments[2])
+            try Data(scan.json().utf8).write(to: destination, options: .atomic)
+        }
     }
 }
