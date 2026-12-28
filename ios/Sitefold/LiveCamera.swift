@@ -163,6 +163,7 @@ struct LiveCameraView: View {
     let save: (Data) async throws -> Void
     let finish: () -> Void
     let failed: (Error) -> Void
+    var interior = false
     @State private var ready = false
     @State private var shooting = false
     @State private var closed = false
@@ -207,6 +208,7 @@ struct LiveCameraView: View {
     private var hint: String {
         if count == limit { return "Photo limit reached. Finish to build the model." }
         if count < 6 { return "Take at least six photos. Move between shots and overlap about three quarters of each view." }
+        if interior { return "Walk a loop. Include the floor, ceiling and both walls at each corner. Aim for 30–60 photos." }
         return "Connect views around corners. Include doors, windows and the roof from multiple angles."
     }
 

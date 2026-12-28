@@ -9,15 +9,43 @@ final class EditorUITests: XCTestCase {
         let app = XCUIApplication()
         let url = try XCTUnwrap(Bundle(for: EditorUITests.self).url(forResource: "Rooms", withExtension: "usdz"))
         app.launchEnvironment["SITEFOLD_TEST_USDZ"] = try Data(contentsOf: url).base64EncodedString()
+        app.launchEnvironment["SITEFOLD_TEST_CAMERA_ROOM"] = "[0.3,0,4.7,0,0.1,2.7,1,5,0.2,5,3.8,0.1,2.7,1,4.7,4,0.3,4,0.1,2.7,1,0,3.8,0,0.2,0.1,2.7,1]"
         app.launch()
         let editor = app.webViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 25))
 
-        let entry = editor.buttons.matching(NSPredicate(format: "label CONTAINS %@", "LiDAR capture"))
+        let entry = editor.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Room capture"))
         // A newly booted simulator can spend several seconds starting its WebKit process.
         XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 60))
         let visible = entry.allElementsBoundByIndex
         try XCTUnwrap(visible.first { $0.isHittable }).tap()
+        let camera = editor.buttons["Scan with camera"].firstMatch
+        XCTAssertTrue(camera.waitForExistence(timeout: 20))
+        camera.tap()
+        let fixtureWalls = app.buttons["testRoomWalls"].firstMatch
+        XCTAssertTrue(fixtureWalls.waitForExistence(timeout: 25))
+        if !fixtureWalls.isHittable { app.swipeUp() }
+        fixtureWalls.tap()
+        let checked = app.switches["roomChecked"].firstMatch
+        let review = app.navigationBars["Check measurements"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: 20))
+        for _ in 0..<4 {
+            if checked.exists && checked.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(checked.waitForExistence(timeout: 10))
+        checked.coordinate(withNormalizedOffset: CGVector(dx: 0.92,dy: 0.5)).tap()
+        let use = app.buttons["Use floor plan"].firstMatch
+        XCTAssertTrue(use.waitForExistence(timeout: 10))
+        if !use.isHittable { app.swipeUp() }
+        use.tap()
+        let accept = editor.buttons["Add to floor"].firstMatch
+        XCTAssertTrue(accept.waitForExistence(timeout: 25))
+        accept.tap()
+        XCTAssertTrue(accept.waitForNonExistence(timeout: 15))
+        editor.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(entry.firstMatch.waitForExistence(timeout: 15))
+        try XCTUnwrap(entry.allElementsBoundByIndex.first { $0.isHittable }).tap()
         let scan = editor.buttons["Scan with LiDAR"].firstMatch
         XCTAssertTrue(scan.waitForExistence(timeout: 12))
         scan.tap()

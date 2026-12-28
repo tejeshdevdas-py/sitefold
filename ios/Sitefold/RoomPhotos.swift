@@ -84,7 +84,8 @@ actor RoomPhotos {
                               emit: { Self.collect($0, into: &surfaces) }, preview: true)
         try Task.checkCancellation()
         await update("Finding the floor and walls", 0.96)
-        let evidence = try Self.evidence(surfaces, centers: cameras.map(\.center))
+        let evidence = try Self.evidence(surfaces, centers: cameras.map(\.center),
+                                         forward: cameras.first?.rotation.transpose.columns.2)
         await update("Fitting the room", 1)
         return evidence
     }
@@ -230,7 +231,7 @@ actor RoomPhotos {
         return above * 40 < cloud.count ? level : nil
     }
 
-    static func evidence(_ surfaces: [Surface], centers: [Point]) throws -> RoomEvidence {
+    static func evidence(_ surfaces: [Surface], centers: [Point], forward: Point? = nil) throws -> RoomEvidence {
         try Task.checkCancellation()
         guard centers.count >= 6, surfaces.count >= 300,
               centers.allSatisfy({ simd_length_squared($0).isFinite }),
@@ -258,6 +259,10 @@ actor RoomPhotos {
         let back = simd_cross(right, up)
         var evidence = RoomEvidence()
         evidence.floor = 0
+        if let forward {
+            let heading = FloorPoint(Double(simd_dot(right, forward)), Double(simd_dot(back, forward)))
+            if simd_length(heading) > 0.1 { evidence.firstHeading = simd_normalize(heading) }
+        }
         if let top = ceiling(cloud, up: up, path: path) {
             evidence.ceiling = Double((top - floor.level) * scale)
         }

@@ -61,6 +61,7 @@ jobs:
               .sort(([a],[b]) => b.localeCompare(a, "en", {numeric:true}))
               .flatMap(([,list]) => list.filter(device => device.name.startsWith("iPhone")))
             console.log(phones[0].udid)')
+          xcrun simctl bootstatus "$simulator" -b
           xcodebuild -project ios/Sitefold.xcodeproj -scheme Sitefold \
             -configuration Debug -destination "platform=iOS Simulator,id=$simulator" \
             -derivedDataPath "$RUNNER_TEMP/Simulator" -parallel-testing-enabled NO test

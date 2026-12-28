@@ -123,6 +123,41 @@ private enum PhotoInput: Sendable {
     }
 }
 
+// The interior and exterior pickers share the same bounded, orientation-aware
+// image preparation. Keep the temporary directory alive across the solve.
+actor RoomImages {
+    private let files: PhotoFiles
+    private let processor = PhotoProcessor()
+    private var images: [URL] = []
+
+    init() throws { files = try PhotoFiles() }
+
+    func add(_ data: Data) async throws {
+        guard images.count < 100 else { throw RoomIssue("Use up to 100 room photos.") }
+        let url = try await processor.prepare(data, index: images.count, files: files, fullResolution: false)
+        try Task.checkCancellation()
+        images.append(url)
+    }
+
+    func solve(picks: [PhotosPickerItem], urls: [URL],
+               update: @escaping @Sendable (String,Double) async -> Void) async throws -> RoomPlanFit {
+        let items = picks.map(PhotoInput.photo) + urls.map(PhotoInput.file)
+        guard (6...100).contains(images.count + items.count) else { throw RoomPhotos.Failure.count }
+        for (i,item) in items.enumerated() {
+            try Task.checkCancellation()
+            await update("Opening photo \(i+1) of \(items.count)", 0.06 * Double(i)/Double(items.count))
+            guard let data = try await item.load() else {
+                throw RoomIssue("Save the photos locally before importing.")
+            }
+            try await add(data)
+        }
+        let evidence = try await RoomPhotos().reconstruct(images: images) { stage, progress in
+            await update(stage,0.06+progress*0.91)
+        }
+        return try RoomPlanFit.automatic(evidence)
+    }
+}
+
 @MainActor
 private struct ExteriorInput: View {
     let onFinish: (Result<String?, Error>) -> Void

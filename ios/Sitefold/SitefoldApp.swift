@@ -32,6 +32,7 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         switch message.name {
         case "sitefoldScan": editor.startScan(reply: replyHandler)
+        case "sitefoldCameraRoom": editor.startCameraRoom(reply: replyHandler)
         case "sitefoldPhotos": editor.startPhotos(reply: replyHandler)
         case "sitefoldPhotoRead": editor.readPhotos(message.body, reply: replyHandler)
         case "sitefoldDetail": editor.detailStatus(message.body, reply: replyHandler)
@@ -75,7 +76,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         let bridge = Bridge()
         bridge.editor = self
-        for name in ["sitefoldScan", "sitefoldShare", "sitefoldPrint", "sitefoldPhotos", "sitefoldPhotoRead", "sitefoldDetail"] {
+        for name in ["sitefoldScan", "sitefoldCameraRoom", "sitefoldShare", "sitefoldPrint", "sitefoldPhotos", "sitefoldPhotoRead", "sitefoldDetail"] {
             config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: name)
         }
         let web = WKWebView(frame: .zero, configuration: config)
@@ -157,13 +158,31 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         reply(chunk, nil)
     }
 
+    fileprivate func startCameraRoom(reply: @escaping (Any?, String?) -> Void) {
+        guard scanReply == nil, viewIfLoaded?.window != nil, presentedViewController == nil else {
+            return reply(nil, "Close the current sheet before scanning.")
+        }
+        let id = UUID()
+        request = id
+        scanReply = reply
+        let capture = CameraRoom { [weak self] room in
+            guard let self, self.request == id else { return }
+            do { self.finishScan(try room?.json()) }
+            catch { self.finishScan(nil, error: error.localizedDescription) }
+        }
+        let host = UIHostingController(rootView: capture)
+        host.modalPresentationStyle = .fullScreen
+        scanner = host
+        present(host, animated: true)
+    }
+
     fileprivate func startScan(reply: @escaping (Any?, String?) -> Void) {
         guard scanReply == nil, presentedViewController == nil else {
             reply(nil, "Close the current sheet before scanning.")
             return
         }
         guard RoomCaptureSession.isSupported else {
-            reply(nil, "This device cannot scan with RoomPlan. Use a LiDAR-equipped iPhone or iPad, or import a saved scan.")
+            reply(nil, "This device cannot scan with RoomPlan. Use Scan with camera to measure a room without LiDAR.")
             return
         }
         let id = UUID()

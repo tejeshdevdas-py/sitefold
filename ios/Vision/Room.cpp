@@ -195,7 +195,7 @@ void findWalls(std::vector<Sample> points,std::vector<Strip>& strips) {
         // A ray triangulated somewhere on an extension of a wall should
         // not move its corner. Require a small local cluster along the wall,
         // scaling the threshold with the sampling density of dense stereo.
-        if(inliers.size()>=24) {
+        if(inliers.size()>=32) {
             std::vector<Sample> supported;
             size_t left=0,right=0;
             const size_t needed=std::max(size_t(inliers.size()<52 ? 2 : 3),inliers.size()/70);
@@ -211,7 +211,7 @@ void findWalls(std::vector<Sample> points,std::vector<Strip>& strips) {
         // portions may later join if both agree on the same physical line.
         for(size_t start=0,end;start<inliers.size();start=end) {
             end=start+1;
-            while(end<inliers.size() && at(inliers[end])-at(inliers[end-1])<1.10)end++;
+            while(end<inliers.size() && at(inliers[end])-at(inliers[end-1])<1.25)end++;
             const size_t count=end-start;
             const double a=at(inliers[start]),b=at(inliers[end-1]),span=b-a;
             if(count<9 || span<.44)continue;

@@ -54,8 +54,12 @@ struct Capture {
                 return Point{a.x+(b.x-a.x)*t+noise(.018),a.z+(b.z-a.z)*t+noise(.018)};
             };
             // Partial plane extents never include the actual corners.
-            if(i%2)patch(at(.92),at(.09));
-            else { patch(at(.04),at(.46));patch(at(.95),at(.55)); }
+            auto segment=[&](double u,double v) {
+                Point end=at(v),start=at(u);
+                patch(start,end);
+            };
+            if(i%2)segment(.92,.09);
+            else { segment(.04,.46);segment(.95,.55); }
         }
     }
     void landmarks(const Polygon& polygon,int count,int skip=-1) {
@@ -64,8 +68,8 @@ struct Capture {
             auto a=polygon[i],b=polygon[(i+1)%polygon.size()];
             for(int j=0;j<count;j++) {
                 double t=.5+.46*noise(1);
-                landmark({a.x+(b.x-a.x)*t+noise(.027),a.z+(b.z-a.z)*t+noise(.027)},
-                         1.36+noise(1.13));
+                const double y=1.36+noise(1.13);
+                landmark({a.x+(b.x-a.x)*t+noise(.027),a.z+(b.z-a.z)*t+noise(.027)},y);
             }
         }
         // Floor, ceiling, a desk and stray triangulations.
@@ -73,7 +77,8 @@ struct Capture {
             Point p{2.8+noise(2.4),1.82+noise(1.7)};
             landmark(p,noise(.03));
             landmark(p,2.62+noise(.03));
-            landmark({1+noise(.7),1+noise(.45)},.78+noise(.02));
+            const double top=.78+noise(.02);
+            landmark({1+noise(.7),1+noise(.45)},top);
             if(i%3==0)landmark(p,1.3+noise(1.1));
         }
     }
@@ -81,8 +86,9 @@ struct Capture {
         return sf_room_fit(walls.data(),int(walls.size()/7),cloud.data(),int(cloud.size()/3),
                            path.data(),int(path.size()/2),0,ceiling,output.data(),capacity);
     }
-    double verify(const Polygon& poly,double tolerance) {
+    double verify(const Polygon& poly,double tolerance,bool allowRescan=false) {
         int n=fit();
+        if(!n && allowRescan)return -1;
         if(n!=int(poly.size()))std::fprintf(stderr,"yaw %.3f, %d planes, %d landmarks, expected %d, actual %d\n",
             yaw,int(walls.size()/7),int(cloud.size()/3),int(poly.size()),n);
         check(n==int(poly.size()),"wrong vertex count");
@@ -109,33 +115,24 @@ struct Capture {
 }
 
 int main() {
-#ifdef ROOM_STRESS
+    // Alternate closed and deliberately incomplete scans across four
+    // sampling densities. A rescan is preferable to a false enclosure.
+    int total=0;
     for(int count:{24,42,68,180}) {
-        int accepted=0,incorrect=0,isa=0;
+        int accepted=0;
         for(int i=0;i<60;i++) {
             Capture c;
             c.random.seed(i+84);c.yaw=i*.537;
             const Polygon& p=i%3==0?elbow:i%3==1?room:bay;
-            if(i%2)c.landmarks(p,count);else c.landmarks(p,count,i%int(p.size()));
+            c.landmarks(p,count,i%2?-1:(i/6)%int(p.size()));
             c.pose({1.2,1.3});c.pose({4,1.1});c.pose({1.3,3.3});
-            int n=c.fit();
-            if(i%2==0){if(n)isa++; continue;}
-            if(!n)continue;
-            if(n!=p.size()){incorrect++;continue;}
-            double best=1e6;
-            for(int start=0;start<n;start++) {
-                double maximum=0;
-                for(int j=0;j<n;j++) {
-                    Point q=c.global(p[(j+start)%n]);
-                    maximum=std::max(maximum,std::hypot(c.output[5*j]-q.x,c.output[5*j+1]-q.z));
-                }
-                best=std::min(best,maximum);
-            }
-            if(best<.12)accepted++; else incorrect++;
+            if(i%2==0)check(!c.fit(),"accepted scan with omitted side");
+            else if(c.verify(p,.12,true)>=0)accepted++;
         }
-        std::printf("count=%d accept=%d reject=%d wrong=%d false=%d\n",count,accepted,30-accepted-incorrect,incorrect,isa);
+        check(accepted>=24,"too many false rejections");
+        total+=accepted;
     }
-#endif
+    std::printf("Sparse-to-dense sweep accepted %d/120 complete and 0/120 incomplete rooms\n",total);
     double worst=0;
     for(int i=0;i<24;i++) {
         Capture c;
@@ -174,6 +171,17 @@ int main() {
     shelf.planes(room,0);
     shelf.patch({0,0},{5.4,0},.92,1.07);
     check(!shelf.fit(),"short horizontal strip detected as wall");
+    Capture competing;
+    competing.planes(room,0);
+    competing.patch({.15,-.09},{5.25,-.09});
+    competing.patch({.15,.09},{5.25,.09});
+    competing.pose({2,1.4});
+    check(!competing.fit(),"conflicting wall locations");
+    Capture alcove;
+    const Polygon recess{{0,0},{6,0},{6,4},{4,4},{4,1.4},{2,1.4},{2,4},{0,4}};
+    alcove.planes(recess);
+    alcove.pose({1,3});alcove.pose({3,.8});alcove.pose({5,3});
+    alcove.verify(recess,.08);
 
     worst=0;
     for(int i=0;i<12;i++) {

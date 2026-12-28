@@ -7,6 +7,7 @@ struct RoomEvidence: Sendable {
     var path: [Double] = []
     var floor: Double = 0
     var ceiling: Double?
+    var firstHeading: FloorPoint?
 }
 
 struct RoomIssue: LocalizedError {
@@ -33,6 +34,8 @@ struct RoomPlanFit: Sendable {
     let height: Double?
     let guided: Bool
     var doors = [(FloorPoint, FloorPoint)]()
+    var viewpoint: FloorPoint?
+    var heading: FloorPoint?
 
     var lengths: [Double] {
         corners.indices.map { floorDistance(corners[$0], corners[($0+1) % corners.count]) }
@@ -76,7 +79,9 @@ struct RoomPlanFit: Sendable {
             edges.append(edge)
         }
         let height = evidence.ceiling.map { $0 - evidence.floor }
-        let result = RoomPlanFit(corners: vertices, sides: edges, height: height, guided: false)
+        var result = RoomPlanFit(corners: vertices, sides: edges, height: height, guided: false)
+        result.viewpoint = FloorPoint(evidence.path[0], evidence.path[1])
+        result.heading = evidence.firstHeading
         try result.validate()
         return result
     }
@@ -102,7 +107,7 @@ struct RoomPlanFit: Sendable {
             if abs(turn(a,b,c)) < 0.001 * floorDistance(a,b) * floorDistance(b,c) {
                 throw RoomIssue("Remove the extra mark along a straight wall.")
             }
-            for j in (i+2)..<max(i+2,n) where !(i == 0 && j == n-1) {
+            for j in corners.indices.dropFirst(i+2) where !(i == 0 && j == n-1) {
                 let p = corners[j], q = corners[(j+1)%n]
                 if max(a.x,b.x) < min(p.x,q.x) || max(p.x,q.x) < min(a.x,b.x) ||
                    max(a.y,b.y) < min(p.y,q.y) || max(p.y,q.y) < min(a.y,b.y) { continue }

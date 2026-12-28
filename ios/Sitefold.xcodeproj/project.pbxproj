@@ -4,6 +4,10 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		AF0000000000000000000134 /* CameraRoomReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CameraRoomReview.swift"; sourceTree = "<group>"; };
+		AF0000000000000000000144 = {isa = PBXBuildFile; fileRef = AF0000000000000000000134; };
+		AF0000000000000000000133 /* CameraRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CameraRoom.swift"; sourceTree = "<group>"; };
+		AF0000000000000000000143 = {isa = PBXBuildFile; fileRef = AF0000000000000000000133; };
 		AF0000000000000000000136 /* SitefoldRoom.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "SitefoldRoom.h"; sourceTree = "<group>"; };
 		AF0000000000000000000135 /* Room.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "Room.cpp"; sourceTree = "<group>"; };
 		AF0000000000000000000145 = {isa = PBXBuildFile; fileRef = AF0000000000000000000135; };
@@ -110,6 +114,8 @@
 				AF0000000000000000000004 /* RoomPlanAdapter.swift */,
 				AF00000000000000000000B0 /* PhotoCapture.swift */,
 				AF00000000000000000000B3 /* LiveCamera.swift */,
+				AF0000000000000000000134 /* CameraRoomReview.swift */,
+				AF0000000000000000000133 /* CameraRoom.swift */,
 				AF0000000000000000000132 /* RoomPhotos.swift */,
 				AF0000000000000000000131 /* RoomTracking.swift */,
 				AF0000000000000000000130 /* RoomPlanFit.swift */,
@@ -153,6 +159,8 @@
 				AF0000000000000000000014 /* RoomPlanAdapter.swift */,
 				AF00000000000000000000C0 /* PhotoCapture.swift */,
 				AF00000000000000000000C3 /* LiveCamera.swift */,
+				AF0000000000000000000144 /* CameraRoomReview.swift */,
+				AF0000000000000000000143 /* CameraRoom.swift */,
 				AF0000000000000000000142 /* RoomPhotos.swift */,
 				AF0000000000000000000141 /* RoomTracking.swift */,
 				AF0000000000000000000140 /* RoomPlanFit.swift */,

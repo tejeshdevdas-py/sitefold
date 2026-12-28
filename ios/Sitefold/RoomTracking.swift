@@ -26,6 +26,8 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     @Published private(set) var marks = [Mark]()
     @Published private(set) var hint = "Move slowly to start tracking."
     @Published private(set) var position: FloorPoint?
+    @Published private(set) var heading: FloorPoint?
+    @Published private(set) var outline: RoomPlanFit?
     @Published private(set) var floorHeight: Double?
     @Published private(set) var canMark = false
     @Published private(set) var walls = [Double]()
@@ -44,6 +46,9 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     private var landmarks = [UInt64:Feature]()
     private var started = false
     private var lastTime: TimeInterval = -1
+    private var lastFit: TimeInterval = -1
+    private var fitTask: Task<Void,Never>?
+    private var firstHeading: FloorPoint?
     private var lostSince: TimeInterval?
     private var monitor: Task<Void,Never>?
     private weak var preview: ARSCNView?
@@ -80,6 +85,8 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     func stop() {
         monitor?.cancel()
         monitor = nil
+        fitTask?.cancel()
+        fitTask = nil
         preview?.delegate = nil
         preview?.session.pause()
         preview = nil
@@ -122,6 +129,9 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         let t = frame.camera.transform.columns.3
         let here = FloorPoint(Double(t.x),Double(t.z))
         position = here
+        let axis = frame.camera.transform.columns.2
+        let direction = FloorPoint(-Double(axis.x),-Double(axis.z))
+        heading = simd_length(direction) > 0.1 ? simd_normalize(direction) : nil
         let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         guard let floorHeight else {
             hint = "Aim at a clear patch of floor. Move sideways until the circle turns green."
@@ -146,8 +156,9 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         if let prior = path.last, floorDistance(prior,here) > 0.9 {
             return fail("The camera position jumped. Restart in better light.")
         }
-        if path.isEmpty || floorDistance(path.last!,here) > 0.075 {
+        if path.last.map({ floorDistance($0,here) > 0.075 }) ?? true {
             if path.count >= 1800 { return fail("This capture is too long. Scan a single room at a time.") }
+            if path.isEmpty { firstHeading = heading }
             path.append(here)
             if let first = path.first, floorDistance(first,here) > 0.45 { travelled = true }
         }
@@ -211,10 +222,21 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             }
         }
         canMark = target != nil
+        if corners.isEmpty, travelled, fitTask == nil, frame.timestamp-lastFit > 2,
+           let evidence = try? snapshot() {
+            lastFit = frame.timestamp
+            fitTask = Task { [weak self] in
+                let fit = await RoomPreviewSolver().fit(evidence)
+                guard let self, !Task.isCancelled else { return }
+                self.outline = fit
+                self.fitTask = nil
+            }
+        }
         switch tool {
         case .automatic:
-            hint = travelled ? "Walk around the room. Include each wall and both sides of every corner."
-                             : "Move at least half a metre. Keep the floor and wall in view."
+            if !corners.isEmpty { hint = "Guided corners are active. Undo the corner marks to return to automatic fitting." }
+            else if outline != nil { hint = "Check that the outline covers the whole room. Scan the ceiling or build the plan." }
+            else { hint = "Walk around the room. Include each wall and both sides of every corner." }
         case .corner:
             hint = canMark ? "Mark each floor corner in order, just once." : "Aim down at the floor where two walls meet."
         case .door:
@@ -278,8 +300,13 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             }
         }
         return RoomEvidence(walls: rows.prefix(512).flatMap(\.row), samples: samples,
-                            path: path.flatMap { [$0.x,$0.y] }, floor: floorHeight, ceiling: ceiling)
+                            path: path.flatMap { [$0.x,$0.y] }, floor: floorHeight, ceiling: ceiling,
+                            firstHeading: firstHeading)
     }
+}
+
+private actor RoomPreviewSolver {
+    func fit(_ evidence: RoomEvidence) -> RoomPlanFit? { try? RoomPlanFit.automatic(evidence) }
 }
 
 struct RoomViewfinder: UIViewRepresentable {
