@@ -30,6 +30,10 @@ struct Feature {
     float x,y,scale,angle;
     std::array<uint8_t,128> descriptor;
 };
+struct Pixel {
+    float x,y;
+    Pixel(const Feature& feature):x(feature.x),y(feature.y){}
+};
 using Features = std::vector<Feature>;
 struct Match { int a,b; double score; };
 struct Pair {

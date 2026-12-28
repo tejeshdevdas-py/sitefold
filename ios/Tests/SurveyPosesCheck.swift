@@ -16,6 +16,8 @@ struct SurveyPosesCheck {
         precondition(abs(focal - 960) < 0.001)
         precondition(SurveyPoses.focal(width: 1440, height: 960, equivalent: 0) == 0)
         var camera = sample(0, .zero)
+        precondition(SurveyPoses.sameView(camera, sample(1, SIMD3(0.001, 0, 0))))
+        precondition(!SurveyPoses.sameView(camera, sample(2, SIMD3(0.3, 0, 0))))
         let format = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
         let ctx = CGContext(data: nil, width: 120, height: 520, bitsPerComponent: 8,
                             bytesPerRow: 480, space: CGColorSpace(name: CGColorSpace.sRGB)!,

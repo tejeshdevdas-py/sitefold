@@ -276,3 +276,17 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 229. Matched ground and roof trimming, exposed-wall clearance and review adjustments between preview and full-size exports.
 230. Tested a 48 MP depth map and a 40-view textured building export through the same editor alignment and native export code.
 231. Interpolated small gaps between consistent depth measurements and checked that a wider occlusion remains open.
+
+## Version 0.11.0
+
+232. Replaced the exterior camera solver with an independent C++17 library shared by the iOS app and iPad playground.
+233. Added a rear-camera viewfinder with manual exposures and orientation correction on iOS and iPadOS 17.
+234. Added Compact reconstruction and selected it by default below 6 GB of memory.
+235. Detected and matched image features across rotations, scale changes and nonadjacent photos.
+236. Estimated focal length and relative motion from image pairs while checking for planar scenes and rotation without translation.
+237. Tracked landmarks across photos and recovered new camera positions by resection.
+238. Refined lens parameters, camera poses and 3D points together and retried ambiguous initial pairs.
+239. Corrected radial distortion at the chosen resolution and passed calibrated depth ranges into stereo.
+240. Reported camera reprojection error separately from the wall alignment gap.
+241. Tested shuffled cameras with two lenses, missing observations, false matches and cancellation.
+242. Added a reconstruction from the 40 synthetic Rowan photos with reference camera poses withheld until scoring.

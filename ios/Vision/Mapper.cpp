@@ -92,8 +92,8 @@ void connectTracks(Scene& s,const std::vector<Link>& links){
         for(auto obs:s.tracks[k].obs)s.views[obs.view].tracks.push_back(k);
 }
 
-const Feature& feature(const Scene& scene,Observation o){
-    return scene.views[o.view].features[o.feature];
+const Pixel& feature(const Scene& scene,Observation o){
+    return scene.views[o.view].pixels[o.feature];
 }
 int testPoint(const Scene& scene,Track& track,double maxError){
     int count=0;
@@ -240,7 +240,7 @@ double fitScore(const Scene& scene){
     for(auto& track:scene.tracks)if(track.located){
         for(auto o:track.obs)if(o.used){
             const auto& v=scene.views[o.view];
-            errors[o.view]+=error2(v.camera,track.point,v.features[o.feature]);
+            errors[o.view]+=error2(v.camera,track.point,v.pixels[o.feature]);
             counts[o.view]++;
         }
     }
@@ -297,6 +297,15 @@ bool mapScene(Scene& s,const Control& control){
         return l.geometry.quality/(1+20*change);
     };
     std::stable_sort(links.begin(),links.end(),[&](auto& a,auto& b){return rank(a)>rank(b);});
+    const auto other=nominalSeed(s,links);
+    // Triangulation and bundle adjustment use only the two coordinates.
+    // Release descriptors and pair matches before allocating solver buffers.
+    for(auto& view:s.views){
+        view.pixels.assign(view.features.begin(),view.features.end());
+        Features{}.swap(view.features);
+    }
+    if(links.size()>3)links.resize(3);
+    for(auto& link:links)std::vector<Match>{}.swap(link.geometry.inliers);
     double best=0;
     int bestCount=0,bestAnchor=-1;
     std::vector<Camera> bestCameras;
@@ -318,10 +327,7 @@ bool mapScene(Scene& s,const Control& control){
         const auto& seed=links[i];
         if(!(seed.geometry.quality>0))break;
         if(attempt(seed))return true;
-        if(i==0){
-            const auto other=nominalSeed(s,links);
-            if(other.geometry.quality>0 && attempt(other))return true;
-        }
+        if(i==0 && other.geometry.quality>0 && attempt(other))return true;
     }
     if(bestCount<6)return false;
     s.count=bestCount;s.anchor=bestAnchor;s.tracks=std::move(bestTracks);

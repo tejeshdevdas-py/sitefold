@@ -29,7 +29,7 @@ double loss(const Scene& scene,const Track& track,Vec3 p){
     for(auto observation:track.obs){
         const auto& view=scene.views[observation.view];
         if(!observation.used)continue;
-        double e=error2(view.camera,p,view.features[observation.feature]);
+        double e=error2(view.camera,p,view.pixels[observation.feature]);
         total+=e<=4?e:4*(std::sqrt(e)-1);
     }
     return total;
@@ -95,6 +95,16 @@ void adjust(Scene& scene,const std::vector<int>& local,int iterations,const Cont
     if(!n||ids.empty())return;
     std::sort(ids.begin(),ids.end());
     ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
+    // The active variables and observation mask stay fixed for this solve.
+    // Reserve once. A growing vector can otherwise hold two large copies.
+    size_t termCount=0;
+    for(int id:ids)for(auto obs:scene.tracks[id].obs)if(obs.used){
+        if(pose[obs.view]>=0)termCount+=6;
+        if(lens[obs.view]>=0)termCount+=2;
+    }
+    std::vector<Term> terms;
+    std::vector<Block> blocks;
+    blocks.reserve(ids.size());terms.reserve(termCount);
     double lambda=0.0003;
     auto prior=[&](){
         double sum=0;
@@ -109,9 +119,7 @@ void adjust(Scene& scene,const std::vector<int>& local,int iterations,const Cont
         control.check();
         double before=prior();
         std::vector<double> h(n*n),b(n);
-        std::vector<Term> terms;
-        std::vector<Block> blocks;
-        blocks.reserve(ids.size());terms.reserve(ids.size()*15);
+        blocks.clear();terms.clear();
         for(int id:ids){
             auto& track=scene.tracks[id];
             Vec3 rhs{};
@@ -121,7 +129,7 @@ void adjust(Scene& scene,const std::vector<int>& local,int iterations,const Cont
                 auto& view=scene.views[obs.view];
                 auto& c=view.camera;
                 if(!obs.used)continue;
-                const Feature& ft=view.features[obs.feature];
+                const Pixel& ft=view.pixels[obs.feature];
                 auto q=c.R*track.point+c.t;
                 if(q.z<=1e-8)continue;
                 auto p=project(c,track.point);

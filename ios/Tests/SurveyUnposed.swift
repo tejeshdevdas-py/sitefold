@@ -17,6 +17,11 @@ struct SurveyUnposed {
             _ = try await solver.solve(images: Array(repeating: photos[0], count: 6)) { _ in }
             preconditionFailure("Accepted six copies of one viewpoint")
         } catch PoseError.disconnected {}
+        do {
+            let repeated = [0, 1, 19, 0, 1, 19].map { photos[$0] }
+            _ = try await solver.solve(images: repeated) { _ in }
+            preconditionFailure("Accepted three repeated viewpoints")
+        } catch PoseError.disconnected {}
         let solved = try await solver.solve(images: photos) { _ in }
         let cameras = solved.cameras
         print("Recovered \(cameras.count) unposed views, RMS \(solved.reprojection) px")

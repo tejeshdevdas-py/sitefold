@@ -30,8 +30,8 @@ import {
 } from './onDevice.js'
 import './photogrammetry.css'
 
-const release = 'https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/'
-const guide = 'https://github.com/tejeshdevdas-py/sitefold/blob/v0.10.0/photogrammetry/README.md'
+const release = 'https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/'
+const guide = 'https://github.com/tejeshdevdas-py/sitefold/blob/v0.11.0/photogrammetry/README.md'
 
 function Preview({ floors, mesh, matrix }) {
   const canvas = useRef(),

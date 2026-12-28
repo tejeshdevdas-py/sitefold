@@ -33,6 +33,8 @@ jobs:
           clang++ -O2 -std=c++17 -Iios/Vision ios/Tests/PairCheck.cpp "$RUNNER_TEMP/vision/Pair.cpp.o" -o "$RUNNER_TEMP/pair"
           "$RUNNER_TEMP/features"
           "$RUNNER_TEMP/pair"
+          clang++ -O2 -std=c++17 -Iios/Vision ios/Tests/CalibrationCheck.cpp "$RUNNER_TEMP/vision/"*.o -o "$RUNNER_TEMP/calibration"
+          "$RUNNER_TEMP/calibration"
       - name: Type-check the device solver against the iPhone SDK
         run: |
           xcodebuild -version

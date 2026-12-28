@@ -8,7 +8,7 @@ This optional desktop engine reconstructs an exterior from overlapping, unposed 
 
 ## Start on a computer
 
-1. Download [Sitefold-Desktop.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/Sitefold-Desktop.zip) and extract it to a writable folder. Use a 64-bit Python installation. The tested configuration uses Python 3.14 on Windows x64. Availability on other platforms depends on binary packages for PyCOLMAP, OpenCV, pillow-heif and the other [dependencies](requirements.txt).
+1. Download [Sitefold-Desktop.zip](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Sitefold-Desktop.zip) and extract it to a writable folder. Use a 64-bit Python installation. The tested configuration uses Python 3.14 on Windows x64. Availability on other platforms depends on binary packages for PyCOLMAP, OpenCV, pillow-heif and the other [dependencies](requirements.txt).
 2. In the extracted Sitefold folder, run `python start_sitefold.py`. Use `python3` if that is the Python command on your system. For a source checkout, first run `npm ci` and `npm run build` from the repository root.
 3. The first run downloads dependencies into a local `.venv`. The app then opens at [127.0.0.1](http://127.0.0.1:8765/). Keep the terminal open. Run the same command to return to the editor. To use another port, add `--port 8766`. Each port has its own browser storage.
 4. Save **Export → Project backup** from the editor with your aligned LiDAR floors. Transfer the .sitefold file to the computer and choose **Project menu → Import backup** in the desktop editor. Check floor heights, wall directions and stair alignment. Desktop, web and iOS projects do not sync automatically.
@@ -48,7 +48,7 @@ Choose one output per run. A .sitefold file contains the measured project with t
 
 ## Reproduce the synthetic test
 
-The [capture set](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/Rowan-Capture.zip) contains a clean interior and 40 procedurally rendered photographs from two orbits. The generator and checker use known surfaces. Camera poses, dimensions of roof details and reference triangles are withheld from the reconstruction.
+The [capture set](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Rowan-Capture.zip) contains a clean interior and 40 procedurally rendered photographs from two orbits. The generator and checker use known surfaces. Camera poses, dimensions of roof details and reference triangles are withheld from the reconstruction.
 
 From a built source checkout with Python dependencies installed, run the following in a new test directory under the repository. The browser test requires Chrome.
 

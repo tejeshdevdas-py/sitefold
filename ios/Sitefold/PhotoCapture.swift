@@ -328,7 +328,10 @@ private struct ExteriorInput: View {
                 let workspace = try files ?? PhotoFiles()
                 let result = try await processor.build(files: workspace, items: items, shots: shots,
                                                        fullResolution: fullResolution) { step in
-                    if !finished { progress = step }
+                    // A second seed may register the same views again.
+                    // Ignore delayed callbacks from an earlier phase too.
+                    guard !finished, (step.fraction ?? 0) >= (progress?.fraction ?? 0) else { return }
+                    progress = step
                 }
                 try Task.checkCancellation()
                 close(.success(result))

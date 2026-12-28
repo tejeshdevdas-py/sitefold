@@ -1,17 +1,17 @@
 # Sitefold
 
-Scan connected rooms, align floors by their staircases and reconstruct the outside of a building from photos. Sitefold runs locally in a browser and as an iOS app with RoomPlan and RealityKit. You can export a furnished 3D model, trace drawings, compare renovations and price changes from measured quantities without a Sitefold account or API keys.
+Scan connected rooms, align floors by their staircases and reconstruct the outside of a building from photos. Sitefold runs locally in a browser and as an iOS app with RoomPlan and an independent camera solver. You can export a furnished 3D model, trace drawings, compare renovations and price changes from measured quantities without a Sitefold account or API keys.
 
 **[Open Sitefold](https://tejeshdevdas-py.github.io/sitefold/)** · [Download the standalone app](https://github.com/tejeshdevdas-py/sitefold/releases/latest/download/Sitefold.html) · [Source releases](https://github.com/tejeshdevdas-py/sitefold/releases) · [Improvement log](docs/iterations.md) · [MIT license](LICENSE)
 
 ## Reconstruct on iPhone and iPad
 
-The [native app](ios/README.md) processes overlapping photos, fits the textured mesh to the measured floors and exports the combined model on the device. It runs without a desktop, Python or a reconstruction service. Use [the app playground for iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/Sitefold-iPad.zip) or [the Xcode project for iPhone and iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/Sitefold-iOS.zip). The iPhone build needs signing before installation.
+The [native app](ios/README.md) processes overlapping photos, fits the textured mesh to the measured floors and exports the combined model on the device. It runs without a desktop, Python or a reconstruction service. Use [the app playground for iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Sitefold-iPad.zip) or [the Xcode project for iPhone and iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Sitefold-iOS.zip). The iPhone build needs signing before installation.
 
 1. Use **LiDAR capture** to scan the interior or open a measured project. Align multi-storey plans by their stairs first.
-2. Select **Project menu → Photogrammetry → Reconstruct on device**. On supported iPhones and iPads running version 26 or later, choose **Original resolution** for large buildings and complex roofs. The [capture guide](ios/OriginalResolution.md) explains what the device processes and saves. **Quick** uses RealityKit’s reduced mesh on supported devices running version 17 or later.
+2. Select **Project menu → Photogrammetry → Reconstruct on device** on an iPhone or iPad with iOS or iPadOS 17 or later and Metal. **Compact** reduces memory use on older devices. **Original resolution** keeps fine roof and balcony details. Both use [Sitefold’s camera calibration and reconstruction](ios/OriginalResolution.md). You can take photos or import existing images. LiDAR is only needed for live interior scans.
 3. Clear matches open directly in the building view. Use **Undo** to revert. For uncertain fits, check the entrance and corners against the turquoise wall overlay, then confirm **Merge with interior**.
-4. Open **Export GLB** on the capture device and keep **Use full detail** selected. The regular editor and project backups use a compact preview. Choose **Embed exterior photos** only if you intend to share full image textures.
+4. Open **Export GLB** on the capture device and keep **Use detailed mesh** selected. The regular editor and project backups use a compact preview. Choose **Embed exterior photos** only if you intend to share full image textures.
 
 ![Measured interior aligned with the synthetic Rowan House exterior](docs/device-alignment.png)
 
@@ -23,13 +23,13 @@ See the [capture guide](ios/README.md#add-a-photographic-exterior) for hardware 
 
 ![Rowan House recovered from forty unposed photos, with a cross gable, dormer and balcony](docs/photogrammetry.png)
 
-The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
+The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
 
 Extract the desktop package, run `python start_sitefold.py` and import your LiDAR project backup. Choose **Photogrammetry → Choose photo set → Reconstruct and align**. Review the measured wall overlay, then **Merge with interior**. For unattended processing, the [batch command](photogrammetry/README.md#automatic-batch-merge) writes a merged project directly.
 
 Use overlapping views from multiple heights with visible roof details. The engine requires enough common wall geometry for registration. It can leave holes or noise where the images lack detail. See the [capture and setup guide](photogrammetry/README.md) for limitations, privacy and the synthetic verification procedure.
 
-Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/Rowan-Capture.zip)
+Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Rowan-Capture.zip)
 
 ![Alder House with a fitted tile roof and brick elevations on a two-storey plan](docs/exterior.png)
 

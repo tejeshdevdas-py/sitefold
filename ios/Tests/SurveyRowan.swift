@@ -5,7 +5,7 @@ import Metal
 import simd
 
 /// Known projection matrices from the public synthetic Rowan capture
-/// isolate dense stereo from iOS-only pose recovery. No surface or depth
+/// isolate dense stereo from camera pose recovery. No surface or depth
 /// data is supplied to reconstruction or the alignment worker.
 @main
 struct SurveyRowan {

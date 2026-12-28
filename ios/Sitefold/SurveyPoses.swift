@@ -65,6 +65,14 @@ actor SurveyPoses {
         return hypot(Double(width), Double(height)) * equivalent / hypot(36.0, 24.0)
     }
 
+    // Near-identical reimports cannot supply independent stereo evidence.
+    // Compare baselines relative to scene depth since the scale is unknown.
+    static func sameView(_ a: SurveyCamera, _ b: SurveyCamera) -> Bool {
+        let depth = sqrt(min(a.near * a.far, b.near * b.far))
+        return simd_distance(a.center, b.center) < 0.003 * depth
+            && simd_dot(a.rotation.transpose.columns.2, b.rotation.transpose.columns.2) > 0.99
+    }
+
     private static func add(_ url: URL, to job: UnsafeMutableRawPointer,
                             groups: inout [LensKey: Int32]) throws -> CalibrationInput {
         guard url.isFileURL,
@@ -136,9 +144,11 @@ actor SurveyPoses {
             let w = input.size.x, h = input.size.y
             let fx = Float(row[12]) * Float(w) / Float(input.proxy.x)
             let fy = Float(row[12]) * Float(h) / Float(input.proxy.y)
-            cameras.append(SurveyCamera(url: input.url, width: w, height: h, fx: fx, fy: fy,
+            let camera = SurveyCamera(url: input.url, width: w, height: h, fx: fx, fy: fy,
                 cx: Float(w-1)/2, cy: Float(h-1)/2, center: xyz(9), rotation: rotation,
-                near: Float(row[14]), far: Float(row[15]), radial: Float(row[13])))
+                near: Float(row[14]), far: Float(row[15]), radial: Float(row[13]))
+            if cameras.contains(where: { Self.sameView($0, camera) }) { continue }
+            cameras.append(camera)
             sum += row[16] * row[16] * row[17]
             measurements += row[17]
         }

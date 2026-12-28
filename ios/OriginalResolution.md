@@ -1,26 +1,28 @@
-# Original-resolution reconstruction
+# On-device calibration and reconstruction
 
-**Photogrammetry → Reconstruct on device → Original resolution** uses the original image grid for stereo and stores detailed geometry separately from the interactive preview. It runs locally on compatible iPhones and iPads with iOS or iPadOS 26, RealityKit photogrammetry support and Metal. The app checks support at runtime. Build from source using a toolchain with the iOS 26 SDK. See the [installation guide](README.md#install-from-source).
+**Photogrammetry → Reconstruct on device** calibrates cameras from overlapping photographs, then fits the reconstructed building exterior to your floor plans. This works locally on iOS and iPadOS 17 or later with Metal. The app uses [AVFoundation](https://developer.apple.com/documentation/avfoundation/avcapturephotooutput) for taking photos. Sitefold solves the cameras and depth maps itself. The photo workflow has no dependency on Apple Object Capture, LiDAR, a network connection, Python or an external calibration service. See the [installation guide](README.md#install-from-source).
 
-This mode is experimental. The camera, memory use, sustained GPU performance and real-building accuracy need physical-device testing. Sitefold cannot recover a hidden or untextured roof by increasing the output resolution.
+Choose **Compact** on older devices to keep the longest side of each image at or below 1,600 pixels. **Original resolution** matches the original pixel grid and keeps full-size textures. Both modes use the same camera solver. Sitefold starts in Compact below 6 GB of physical memory. You can change modes before each capture.
+
+The camera, memory use, sustained GPU performance and real-building accuracy need physical-device testing. Hidden and untextured roof surfaces may remain incomplete.
 
 ## Capture a building
 
 1. Open a measured project, merge adjacent rooms and align storeys by their stairs. Verify the heights and exterior wall positions.
 2. Walk a connected route around the building, moving between exposures. Aim for 70–80% overlap. Connect the sides at corners. Include a lower band with the ground, windows and doors, then higher angles showing the roof. Supply clear views of ridges, valleys, dormer cheeks and the sides and undersides of balconies. Each visible patch needs multiple distinct viewpoints.
-3. Choose **Original resolution** and select 6–400 photographs from **Photos** or **Files** in capture order. Use contiguous filenames when importing a sequence. Substantial overlap is essential between successive groups in a long set. For indoor or nearby structures, live area capture on supported devices has a separate, smaller shot limit.
+3. Select 6–400 photographs from **Photos** or **Files** in capture order. The file picker sorts names numerically. Alternatively choose **Take photos** and use **Take photo** for each frame. Tap **Finish and build** when done. Keep the camera upright, use the same lens and avoid changing zoom. Take views from two heights. Live originals are temporary and do not appear in your photo library.
 4. Keep Sitefold open while it calibrates, prepares full-size images, matches stereo views and fuses surfaces. Use locally stored originals for offline capture. Connecting power is advisable. Cancellation discards the in-progress job and leaves the previous project intact.
-5. Check the fitted entrance, orientation, ground line and roof levels. A unique high-confidence match opens in the 3D view automatically. Uncertain fits require confirmation. **Undo** restores the previous model. When the fit fails, check room placement and heights and use **Retry alignment** within ten minutes.
-6. On the capture device, select **Export GLB → Use full detail**. Keep the top of the mesh enabled to include the roof. Confirm **Embed exterior photos** only if you intend to share full image textures. Use **Export full detail** and save a copy to Files.
+5. Check the fitted entrance, orientation, ground line and roof levels. A unique high-confidence match opens in the 3D view automatically. Uncertain fits require confirmation. **Undo** restores the previous model. When the fit fails, check room placement and heights and use **Retry alignment** within ten minutes. Saved detailed models can also be fitted later.
+6. On the capture device, select **Export GLB → Use detailed mesh**. Keep the top of the mesh enabled to include the roof. Confirm **Embed exterior photos** only if you intend to share full image textures. Use **Export detailed model** and save a copy to Files.
 
 ## What is saved
 
 | Item | Location and use |
 | --- | --- |
-| Detailed model | App storage on the capture device. Contains indexed surface patches with calibrated UV coordinates and full-size JPEG colour textures. |
+| Detailed model | App storage on the capture device. Contains indexed surface patches with calibrated UV coordinates and JPEG colour textures at the chosen working resolution. |
 | Editor preview | A smaller mesh and a 3072-pixel texture atlas derived from the same depth maps. The portable project and `.sfmesh` exports include this representation. |
 | Detailed 3D export | A GLB with the measured interior and the detailed exterior. If its total length exceeds the GLB 32-bit file limit, the output is a folder containing `Building.gltf` and external binary parts. Save and transfer that folder as a unit. |
-| Working data | Temporary calibration images, original copies, luma and depth files are removed after the job. The app checks abandoned capture directories at next launch. |
+| Working data | Temporary original copies, luma and depth files are removed after the job. The app checks abandoned capture directories at next launch. |
 
 A backup is enough to edit the plan elsewhere. For full detail on another device, export the combined 3D model before deleting anything. If a detailed model is missing, the export panel explicitly offers only the preview. The full-detail option defaults on when that model is available. The texture option defaults off. **A textured detailed export can reveal the entire source view**, including surroundings outside visible triangles. The JPEG writer omits original filenames and EXIF metadata. Preview textures also contain sensitive imagery.
 
@@ -28,22 +30,32 @@ The detailed archive remains on device after a fit is rejected, a project is cha
 
 ## Storage and scale
 
-Each selected image can contain up to 64 million pixels with a maximum side of 16,384 pixels. Files imported through the file picker can be up to 64 MiB apiece. The solver rejects an original that it cannot decode at its calibrated size. It never falls back to **Quick** without your selection.
+Each selected image can contain up to 64 million pixels with a maximum side of 16,384 pixels. Files imported through the file picker can be up to 512 MiB apiece. The solver rejects an original that it cannot decode at its calibrated size. An Original resolution job will not silently downgrade to Compact.
 
 After calibration the app checks for approximately seven bytes per active source pixel plus 256 MiB of free space. A set of forty 12 MP images needs about 3.63 GB available at this step. This is a minimum working estimate. Original copies already occupy space by then. Detailed geometry, JPEGs and temporary export files can require more. Larger surfaces, photo counts and noisy depth estimates increase processing time and storage. The active set can still exceed available memory. Use smaller overlapping captures if resources are limited.
 
 ## How reconstruction works
 
-- **Calibration.** RealityKit receives upright calibration copies up to the device limit or 4096 pixels per side. Sitefold requests [camera poses](https://developer.apple.com/documentation/realitykit/photogrammetrysession/request/poses) and a [sparse point cloud](https://developer.apple.com/documentation/realitykit/photogrammetrysession/request/pointcloud). Each solved pose maps to its original image URL. The app scales the [intrinsics](https://developer.apple.com/documentation/realitykit/photogrammetrysession/pose/intrinsics) to the original pixel grid and rectifies lens distortion when calibration is available. It rejects missing calibration. Shared cameras register overlapping batches with a rotation, translation and uniform scale. Inconsistent batches stop processing.
+### Recovering camera motion
+
+1. Sitefold applies the orientation tag and decodes one grayscale image at a time, at up to 1,600 pixels on its longest side. It finds distinctive points at several scales and computes rotation-normalized gradient descriptors. A small subset of descriptors ranks candidate neighbours, including nonadjacent images. Full matching checks for mutual agreement and ambiguity.
+2. The [pair solver](Vision/Pair.cpp) rejects inconsistent correspondences with robust epipolar and planar fits. A pair with depth variation and parallax initializes the reconstruction. A 35 mm equivalent focal length in EXIF supplies a starting value when available. Photos without this tag can still calibrate from the image geometry.
+3. [Incremental mapping](Vision/Mapper.cpp) tracks shared features, triangulates 3D points and estimates each additional camera from the 3D points it can see. It tries other starting pairs if the fit is weak. [Bundle adjustment](Vision/Bundle.cpp) refines the camera positions, rotations, feature points and shared lens parameters together. The model assumes a centred principal point and square pixels, with a focal length and one radial distortion coefficient per lens group. It does not estimate rolling shutter or a full laboratory lens model.
+4. The solver rejects unstable estimates, filters individual bad views and requires a connected reconstruction with at least six cameras and half the input photos. It estimates vertical direction from upright image orientations. The wall fitter refines that direction and recovers scale from measured plans. A single flat wall, repeated windows, shots taken from one spot, extreme fisheye distortion or frequent changes of zoom may be impossible to calibrate reliably.
+
+Photos with matching aspect ratios and focal length metadata share a lens group. Untagged photos with the same aspect ratio are treated as a single lens. Keep the same zoom throughout a capture. Near-identical viewpoints count only once toward the minimum of six views.
+
+**Camera fit** is the root mean square distance in pixels between observed image features and their reconstructed projections, measured on the calibration images. Lower values indicate closer agreement. This statistic is separate from the median wall gap in centimetres. Neither is a guarantee of absolute dimensions.
+
+### Building the surface
+
 - **Depth.** Sitefold selects up to three neighbouring cameras by projected overlap and parallax. Metal searches inverse depth across scales with overlapping 512-pixel tiles. It rechecks local contrast and cross-view correlation at the original resolution and refines the best hypotheses between depth samples. The solver rejects textureless or poorly supported pixels. A CPU implementation supports deterministic development tests.
 - **Fusion.** Cross-view reprojection tests reject inconsistent depths, weight compatible measurements and select source views. Short gaps of up to eight missing pixels between similar depths can be interpolated. Adaptive subdivision keeps detail near edges while larger triangles span smooth regions. Each patch has a source image and UV coordinates. Partial visibility, glass, repeated patterns, dense foliage and weak lighting can leave holes or noise. A watertight solid or survey-grade dimensions are not guaranteed.
 - **Alignment.** The worker fits a preview to the measured plans. Both exports use the same world transformation, ground and roof cuts, exterior wall clearance and review adjustments. The exporter streams detailed geometry from disk. Only the measured interior must fit the 32 MB editor transfer limit.
 
-**Quick** remains available on supported devices from OS 17. It requests Apple's [reduced-detail mesh](https://developer.apple.com/documentation/realitykit/photogrammetrysession/request/detail). Original resolution does not request that mesh.
-
 ## Verification
 
-The [native checks](../.github/workflows/detail.yml) cover projection math, distortion correction, overlapping camera groups, stereo at tile boundaries, depth fusion, texture handling and the GLB and glTF writers. The Rowan regression processes six original 1152 × 900 photos from the public synthetic [Rowan capture](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Rowan-Capture.zip) on the CPU and the full 40-photo orbit on Metal when available. It uses known camera matrices to test stereo independently of RealityKit camera estimation. The full run sends the resulting preview through the editor’s alignment code and uses the fitted transform and measured interior to export a textured GLB. A simulator cannot establish camera or GPU accuracy on physical hardware.
+The [native checks](../.github/workflows/detail.yml) test feature matching, resistance to outliers, degenerate captures, lens correction, stereo at tile boundaries, depth fusion, texture handling and the GLB and glTF writers. They run the [Rowan capture](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.11.0/Rowan-Capture.zip) both with known cameras and with only the 40 synthetic photographs. For the unposed run the reference camera file is read after the solve to measure focal, position and rotation errors. The test passes the recovered cameras into the depth engine and uses the editor’s fitted orientation to export a textured two-storey GLB.
 
 On a Metal host the checks also run three synthetic 8064 × 6048 images through stereo. This checks one complete 48 MP depth map with two known surface depths. It does not measure the memory or battery required to reconstruct a whole building.
 

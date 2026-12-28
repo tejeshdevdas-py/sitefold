@@ -132,7 +132,8 @@ enum SurveyReconstruction {
         let archive = try SurveyArchive(work: work)
         for (k, i) in ids.enumerated() {
             try Task.checkCancellation()
-            await update("Preparing original \(k+1) of \(ids.count)", 0.2 + 0.10 * Double(k) / Double(ids.count))
+            let label = compact ? "Preparing compact image" : "Preparing original"
+            await update("\(label) \(k+1) of \(ids.count)", 0.2 + 0.10 * Double(k) / Double(ids.count))
             try autoreleasepool {
                 try prepare(cameras[i], luma: lumaURL(i), texture: archive.image(i))
             }
@@ -140,7 +141,8 @@ enum SurveyReconstruction {
         let matcher = try StereoDepth(forceCPU: forceCPU)
         for (k, i) in ids.enumerated() {
             try Task.checkCancellation()
-            await update("Matching full-resolution view \(k+1) of \(ids.count)", 0.3 + 0.55 * Double(k) / Double(ids.count))
+            let label = compact ? "Matching compact view" : "Matching full-resolution view"
+            await update("\(label) \(k+1) of \(ids.count)", 0.3 + 0.55 * Double(k) / Double(ids.count))
             try autoreleasepool {
                 let inputs = try peers[i].map { (cameras[$0], try luma($0)) }
                 let depths = try matcher.estimate(reference: cameras[i], image: luma(i), neighbors: inputs)

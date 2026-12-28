@@ -16,6 +16,7 @@ struct View {
     Features features;
     double initialFocal;
     std::vector<int> tracks;
+    std::vector<Pixel> pixels;
 };
 struct Control {
     std::function<bool()> cancelled;
@@ -39,7 +40,7 @@ inline Vec3 project(const Camera& c,Vec3 p){
     double f=c.focal*(1+c.k*(x*x+y*y));
     return {f*x+0.5*(c.width-1), f*y+0.5*(c.height-1), q.z};
 }
-inline double error2(const Camera& c,Vec3 p,const Feature& ft){
+inline double error2(const Camera& c,Vec3 p,const Pixel& ft){
     auto q=project(c,p);
     double x=q.x-ft.x,y=q.y-ft.y;
     return x*x+y*y;
@@ -63,7 +64,7 @@ inline void jacobian(const Camera& c,Vec3 q,double (&J)[2][8],Vec3 (&D)[2]){
         J[i][6]=f*s*u; J[i][7]=f*r*u;
     }
 }
-struct Correspondence { Vec3 point; const Feature* ft; };
+struct Correspondence { Vec3 point; const Pixel* ft; };
 int resect(Camera& camera, const std::vector<Correspondence>& data, int seed);
 void adjust(Scene& scene,const std::vector<int>& local,int iterations,const Control& control);
 bool mapScene(Scene& scene,const Control& control);

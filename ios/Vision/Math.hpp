@@ -103,7 +103,7 @@ inline bool solve(double* H,double* b,int n){
     return true;
 }
 
-inline Vec3 ray(const Camera& c,const Feature& p){
+inline Vec3 ray(const Camera& c,const Pixel& p){
     double u=(p.x-(c.width-1)*0.5)/c.focal,v=(p.y-(c.height-1)*0.5)/c.focal;
     double q=1, k=c.k*(u*u+v*v);
     if(k!=0)for(int i=0;i<6;i++) q=1/std::max(0.65,1+k*q*q);

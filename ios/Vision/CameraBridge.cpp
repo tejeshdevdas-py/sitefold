@@ -16,13 +16,13 @@ bool readCamera(const Job& job,int index,double* output){
     auto& c=view.camera;
     if(!c.active)return false;
     std::vector<double> depths;
-    const double r=std::hypot(c.width,c.height)*0.5/c.focal;
-    if(!(c.focal>0 && 1+3*c.k*r*r>0.1 && std::abs(det(c.R)-1)<1e-5))return false;
+    const double r=std::hypot(c.width+1,c.height+1)*0.5/c.focal;
+    if(!(c.focal>0 && 1+3*c.k*r*r>0.1 && c.k*r*r<1 && std::abs(det(c.R)-1)<1e-5))return false;
     double sum=0;
     for(int id:view.tracks){
         const auto& track=scene.tracks[id];
         for(auto obs:track.obs)if(obs.used && obs.view==index){
-            sum+=error2(c,track.point,view.features[obs.feature]);
+            sum+=error2(c,track.point,view.pixels[obs.feature]);
             depths.push_back((c.R*track.point+c.t).z);
         }
     }
@@ -61,7 +61,7 @@ int sf_append(void* opaque,const uint8_t* pixels,int w,int h,int stride,int grou
         camera.prior=focal>0;
         camera.focal=camera.prior?focal:std::max(w,h);
         auto features=detect(pixels,w,h,stride,2300);
-        job->scene.views.push_back({camera,std::move(features),camera.focal,{}});
+        job->scene.views.push_back({camera,std::move(features),camera.focal,{},{}});
         return 1;
     } catch(...){return 0;}
 }
