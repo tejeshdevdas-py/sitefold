@@ -1,5 +1,14 @@
 import { createRoot } from 'react-dom/client'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { createLiveSession } from './liveSession.js'
 import {
   Box,
   DraftingCompass,
@@ -77,6 +86,14 @@ function App({ initial, library, storageOK }) {
   const [building, startBuilding] = useState(0)
   const [project, setProject] = useState(initial),
     [all, setAll] = useState(library)
+  const [live] = useState(createLiveSession)
+  const [incoming, reviewIncoming] = useState(null)
+  const session = useSyncExternalStore(live.subscribe, live.getSnapshot)
+  useLayoutEffect(() => {
+    live.setScope(project.id)
+    reviewIncoming(null)
+  }, [live, project.id])
+  useEffect(() => () => live.end(), [live])
   const [view, setView] = useState('plan'),
     [floorId, floorTo] = useState(''),
     [sel, setSel] = useState({})
@@ -116,6 +133,7 @@ function App({ initial, library, storageOK }) {
     timer.current = setTimeout(() => say(''), 3400)
   }
   const open = (name) => {
+    if (name !== 'lidar') reviewIncoming(null)
     setMenu('')
     setModal(name)
     if (name) show(false)
@@ -401,6 +419,7 @@ function App({ initial, library, storageOK }) {
       modify({ ...floor, rooms: rs, underlay: f.underlay })
       switchFloor(floor.id)
     }
+    live.publishRooms(rs)
     toast(
       'Added ' +
         rs.length +
@@ -556,6 +575,9 @@ function App({ initial, library, storageOK }) {
           <div className="sf-project">
             <button onClick={() => toggle('projects')} title="Projects">
               <span>{project.name}</span>
+              {(session.status === 'connected' || session.inbox.length > 0) && (
+                <b className="sf-on-air">{session.inbox.length || 'Live'}</b>
+              )}
               <ChevronDown size={15} />
             </button>
             {menu === 'projects' && (
@@ -595,6 +617,9 @@ function App({ initial, library, storageOK }) {
                 </Choice>
                 <Choice icon={Layers} onClick={() => open('studio')}>
                   Project studio
+                </Choice>
+                <Choice icon={Layers} onClick={() => open('studio-live')}>
+                  Live scan{session.inbox.length ? ' · ' + session.inbox.length + ' pending' : ''}
                 </Choice>
                 <Choice icon={ListChecks} onClick={() => open('review')}>
                   Plan review
@@ -876,6 +901,8 @@ function App({ initial, library, storageOK }) {
           }
         >
           <Lidar
+            live={live}
+            initialLive={incoming}
             floor={floor}
             units={units}
             close={close}
@@ -946,12 +973,22 @@ function App({ initial, library, storageOK }) {
           }
         >
           <FieldStudio
+            live={live}
+            onReview={(entry) => {
+              reviewIncoming(entry)
+              open('lidar')
+            }}
             project={project}
             floor={floor}
             units={units}
             close={close}
             open={(name, id) => {
               if (id) select({ room: id })
+              if (name === 'notes' || name === 'estimate') {
+                close()
+                go(name)
+                return
+              }
               open(name)
             }}
             selected={sel.room}

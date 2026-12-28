@@ -8,6 +8,7 @@ import WebKit
 final class LiveNearby: NSObject {
     private static let service = "sitefold-live"
     private static let frameLimit = 12 * 1024
+    private static let textLimit = 8 * 1024
 
     private weak var webView: WKWebView?
     private weak var presenter: UIViewController?
@@ -76,7 +77,7 @@ final class LiveNearby: NSObject {
             let payload: Data?
             if binary, value.utf8.count <= Self.frameLimit / 3 * 4 {
                 payload = Data(base64Encoded: value)
-            } else if !binary, value.utf8.count <= 200 {
+            } else if !binary, value.utf8.count <= Self.textLimit {
                 payload = value.data(using: .utf8)
             } else {
                 payload = nil
@@ -223,7 +224,7 @@ extension LiveNearby: MCSessionDelegate {
             let value: String
             switch marker {
             case 0:
-                guard payload.count <= 200, let text = String(data: payload, encoding: .utf8) else {
+                guard payload.count <= Self.textLimit, let text = String(data: payload, encoding: .utf8) else {
                     self.fail("Invalid nearby scan message.")
                     return
                 }

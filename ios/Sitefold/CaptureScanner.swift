@@ -8,6 +8,7 @@ import SwiftUI
 struct CaptureScanner: View {
     let onCapture: ([Scan]) -> Void
     let onCancel: () -> Void
+    let onPreview: (@MainActor ([[Double]]?) -> Void)?
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var connected = false
@@ -16,6 +17,7 @@ struct CaptureScanner: View {
     @State private var rooms: [CapturedRoom] = []
     @State private var trackingHint = false
     @State private var confirmDiscard = false
+    @State private var sharePreview = false
 
     private enum Phase: Equatable {
         case ready, starting, scanning, processing, review, merging, closed
@@ -25,9 +27,11 @@ struct CaptureScanner: View {
     private let teal = Color(red: 0, green: 125 / 255, blue: 104 / 255)
     private let slate = Color(red: 22 / 255, green: 41 / 255, blue: 47 / 255)
 
-    init(onCapture: @escaping ([Scan]) -> Void, onCancel: @escaping () -> Void) {
+    init(onCapture: @escaping ([Scan]) -> Void, onCancel: @escaping () -> Void,
+         onPreview: (@MainActor ([[Double]]?) -> Void)? = nil) {
         self.onCapture = onCapture
         self.onCancel = onCancel
+        self.onPreview = onPreview
     }
 
     private var title: String {
@@ -138,6 +142,10 @@ struct CaptureScanner: View {
                 Text("Connected rooms").tag(true)
             }
             .pickerStyle(.segmented)
+            if onPreview != nil {
+                Toggle("Share live wall preview", isOn: $sharePreview)
+                    .accessibilityHint("Shows unfinished wall positions to the paired device.")
+            }
             action(phase == .ready ? "Start scan" : "Try again", icon: "viewfinder", perform: start)
         case .scanning:
             action(connected ? "Finish room" : "Finish scan", icon: "checkmark", perform: finishRoom)
@@ -185,7 +193,7 @@ struct CaptureScanner: View {
     private func start() {
         guard capture == nil, rooms.isEmpty, phase != .closed, scenePhase == .active else { return }
         phase = .starting
-        capture = CaptureRun(connected: connected, receive: receive)
+        capture = CaptureRun(connected: connected, preview: sharePreview ? onPreview : nil, receive: receive)
     }
 
     private func nextRoom() {
@@ -327,6 +335,7 @@ private final class CaptureRun: NSObject, ARSessionDelegate {
     enum Tracking { case normal, limited, lost }
 
     private let connected: Bool
+    private let preview: (@MainActor ([[Double]]?) -> Void)?
     private let receive: @MainActor (CaptureRun, ScanAttempt.Event) -> Void
     private weak var view: RoomCaptureView?
     private var world: ARSession?
@@ -334,8 +343,10 @@ private final class CaptureRun: NSObject, ARSessionDelegate {
     private var attempt: ScanAttempt?
     private var stopped = false
 
-    init(connected: Bool, receive: @escaping @MainActor (CaptureRun, ScanAttempt.Event) -> Void) {
+    init(connected: Bool, preview: (@MainActor ([[Double]]?) -> Void)?,
+         receive: @escaping @MainActor (CaptureRun, ScanAttempt.Event) -> Void) {
         self.connected = connected
+        self.preview = preview
         self.receive = receive
         super.init()
     }
@@ -359,7 +370,7 @@ private final class CaptureRun: NSObject, ARSessionDelegate {
 
     func startRoom() {
         guard !stopped, attempt == nil, let view else { return }
-        let next = ScanAttempt { [weak self] source, event in
+        let next = ScanAttempt(preview: preview) { [weak self] source, event in
             guard let self, source === self.attempt else { return }
             if case .processed = event { self.attempt = nil }
             self.receive(self, event)
@@ -382,6 +393,7 @@ private final class CaptureRun: NSObject, ARSessionDelegate {
     func finishRoom() {
         if connected, origin == nil { origin = world?.identifier }
         attempt?.finish(keepTracking: connected)
+        preview?(nil)
     }
 
     func stop() {
@@ -389,6 +401,7 @@ private final class CaptureRun: NSObject, ARSessionDelegate {
         stopped = true
         attempt?.cancel()
         attempt = nil
+        preview?(nil)
         view?.captureSession?.delegate = nil
         view?.delegate = nil
         // Between rooms there is no running RoomCaptureSession left to stop.
@@ -421,7 +434,7 @@ private final class CaptureRun: NSObject, ARSessionDelegate {
 }
 
 /// One delegate per attempt. RoomPlan owns post-processing. The session
-/// delegate reports lifecycle events only and never builds a second room.
+/// delegate reports lifecycle events and provisional wall positions.
 @objc(SitefoldScanAttempt)
 private final class ScanAttempt: NSObject, RoomCaptureViewDelegate, RoomCaptureSessionDelegate {
     enum Event {
@@ -434,11 +447,15 @@ private final class ScanAttempt: NSObject, RoomCaptureViewDelegate, RoomCaptureS
     @MainActor private var running = false
     @MainActor private var retired = false
     private let receive: @MainActor (ScanAttempt, Event) -> Void
+    private let preview: (@MainActor ([[Double]]?) -> Void)?
     private let lock = NSLock()
     private var processNextResult = false
     private var decided = false
+    private var lastPreview = -Double.infinity
 
-    init(receive: @escaping @MainActor (ScanAttempt, Event) -> Void) {
+    init(preview: (@MainActor ([[Double]]?) -> Void)?,
+         receive: @escaping @MainActor (ScanAttempt, Event) -> Void) {
+        self.preview = preview
         self.receive = receive
         super.init()
     }
@@ -494,6 +511,28 @@ private final class ScanAttempt: NSObject, RoomCaptureViewDelegate, RoomCaptureS
 
     func captureSession(_ session: RoomCaptureSession, didStartWith configuration: RoomCaptureSession.Configuration) {
         send(.started)
+    }
+
+    func captureSession(_ session: RoomCaptureSession, didUpdate room: CapturedRoom) {
+        guard let preview else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let due = lock.withLock {
+            guard now - lastPreview >= 0.5 else { return false }
+            lastPreview = now
+            return true
+        }
+        guard due else { return }
+        let walls = room.walls.prefix(64).compactMap { wall -> [Double]? in
+            guard wall.curve == nil, wall.dimensions.x.isFinite, wall.dimensions.x >= 0.1 else { return nil }
+            let span = Scan.Span(wall.transform.columns, width: wall.dimensions.x)
+            let coordinates = [span.a.x, span.a.y, span.b.x, span.b.y]
+            guard coordinates.allSatisfy({ $0.isFinite && abs($0) <= 10000 }) else { return nil }
+            return coordinates.map { Double($0) }
+        }
+        Task { @MainActor [weak self] in
+            guard let self, self.running, !self.retired else { return }
+            preview(walls)
+        }
     }
 
     func captureSession(_ session: RoomCaptureSession, didEndWith data: CapturedRoomData, error: Error?) {

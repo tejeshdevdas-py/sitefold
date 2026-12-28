@@ -7,14 +7,18 @@ process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const dev = process.argv.includes('--serve')
 // The native editor is a single file with no network or sibling read access.
 // Build its registration worker into that document as a classic blob worker.
-const alignment = await build({
-  entryPoints: ['src/photoWorker.js'],
-  format: 'iife',
-  bundle: true,
-  minify: true,
-  target: 'es2022',
-  write: false,
-})
+async function worker(name) {
+  const result = await build({
+    entryPoints: ['src/' + name + '.js'],
+    loader: { '.wasm': 'binary' },
+    format: 'iife',
+    bundle: true,
+    minify: true,
+    target: 'es2022',
+    write: false,
+  })
+  return JSON.stringify(result.outputFiles[0].text)
+}
 const options = {
   entryPoints: ['src/main.jsx'],
   bundle: true,
@@ -27,7 +31,9 @@ const options = {
   loader: { '.woff2': 'dataurl', '.webp': 'dataurl' },
   define: {
     'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production'),
-    __SITEFOLD_ALIGNMENT__: JSON.stringify(alignment.outputFiles[0].text),
+    __SITEFOLD_ALIGNMENT__: await worker('photoWorker'),
+    __SITEFOLD_TRAINING__: await worker('splatWorker'),
+    __SITEFOLD_REMOVAL__: await worker('removalWorker'),
   },
 }
 async function assemble() {

@@ -152,4 +152,31 @@ final class EditorUITests: XCTestCase {
         throw XCTSkip("Use a fresh iPhone simulator. Test physical scans separately.")
         #endif
     }
+
+    @MainActor
+    func testLocalTraining() throws {
+        #if targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let editor = app.webViews.firstMatch
+        let menu = editor.buttons["My project"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 60))
+        menu.tap()
+        for name in ["Project studio", "Digital twin", "Train splats", "Start training"] {
+            let button = editor.buttons[name].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 25), name)
+            button.tap()
+        }
+        let result = editor.buttons["View trained twin"].firstMatch
+        guard result.waitForExistence(timeout: 150) else {
+            XCTFail("Training stalled. Simulator hierarchy: \(app.debugDescription.prefix(12000))")
+            return
+        }
+        result.tap()
+        XCTAssertTrue(editor.buttons[".ply"].firstMatch.waitForExistence(timeout: 25))
+        #else
+        throw XCTSkip("Use a fresh iPhone simulator. Test physical scans separately.")
+        #endif
+    }
 }

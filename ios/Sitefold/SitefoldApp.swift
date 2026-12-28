@@ -68,7 +68,10 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
                     replyHandler(result, nil)
                 } catch { replyHandler(nil, error.localizedDescription) }
             }
-        case "sitefoldScan": editor.startScan(reply: replyHandler)
+        case "sitefoldScan":
+            let token = (message.body as? [String: Any])?["livePreviewToken"] as? String
+            let valid = token?.utf8.count == 32 && token?.allSatisfy(\.isHexDigit) == true
+            editor.startScan(web: web, token: valid ? token : nil, reply: replyHandler)
         case "sitefoldCameraRoom": editor.startCameraRoom(reply: replyHandler)
         case "sitefoldRenovationAR": editor.startRenovationAR(message.body, reply: replyHandler)
         case "sitefoldPhotos": editor.startPhotos(reply: replyHandler)
@@ -240,7 +243,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         present(host, animated: true)
     }
 
-    fileprivate func startScan(reply: @escaping (Any?, String?) -> Void) {
+    fileprivate func startScan(web: WKWebView, token: String?, reply: @escaping (Any?, String?) -> Void) {
         guard scanReply == nil, presentedViewController == nil else {
             reply(nil, "Close the current sheet before scanning.")
             return
@@ -263,13 +266,23 @@ final class EditorController: UIViewController, WKNavigationDelegate {
                 finishScan(nil, error: "Return to the editor and try again.")
                 return
             }
+            var preview: (@MainActor ([[Double]]?) -> Void)?
+            if let token {
+                preview = { [weak self, weak web] walls in
+                    guard self?.request == id, let web, self?.isEditor(web.url) == true else { return }
+                    let event: [String: Any] = ["token": token, "walls": walls as Any? ?? NSNull()]
+                    web.callAsyncJavaScript(
+                        "window.dispatchEvent(new CustomEvent('sitefold-live-capture', {detail: event}))",
+                        arguments: ["event": event], in: nil, contentWorld: .page, completionHandler: nil)
+                }
+            }
             let capture = CaptureScanner(onCapture: { [weak self] scans in
                 guard self?.request == id else { return }
                 do { self?.finishScan(try Scan.json(scans: scans)) }
                 catch { self?.finishScan(nil, error: error.localizedDescription) }
             }, onCancel: { [weak self] in
                 if self?.request == id { self?.finishScan(nil) }
-            })
+            }, onPreview: preview)
             let host = UIHostingController(rootView: capture)
             host.modalPresentationStyle = .fullScreen
             scanner = host

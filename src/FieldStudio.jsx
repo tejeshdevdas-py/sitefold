@@ -9,7 +9,13 @@ import {
   Sofa,
   ArrowUpRight,
   Network,
+  MessagesSquare,
+  Radio,
+  Eraser,
 } from 'lucide-react'
+import LiveStudio from './LiveStudio.jsx'
+import FurnitureRemoval from './FurnitureRemoval.jsx'
+import AssistantStudio from './AssistantStudio.jsx'
 import { buildingLinks, route, linkedData } from './buildingLinks.js'
 import { finishes, roomFinish } from './finishes.js'
 import { nativeAR, previewAR } from './native.js'
@@ -36,7 +42,10 @@ import './fieldStudio.css'
 
 const tools = [
   ['visits', 'Progress', Layers],
+  ['assistant', 'Assistant', MessagesSquare],
+  ['live', 'Live scan', Radio],
   ['design', 'Design', Sofa],
+  ['removal', 'Furniture removal', Eraser],
   ['light', 'Sunlight', Lightbulb],
   ['access', 'Clearance', Ruler],
   ['stock', 'Cut list', DraftingCompass],
@@ -1257,6 +1266,8 @@ function Links({ project, floor, room, units, choose, setVisit, jump, commit, ru
 }
 
 export default function FieldStudio({
+  live,
+  onReview,
   project,
   floor,
   units,
@@ -1272,7 +1283,8 @@ export default function FieldStudio({
     [error, fail] = useState(''),
     [visit, setVisit] = useState('')
   const room = floor.rooms.find((o) => o.id === roomId) ?? floor.rooms[0]
-  const perRoom = !['crew', 'visits'].includes(tab)
+  const perRoom = !['crew', 'visits', 'live'].includes(tab)
+  const requiresRoom = perRoom && !['assistant', 'removal'].includes(tab)
   const choose = (id) => {
     fail('')
     go(id)
@@ -1290,15 +1302,18 @@ export default function FieldStudio({
     readProject({ ...project, floors })
     apply({ floors }, message, done)
   }
-  const commitEstimate = (line) =>
+  const commitEstimate = (line, message = 'Stock added to the estimate', done = true) =>
     run(() =>
       apply(
         { estimate: { ...project.estimate, items: [...project.estimate.items, line] } },
-        'Stock added to the estimate',
-        true,
+        message,
+        done,
       ),
     )
   const Component = {
+    live: LiveStudio,
+    assistant: AssistantStudio,
+    removal: FurnitureRemoval,
     visits: Changes,
     design: Design,
     light: Study,
@@ -1355,7 +1370,7 @@ export default function FieldStudio({
           </button>
         </div>
         {error && <Note>{error}</Note>}
-        {perRoom && !room ? (
+        {requiresRoom && !room ? (
           <div className="fs-empty">
             <h3>Add a room first</h3>
             <button className="fs-primary" onClick={() => open('lidar')}>
@@ -1367,6 +1382,8 @@ export default function FieldStudio({
             <Component
               key={tab + (perRoom ? room?.id : '')}
               {...{
+                live,
+                onReview,
                 floor,
                 units,
                 room,

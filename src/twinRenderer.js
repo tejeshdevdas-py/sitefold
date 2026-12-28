@@ -6,6 +6,9 @@ const gaussianVertex = `#version 300 es
 precision highp float;
 precision highp int;
 uniform highp sampler2D gaussianData;
+uniform highp sampler2D harmonics;
+uniform bool directional;
+uniform vec3 cameraPosition;
 uniform mat4 viewMatrix, projectionMatrix;
 uniform vec2 viewport;
 uniform float nearPlane;
@@ -65,6 +68,13 @@ void main() {
 
   uint rgb = uint(rotation.w);
   color = vec4(vec3(float(rgb >> 16), float((rgb >> 8) & 255u), float(rgb & 255u)) / 255.0, position.w);
+  if(directional) {
+    vec3 d=normalize(position.xyz-cameraPosition);
+    for(int i=0;i<3;i++) {
+      vec3 sh=texelFetch(harmonics,address+ivec2(i,0),0).xyz;
+      color[i]=clamp(color[i]+dot(sh,d),0.0,1.0);
+    }
+  }
 }
 `
 const gaussianFragment = `#version 300 es
@@ -125,6 +135,7 @@ export function mountTwin(canvas, cloud, fail) {
   const gaussian = program(gl, gaussianVertex, gaussianFragment)
   const lines = program(gl, lineVertex, lineFragment)
   const texture = gl.createTexture()
+  const harmonics = cloud.sh ? gl.createTexture() : null
   const orderBuffer = gl.createBuffer(),
     lineBuffer = gl.createBuffer()
   const instances = gl.createVertexArray(),
@@ -183,12 +194,26 @@ export function mountTwin(canvas, cloud, fail) {
       gl.FLOAT,
       cloud.data.subarray(offset),
     )
+  if (harmonics) {
+    gl.activeTexture(gl.TEXTURE1)
+    gl.bindTexture(gl.TEXTURE_2D, harmonics)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    const height = Math.ceil(count / 512)
+    const values = new Float32Array(height * 1536 * 4)
+    for (let i = 0; i < cloud.sh.length; i++) values[i + Math.floor(i / 3)] = cloud.sh[i]
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1536, height, 0, gl.RGBA, gl.FLOAT, values)
+    gl.activeTexture(gl.TEXTURE0)
+  }
   if (gl.getError() !== gl.NO_ERROR) {
     releaseGraphics()
     throw Error('The device could not allocate this Gaussian view.')
   }
   gl.useProgram(gaussian)
   gl.uniform1i(gl.getUniformLocation(gaussian, 'gaussianData'), 0)
+  gl.uniform1i(gl.getUniformLocation(gaussian, 'harmonics'), harmonics ? 1 : 0)
+  gl.uniform1i(gl.getUniformLocation(gaussian, 'directional'), harmonics ? 1 : 0)
+  const eyeUniform = gl.getUniformLocation(gaussian, 'cameraPosition')
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   gl.clearColor(0.055, 0.083, 0.086, 1)
@@ -290,6 +315,7 @@ export function mountTwin(canvas, cloud, fail) {
     gl.uniformMatrix4fv(viewUniforms.projection, false, camera.projectionMatrix.elements)
     gl.uniform2f(viewportUniform, canvas.width, canvas.height)
     gl.uniform1f(nearUniform, camera.near)
+    gl.uniform3f(eyeUniform, camera.position.x, camera.position.y, camera.position.z)
     gl.bindVertexArray(instances)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, visible)
     if (linesCount) {
@@ -428,6 +454,7 @@ export function mountTwin(canvas, cloud, fail) {
     gl.deleteBuffer(orderBuffer)
     gl.deleteBuffer(lineBuffer)
     gl.deleteTexture(texture)
+    if (harmonics) gl.deleteTexture(harmonics)
     gl.deleteProgram(gaussian)
     gl.deleteProgram(lines)
   }

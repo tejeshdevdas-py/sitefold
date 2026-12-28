@@ -98,7 +98,16 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
   const submit = (e) => {
     e.preventDefault()
     if (!room || !name.trim()) return
-    const issue = addScan({ ...room, name: name.trim() }, destination)
+    const title = name.trim()
+    const selected = {
+      ...raw,
+      name: title,
+      openings: flags.includeOpenings ? raw.openings : [],
+      objects: flags.includeObjects
+        ? raw.objects
+        : raw.objects.filter((item) => item?.type === 'stairs'),
+    }
+    const issue = addScan({ ...room, name: title }, destination, selected)
     if (issue) setError(issue)
   }
   const save = () => {
@@ -279,8 +288,30 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
   )
 }
 
-export default function Lidar({ close, units, floor, addScan, addMergedRooms, addBuilding }) {
-  const [scan, setScan] = useState(null)
+function reviewInput(batch, origin) {
+  if (batch.scans.some((s) => s.storey != null || s.elevation != null)) return { origin, walk: batch }
+  if (batch.scans.length === 1) return { origin, raw: batch.scans[0] }
+  return { origin, batch, kinds: origin === 'sample' ? sampleKinds : [] }
+}
+
+export default function Lidar({
+  close,
+  units,
+  floor,
+  addScan,
+  addMergedRooms,
+  addBuilding,
+  live,
+  initialLive,
+}) {
+  const [scan, setScan] = useState(() =>
+    initialLive ? reviewInput(unpackScans([initialLive.bundle]), 'live') : null,
+  )
+  function accepted(issue, publish) {
+    if (issue) return issue
+    if (scan?.origin === 'live') live.accept(initialLive.id)
+    else publish()
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const file = useRef()
@@ -301,10 +332,7 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms, ad
       input = await read()
       if (origin === 'native' && input === null) return
       const batch = origin === 'file' ? input : unpackScans([input])
-      if (batch.scans.some((s) => s.storey != null || s.elevation != null))
-        setScan({ origin, walk: batch })
-      else if (batch.scans.length === 1) setScan({ origin, raw: batch.scans[0] })
-      else setScan({ origin, batch, kinds: origin === 'sample' ? sampleKinds : [] })
+      setScan(reviewInput(batch, origin))
     } catch (e) {
       // Unlike an imported file, a live scan might be the only copy. Keep it
       // available for export if any one floor outline fails validation.
@@ -385,7 +413,9 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms, ad
         <WalkBuildingReview
           batch={scan.walk}
           units={units}
-          accept={addBuilding}
+          accept={(name, floors, batch) =>
+            accepted(addBuilding(name, floors), () => live.publish(batch))
+          }
           setError={setError}
           back={() =>
             leave(() => {
@@ -399,7 +429,11 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms, ad
           {...scan}
           floor={floor}
           units={units}
-          addMergedRooms={addMergedRooms}
+          addMergedRooms={(rooms, dest, name) =>
+            accepted(addMergedRooms(rooms, dest, name), () =>
+              live.publishRooms(rooms, { sharedFrame: true }),
+            )
+          }
           setError={setError}
           back={() =>
             leave(() => {
@@ -413,7 +447,9 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms, ad
           {...scan}
           floor={floor}
           units={units}
-          addScan={addScan}
+          addScan={(room, dest, selected) =>
+            accepted(addScan(room, dest), () => live?.publish(selected))
+          }
           combine={(raw, kind) =>
             setScan({ origin: scan.origin, batch: packScans([raw]), kinds: [kind] })
           }
@@ -447,7 +483,9 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms, ad
                     className="sf-secondary"
                     aria-label="Scan with LiDAR"
                     disabled={busy}
-                    onClick={() => load('native', scanRoom)}
+                    onClick={() =>
+                      load('native', () => (live ? live.captureRoom(scanRoom) : scanRoom()))
+                    }
                   >
                     <Scan size={23} />
                     <span>
@@ -469,7 +507,11 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms, ad
               </>
             )}
             {nativeScanner && !nativeCameraRoom && (
-              <button className="sf-primary" disabled={busy} onClick={() => load('native', scanRoom)}>
+              <button
+                className="sf-primary"
+                disabled={busy}
+                onClick={() => load('native', () => (live ? live.captureRoom(scanRoom) : scanRoom()))}
+              >
                 Scan with LiDAR
                 <ChevronRight size={16} />
               </button>

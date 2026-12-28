@@ -7,6 +7,7 @@ export const MAX_SPLATS = 600_000
 export const MAX_SPLAT_BYTES = 160 * 1024 * 1024
 const SPLAT_BYTES = 32
 const SH_DC = 0.28209479177387814
+const SH_LINEAR = 0.4886025119029199
 const byte = (value) => Math.round(Math.min(1, Math.max(0, value)) * 255)
 const pack = (r, g, b) => r * 65536 + g * 256 + b
 
@@ -125,6 +126,10 @@ function readPly(buffer) {
     throw Error('The PLY vertex data is incomplete or has unexpected extra bytes.')
   const view = new DataView(buffer)
   const rgb = new Uint8Array(3)
+  const channelCount = [...properties.keys()].filter((name) => /^f_rest_\d+$/.test(name)).length / 3
+  const sh = [3, 8, 15].includes(channelCount)
+    ? new Float32Array((data.length / SPLAT_STRIDE) * 9)
+    : null
   for (let row = start, i = 0; i < data.length; i += SPLAT_STRIDE, row += rowBytes) {
     for (let j = 0; j < 11; j++) {
       const { method, offset } = columns[j]
@@ -137,19 +142,27 @@ function readPly(buffer) {
       const value = view[method](row + offset, true)
       if (!Number.isFinite(value)) throw Error('The PLY contains an invalid color.')
       rgb[j] = byte(0.5 + SH_DC * value)
+      if (sh)
+        for (let k = 0; k < 3; k++) {
+          const col = properties.get('f_rest_' + (j * channelCount + [2, 0, 1][k]))
+          if (!col) throw Error('Missing directional color coefficient.')
+          const x = view[col.method](row + col.offset, true)
+          if (!Number.isFinite(x) || Math.abs(x) > 1e4) throw Error('Invalid directional color.')
+          sh[(i / SPLAT_STRIDE) * 9 + j * 3 + k] = x * SH_LINEAR * (k === 2 ? 1 : -1)
+        }
     }
     data[i + 11] = pack(rgb[0], rgb[1], rgb[2])
     validateRow(data, i)
   }
-  return data
+  return { data, sh }
 }
 
 export function importGaussians(buffer, name) {
   if (!(buffer instanceof ArrayBuffer) || !buffer.byteLength || buffer.byteLength > MAX_SPLAT_BYTES)
     throw Error('Choose a nonempty Gaussian file under 160 MB.')
   const ext = name.toLowerCase().split('.').pop()
-  let data
-  if (ext === 'ply') data = readPly(buffer)
+  let data, sh
+  if (ext === 'ply') ({ data, sh } = readPly(buffer))
   else if (ext === 'splat') {
     if (buffer.byteLength % SPLAT_BYTES) throw Error('The .splat file has a partial Gaussian record.')
     data = allocate(buffer.byteLength / SPLAT_BYTES)
@@ -165,10 +178,10 @@ export function importGaussians(buffer, name) {
       validateRow(data, i)
     }
   } else throw Error('Choose a .splat or Gaussian PLY file.')
-  return { data, bounds: cloudBounds(data), name, kind: 'import' }
+  return { data, ...(sh && { sh }), bounds: cloudBounds(data), name, kind: 'import' }
 }
 
-export function exportGaussians(data, format) {
+export function exportGaussians(data, format, sh) {
   const count = data.length / SPLAT_STRIDE
   if (format === 'splat') {
     const buffer = new ArrayBuffer(count * SPLAT_BYTES)
@@ -189,6 +202,7 @@ export function exportGaussians(data, format) {
     return buffer
   }
   if (format !== 'ply') throw Error('Choose a supported Gaussian export format.')
+  if (sh && sh.length !== count * 9) throw Error('Invalid directional colors.')
   const fields = [
     'x',
     'y',
@@ -199,6 +213,7 @@ export function exportGaussians(data, format) {
     'f_dc_0',
     'f_dc_1',
     'f_dc_2',
+    ...(sh ? Array.from({ length: 9 }, (_, i) => 'f_rest_' + i) : []),
     'opacity',
     'scale_0',
     'scale_1',
@@ -210,7 +225,9 @@ export function exportGaussians(data, format) {
   ]
   const header = new TextEncoder().encode(
     'ply\nformat binary_little_endian 1.0\n' +
-      'comment Sitefold static Gaussian colors\nelement vertex ' +
+      (sh
+        ? 'comment Sitefold degree 1 spherical harmonics\nelement vertex '
+        : 'comment Sitefold static Gaussian colors\nelement vertex ') +
       count +
       '\n' +
       fields.map((name) => 'property float ' + name).join('\n') +
@@ -233,6 +250,12 @@ export function exportGaussians(data, format) {
       ((rgb >>> 16) / 255 - 0.5) / SH_DC,
       (((rgb >>> 8) & 255) / 255 - 0.5) / SH_DC,
       ((rgb & 255) / 255 - 0.5) / SH_DC,
+      ...(sh
+        ? Array.from({ length: 9 }, (_, j) => {
+            const k = j % 3
+            return (sh[(i / SPLAT_STRIDE) * 9 + j - k + [1, 2, 0][k]] * (k === 1 ? 1 : -1)) / SH_LINEAR
+          })
+        : []),
       Math.log(alpha / (1 - alpha)),
       Math.log(data[i + 4]),
       Math.log(data[i + 5]),

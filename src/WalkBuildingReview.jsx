@@ -120,7 +120,7 @@ export default function WalkBuildingReview({ batch, units, back, accept, setErro
             disabled={!checked || !name.trim()}
             onClick={() => {
               try {
-                accept(name.trim(), floors)
+                accept(name.trim(), floors, { ...batch, scans })
               } catch (e) {
                 setError(e.message)
               }

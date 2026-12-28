@@ -1,0 +1,213 @@
+.sf-removal-stage {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #d6e5df;
+  border-radius: 14px;
+  background: #f3f7f5;
+}
+
+.sf-removal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px;
+  background: #fbfdfc;
+  border-bottom: 1px solid #dce8e2;
+}
+
+.fs-studio .sf-removal-tabs button {
+  min-height: 34px;
+  padding: 5px 11px;
+  font-size: 13px;
+}
+
+.sf-removal-photo {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  padding: 12px;
+  background-color: #e6eeea;
+  background-image: radial-gradient(#c0d0c8 0.7px, transparent 0.8px);
+  background-size: 11px 11px;
+}
+
+.sf-removal-frame {
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: min(100%, calc(min(460px, 52dvh) * var(--ratio)));
+  aspect-ratio: var(--ratio);
+  background: #273f38;
+  box-shadow: 0 2px 12px #112c2733;
+}
+
+.sf-removal-frame img,
+.sf-removal-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sf-removal-frame img {
+  user-select: none;
+  pointer-events: none;
+}
+
+.sf-removal-frame canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.sf-removal-frame canvas.is-brushing {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sf-removal-frame canvas:focus-visible {
+  outline: 2px solid #136f5e;
+  outline-offset: 3px;
+}
+
+.sf-removal-cursor {
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #182f2a;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.sf-removal-stage figcaption,
+.sf-removal-busy {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  background: #fbfdfc;
+  color: #35584c;
+  font-size: 12px;
+  padding: 9px 12px;
+}
+
+.sf-removal-stage figcaption > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sf-removal-legend {
+  display: flex;
+  flex: none;
+  gap: 9px;
+}
+
+.sf-removal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sf-removal-legend span::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: #ec884c;
+}
+
+.sf-removal-legend span:nth-child(2)::before {
+  background: #39c9a7;
+}
+
+.sf-removal-empty {
+  display: grid;
+  min-height: clamp(190px, 38dvh, 360px);
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  padding: 18px;
+  border: 1px solid #d6e5df;
+  border-radius: 14px;
+  background: #edf5f1;
+  text-align: center;
+}
+
+.sf-removal-empty svg {
+  color: #136f5e;
+  margin-bottom: 5px;
+}
+
+.sf-removal-controls h3 {
+  margin-bottom: 5px;
+}
+
+.sf-removal-controls fieldset {
+  display: grid;
+  gap: 3px;
+  max-height: 178px;
+  overflow: auto;
+  margin: 0;
+  padding: 5px 9px 7px;
+  border: 1px solid #d6e5df;
+  border-radius: 10px;
+}
+
+.sf-removal-controls legend {
+  padding: 0 5px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.sf-removal-controls legend svg {
+  vertical-align: -3px;
+}
+
+.sf-removal-controls .sf-removal-protection {
+  background: #eff8f4;
+  border-color: #c6e2d6;
+}
+
+.fs-studio .sf-removal-controls label.sf-removal-region {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding-inline: 3px;
+}
+
+.fs-studio .sf-removal-controls input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  min-height: auto;
+  margin: 0;
+  padding: 0;
+}
+
+.sf-removal-refine,
+.sf-removal-output {
+  display: grid;
+  gap: 9px;
+}
+
+.sf-removal-busy {
+  border: 1px solid #d6e5df;
+  border-radius: 10px;
+}
+
+.fs-studio .sf-removal-busy button {
+  min-height: 29px;
+  padding: 3px 8px;
+}
+
+@media (max-width: 720px) {
+  .sf-removal-photo {
+    padding: 8px;
+  }
+
+  .sf-removal-frame {
+    width: min(100%, calc(min(400px, 42dvh) * var(--ratio)));
+  }
+}

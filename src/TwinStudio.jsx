@@ -32,6 +32,7 @@ import {
   SPLAT_STRIDE,
 } from './twinData.js'
 import { mountTwin } from './twinRenderer.js'
+import SplatStudio from './SplatStudio.jsx'
 import './twinStudio.css'
 
 async function readAtlas(source) {
@@ -87,6 +88,7 @@ export default function TwinStudio({ project, floor, units = 'm' }) {
   const hasRooms = floors.some((entry) => entry.rooms.length)
   const mismatch = useMemo(() => mesh && meshMismatch(mesh, floors), [mesh, floors])
   const [cloud, setCloud] = useState(null)
+  const [training, setTraining] = useState(false)
   const [panel, setPanel] = useState(mesh || !hasRooms ? 'twin' : 'rooms')
   const [mode, setMode] = useState('orbit')
   const [up, setUp] = useState('Y')
@@ -115,7 +117,7 @@ export default function TwinStudio({ project, floor, units = 'm' }) {
       })),
     )
   }, [floors, furnishings, model])
-  const canOverlay = cloud?.kind === 'mesh' && Boolean(level) && !mismatch
+  const canOverlay = (cloud?.kind === 'mesh' || cloud?.registered) && Boolean(level) && !mismatch
   const overlay = useMemo(
     () => (canOverlay && outlines ? measuredLines(level) : emptyLines),
     [canOverlay, level, outlines],
@@ -186,7 +188,7 @@ export default function TwinStudio({ project, floor, units = 'm' }) {
           : 'The measured model needs WebGL 2.',
       )
     }
-  }, [panel, cloud, roomsModel])
+  }, [panel, cloud, roomsModel, training])
 
   useEffect(() => {
     if (panel !== 'rooms' || !level) return
@@ -196,11 +198,11 @@ export default function TwinStudio({ project, floor, units = 'm' }) {
       false,
       true,
     )
-  }, [panel, level, roomsModel])
+  }, [panel, level, roomsModel, training])
 
   useEffect(() => {
     if (panel === 'twin') engine.current?.setLines(overlay)
-  }, [panel, cloud, overlay])
+  }, [panel, cloud, overlay, training])
 
   async function loadFile(event) {
     const file = event.target.files?.[0]
@@ -228,7 +230,7 @@ export default function TwinStudio({ project, floor, units = 'm' }) {
     try {
       const name = cloud.kind === 'import' ? cloud.name.replace(/\.[^.]+$/, '') : project.name
       download(
-        new Blob([exportGaussians(cloud.data, format)], { type: 'application/octet-stream' }),
+        new Blob([exportGaussians(cloud.data, format, cloud.sh)], { type: 'application/octet-stream' }),
         name + '.' + format,
       )
     } catch {
@@ -262,6 +264,22 @@ export default function TwinStudio({ project, floor, units = 'm' }) {
     viewport.current?.focus({ preventScroll: true })
   }
 
+  if (training)
+    return (
+      <SplatStudio
+        mesh={mesh}
+        atlas={readAtlas}
+        back={() => {
+          setTraining(false)
+          setMode('orbit')
+          setUp('Y')
+        }}
+        open={(result) => {
+          setTraining(false)
+          showCloud(result)
+        }}
+      />
+    )
   const source = cloud?.kind === 'mesh' ? 'Project photo mesh' : cloud?.name || 'Gaussian file'
   const inTwin = panel === 'twin'
   const showCanvas = inTwin ? Boolean(cloud) : hasRooms
@@ -285,6 +303,14 @@ export default function TwinStudio({ project, floor, units = 'm' }) {
           aria-label="Gaussian file"
           onChange={loadFile}
         />
+        <button
+          type="button"
+          className="sf-primary"
+          disabled={Boolean(busy)}
+          onClick={() => setTraining(true)}
+        >
+          <Sparkles size={16} /> Train splats
+        </button>
         <button
           type="button"
           className="sf-secondary sf-twin-import"
@@ -399,6 +425,11 @@ export default function TwinStudio({ project, floor, units = 'm' }) {
                 )}
                 {cloud?.kind === 'mesh' && (
                   <p className="sf-twin-detail">Color sampled from the project’s photo texture.</p>
+                )}
+                {cloud?.sh && (
+                  <p className="sf-twin-detail">
+                    View-dependent color · PLY preserves lighting. SPLAT stores the base color.
+                  </p>
                 )}
                 {cloud?.kind === 'import' && (
                   <label className="sf-twin-field">

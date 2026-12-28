@@ -51,8 +51,8 @@ export async function capturePhotoMesh(signal, progress) {
   return collectPhotoMesh(handlers, signal, progress)
 }
 
-export async function scanRoom() {
-  const response = await handlers.sitefoldScan.postMessage({})
+export async function scanRoom({ livePreviewToken } = {}) {
+  const response = await handlers.sitefoldScan.postMessage(livePreviewToken ? { livePreviewToken } : {})
   return response ? JSON.parse(response) : null
 }
 

@@ -73,20 +73,20 @@ enum AssistantModel {
 
     @available(iOS 26.0, *)
     @Generable
-    private enum Intent {
+    enum Intent {
         case measure, compare, largest, smallest, overview, notes, cost, changes, unknown
     }
 
     @available(iOS 26.0, *)
     @Generable
-    private enum Metric {
+    enum Metric {
         case area, walls, ceiling, height, perimeter, trim, volume, width, depth
         case doors, windows, dimensions, rooms, floors, furniture, finish, general
     }
 
     @available(iOS 26.0, *)
     @Generable
-    private struct Interpretation {
+    struct Interpretation {
         @Guide(description: "Read-only task requested by the question. Use unknown for edits, unrelated or ambiguous requests.")
         var intent: Intent
         @Guide(description: "The measurement requested, or general for non-measurement tasks.")
