@@ -255,3 +255,20 @@ Checks used Node.js and headless Chrome. Phone sizes used touch emulation and ca
 211. Flagged incomplete photo stitching for review and added startup cleanup for interrupted captures.
 212. Retained a failed wall fit in memory for ten minutes so the plan can be corrected without taking another set of photos.
 213. Added image import from Files and instructions for trying the 40-view example without copying photos to the system library.
+
+## Version 0.10.0
+
+214. Separated camera calibration from surface generation on supported iOS and iPadOS 26 devices.
+215. Registered overlapping camera groups using a consensus of common positions and rotations.
+216. Scaled calibration to each original pixel grid and rectified optical distortion in strips.
+217. Ranked stereo neighbours by image overlap, baseline and direction.
+218. Added Metal depth matching with overlapping tiles and full-size final samples.
+219. Used cross-view depth consistency and image ownership to reduce unsupported and duplicated surfaces.
+220. Subdivided at surface changes and stitched adjacent patches around narrow ridges and dormers.
+221. Stored depth maps on disk and added a free-space check before matching.
+222. Preserved original-size textures and detailed geometry in separate local model archives.
+223. Added a lighter alignment preview and preserved the original metric transformation and later adjustments.
+224. Streamed the detailed exterior into the measured interior GLB with optional colour images.
+225. Added external glTF buffers for models beyond the GLB byte limit.
+226. Added model storage management and a preview-only export when an archive is absent.
+227. Added calibration, stereo, fusion, texture privacy, multi-buffer export and synthetic Rowan House checks.

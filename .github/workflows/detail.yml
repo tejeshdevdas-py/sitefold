@@ -13,14 +13,19 @@ permissions:
   contents: read
 jobs:
   solver:
-    runs-on: ${{ github.run_attempt == 1 && 'macos-26-intel' || 'macos-26' }}
+    runs-on: ${{ github.run_attempt == 1 && 'macos-15' || 'macos-26-intel' }}
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
+      - name: Select an iOS 26 SDK
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)
+          test -d "$xcode/Contents/Developer"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
       - name: Type-check the device solver against the iPhone SDK
         run: |
           xcodebuild -version
-          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios17.0 -typecheck ios/Sitefold/Survey*.swift ios/Sitefold/StereoDepth.swift
+          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios17.0 -typecheck ios/Sitefold/*.swift
       - name: Test full-size camera lifting and batch alignment
         if: ${{ !cancelled() }}
         run: |
@@ -31,6 +36,9 @@ jobs:
         run: |
           swiftc -O -swift-version 5 ios/Sitefold/SurveyTypes.swift ios/Sitefold/StereoDepth.swift ios/Tests/StereoDepthCheck.swift -o "$RUNNER_TEMP/stereo"
           "$RUNNER_TEMP/stereo" --metal-source > "$RUNNER_TEMP/stereo.metal"
+          if ! xcrun --sdk iphoneos metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent metalToolchain || echo "Metal component unavailable"
+          fi
           if xcrun --sdk iphoneos metal --version >/dev/null 2>&1; then
             xcrun --sdk iphoneos metal -c "$RUNNER_TEMP/stereo.metal" -o "$RUNNER_TEMP/stereo.air"
           else
