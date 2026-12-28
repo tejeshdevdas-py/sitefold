@@ -137,6 +137,11 @@ private struct ExteriorInput: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selected: [PhotosPickerItem] = []
     @State private var choosingFiles = false
+    @State private var showingStorage = false
+    @State private var fullResolution: Bool = {
+        if #available(iOS 26, *) { return true }
+        return false
+    }()
     @State private var processor = PhotoProcessor()
     @State private var camera: ObjectCaptureSession?
     @State private var files: PhotoFiles?
@@ -145,7 +150,8 @@ private struct ExteriorInput: View {
     @State private var finished = false
     @State private var restoreIdleTimer: Bool?
 
-    private var limit: Int { min(120, PhotogrammetrySession.limits.maximumNumberOfInputImages) }
+    private var cameraLimit: Int { min(120, PhotogrammetrySession.limits.maximumNumberOfInputImages) }
+    private var limit: Int { fullResolution ? 400 : cameraLimit }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -157,7 +163,7 @@ private struct ExteriorInput: View {
             .padding(.horizontal)
             Divider()
             if #available(iOS 18.0, *), let camera {
-                AreaScan(session: camera, limit: limit, completed: captured, failed: fail)
+                AreaScan(session: camera, limit: cameraLimit, completed: captured, failed: fail)
             } else if let progress {
                 VStack(spacing: 18) {
                     if let fraction = progress.fraction {
@@ -180,6 +186,7 @@ private struct ExteriorInput: View {
             }
         }
         .interactiveDismissDisabled()
+        .sheet(isPresented: $showingStorage) { SurveyStorage() }
         .tint(Color(red: 0, green: 0.47, blue: 0.39))
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, progress != nil || camera != nil {
@@ -196,6 +203,26 @@ private struct ExteriorInput: View {
             VStack(alignment: .leading, spacing: 22) {
                 Text("Capture the whole building")
                     .font(.title.bold())
+                if #available(iOS 26, *) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Picker("Reconstruction", selection: $fullResolution) {
+                            Text("Original resolution").tag(true)
+                            Text("Quick").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                        Text(fullResolution
+                             ? "Sitefold matches original pixels for rooflines, balconies and large facades. Use photos in capture order. Large sets can take significant time and storage."
+                             : "RealityKit makes a smaller model at reduced detail for a faster preview.")
+                            .font(.subheadline)
+                        if fullResolution {
+                            Text("Up to 64 MP per image. Keep the app open and connect power. A 40-photo set at 12 MP needs at least 3.6 GB of working space.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                } else {
+                    Text("Quick reconstruction uses reduced detail. Original resolution needs iOS or iPadOS 26.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
                 Label("Move between shots. Keep roughly three quarters of each view in the next photo.", systemImage: "square.on.square")
                 Label("Connect all sides at corners. Include the ground, doors and windows to align with the interior.", systemImage: "building.2")
                 Label("Include elevated views of the roof and both sides of projecting features.", systemImage: "house")
@@ -240,10 +267,13 @@ private struct ExteriorInput: View {
                     }
                 }
                 .controlSize(.large)
-                Text("Choose 6–\(limit) overlapping photos. Use photos already on this device to work offline. Large structures and thin railings may lose detail.")
+                Text("Choose 6–\(limit) overlapping photos. Use photos already on this device to work offline. Hidden roof surfaces cannot be recovered.")
                     .font(.subheadline).foregroundStyle(.secondary)
-                Text("Temporary captures are discarded after processing or cancellation. The project keeps the fitted mesh and its textures.")
+                Text(fullResolution
+                     ? "Your project includes a preview. Detailed geometry and full image textures stay in this app on this device until you delete them."
+                     : "Temporary captures are discarded after processing or cancellation. The project keeps the fitted mesh and its textures.")
                     .font(.footnote).foregroundStyle(.secondary)
+                Button("Manage detailed models") { showingStorage = true }
             }
             .frame(maxWidth: 520, alignment: .leading)
             .padding(24)
@@ -295,7 +325,8 @@ private struct ExteriorInput: View {
         job = Task {
             do {
                 let workspace = try files ?? PhotoFiles()
-                let result = try await processor.build(files: workspace, items: items, count: count) { step in
+                let result = try await processor.build(files: workspace, items: items, count: count,
+                                                       fullResolution: fullResolution) { step in
                     if !finished { progress = step }
                 }
                 try Task.checkCancellation()
@@ -394,13 +425,17 @@ private struct AreaScan: View {
 // I/O, image preparation, RealityKit and mesh conversion stay off the UI actor.
 // Process picker items one at a time to bound memory even for a long sequence.
 private actor PhotoProcessor {
-    typealias Update = @MainActor (PhotoProgress) -> Void
+    typealias Update = @MainActor @Sendable (PhotoProgress) -> Void
     private var active: PhotogrammetrySession?
 
     func cancel() { active?.cancel() }
 
-    func build(files: PhotoFiles, items: [PhotoInput], count: Int,
-               update: Update) async throws -> String {
+    func build(files: PhotoFiles, items: [PhotoInput], count: Int, fullResolution: Bool,
+               update: @escaping Update) async throws -> String {
+        if fullResolution {
+            guard #available(iOS 26, *) else { throw PoseError.unsupported }
+            return try await detailed(files: files, items: items, count: count, update: update)
+        }
         var notices: [String] = []
         if !items.isEmpty {
             var resized = 0
@@ -442,6 +477,43 @@ private actor PhotoProcessor {
         await update(PhotoProgress(label: "Preparing the textured mesh"))
         try Task.checkCancellation()
         return try PhotoMesh.convert(url: files.model, photoCount: count, skipped: report.skipped, notices: notices)
+    }
+
+    @available(iOS 26, *)
+    private func detailed(files: PhotoFiles, items: [PhotoInput], count: Int,
+                          update: @escaping Update) async throws -> String {
+        var originals = [URL]()
+        if items.isEmpty {
+            let entries = try FileManager.default.contentsOfDirectory(at: files.images,
+                includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            originals = entries.filter {
+                ["jpg", "jpeg", "heic", "heif", "png", "tiff", "tif"].contains($0.pathExtension.lowercased())
+            }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            guard originals.count == count else {
+                throw PhotoFailure("Some captured originals are missing. Finish saving the photos and try again.")
+            }
+        } else {
+            for (index, item) in items.enumerated() {
+                try Task.checkCancellation()
+                await update(PhotoProgress(label: "Saving original \(index+1) of \(count)",
+                                           fraction: 0.05 * Double(index) / Double(count)))
+                guard let data = try await item.load() else { throw PoseError.image }
+                let url = files.images.appendingPathComponent(String(format: "%04d.image", index))
+                try data.write(to: url, options: .atomic)
+                originals.append(url)
+            }
+        }
+        let solver = SurveyPoses()
+        let solution = try await withTaskCancellationHandler {
+            try await solver.solve(images: originals, work: files.root) { progress in
+                await update(PhotoProgress(label: "Calibrating overlapping views", fraction: 0.05 + progress * 0.15))
+            }
+        } onCancel: { Task { await solver.cancel() } }
+        try Task.checkCancellation()
+        return try await SurveyReconstruction.reconstruct(cameras: solution.cameras, photos: count,
+            warnings: solution.warnings, work: files.root) { label, fraction in
+                await update(PhotoProgress(label: label, fraction: fraction))
+            }
     }
 
     private func solve(files: PhotoFiles, useCheckpoints: Bool, update: Update) async throws

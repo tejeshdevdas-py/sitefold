@@ -587,6 +587,15 @@ export function alignNativeMesh(mesh, floors, pixels) {
     warnings.push('The median wall gap exceeds 10 cm. Check the fit before merging.')
   return {
     vertices: transform(mesh.vertices, primary.basis, primary.scale, primary.t),
+    // Keep the exact pre-crop fit for the full, disk-backed reconstruction.
+    // The user's later review matrix is applied on top of this transform.
+    fit: [
+      ...primary.basis.flatMap((axis, i) => [...axis.map((v) => v * primary.scale), primary.t[i]]),
+      0,
+      0,
+      0,
+      1,
+    ],
     alternatives,
     warnings,
     confidence,

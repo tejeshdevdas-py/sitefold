@@ -38,19 +38,42 @@ extension EditorController: WKUIDelegate {
         }
     }
 
+    func detailStatus(_ body: Any, reply: @escaping (Any?, String?) -> Void) {
+        guard let fields = body as? [String: Any] else { return reply(false, nil) }
+        if fields["cancel"] as? Bool == true {
+            pendingExport?.cancel()
+            return reply(true, nil)
+        }
+        guard let key = fields["id"] as? String, let id = UUID(uuidString: key),
+              let directory = try? SurveyArchive.directory(for: id),
+              let model = try? SurveyArchive.read(directory) else { return reply(false, nil) }
+        reply(model.detail.id == id, nil)
+    }
+
     func shareExport(_ body: Any, reply: @escaping (Any?, String?) -> Void) {
         guard let fields = body as? [String: Any],
               let name = fields["name"] as? String,
               let encoded = fields["base64"] as? String else {
             return reply(nil, "The export needs a file name and data.")
         }
-        guard canShowAction else { return reply(nil, "Close the open dialog before sharing.") }
+        guard canShowAction, pendingExport == nil else { return reply(nil, "Close the open dialog before sharing.") }
+        var placement: SurveyPlacement?
+        if let options = fields["detail"] {
+            guard JSONSerialization.isValidJSONObject(options),
+                  let data = try? JSONSerialization.data(withJSONObject: options),
+                  let value = try? JSONDecoder().decode(SurveyPlacement.self, from: data),
+                  name.lowercased().hasSuffix(".glb") else {
+                return reply(nil, "Invalid detailed model request.")
+            }
+            placement = value
+        }
 
-        Task { @MainActor in
+        pendingExport = Task { @MainActor in
+            defer { pendingExport = nil }
             do {
-                let file = try await Self.prepareExport(name: name, encoded: encoded)
+                let file = try await Self.prepareExport(name: name, encoded: encoded, detail: placement)
                 let folder = file.deletingLastPathComponent()
-                guard canShowAction else {
+                guard canShowAction, !Task.isCancelled else {
                     try? FileManager.default.removeItem(at: folder)
                     return reply(nil, "Return to the editor and try sharing again.")
                 }
@@ -70,7 +93,8 @@ extension EditorController: WKUIDelegate {
     }
 
     // Keep decoding and disk I/O off the UI actor. Each sheet owns a separate folder.
-    private nonisolated static func prepareExport(name: String, encoded: String) async throws -> URL {
+    private nonisolated static func prepareExport(name: String, encoded: String,
+                                                 detail: SurveyPlacement?) async throws -> URL {
         let path = name.replacingOccurrences(of: "\\", with: "/")
         guard !path.isEmpty, !path.hasSuffix("/") else { throw ExportFailure.invalidName }
         let leaf = URL(fileURLWithPath: path, isDirectory: false).lastPathComponent
@@ -89,6 +113,10 @@ extension EditorController: WKUIDelegate {
         try manager.createDirectory(at: folder, withIntermediateDirectories: false)
         let file = folder.appending(component: leaf, directoryHint: .notDirectory)
         do {
+            if let detail {
+                let archive = try SurveyArchive.directory(for: detail.id)
+                return try SurveyExport.build(interior: data, archive: archive, placement: detail, output: file)
+            }
             try data.write(to: file, options: .atomic)
             return file
         } catch {

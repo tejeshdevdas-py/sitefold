@@ -30,8 +30,8 @@ import {
 } from './onDevice.js'
 import './photogrammetry.css'
 
-const release = 'https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/'
-const guide = 'https://github.com/tejeshdevdas-py/sitefold/blob/v0.9.0/photogrammetry/README.md'
+const release = 'https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.10.0/'
+const guide = 'https://github.com/tejeshdevdas-py/sitefold/blob/v0.10.0/photogrammetry/README.md'
 
 function Preview({ floors, mesh, matrix }) {
   const canvas = useRef(),
@@ -77,7 +77,7 @@ function Preview({ floors, mesh, matrix }) {
 
 function Review({ mesh, project, apply, back }) {
   const { stats } = mesh
-  const native = stats.source === 'realitykit'
+  const native = stats.source === 'realitykit' || stats.source === 'sitefold'
   const [candidate, select] = useState(0),
     [shift, setShift] = useState([0, 0, 0]),
     [ok, confirm] = useState(false)
@@ -109,10 +109,18 @@ function Review({ mesh, project, apply, back }) {
               native
                 ? ['Accepted photos', stats.accepted + ' / ' + stats.photos]
                 : ['Registered views', stats.cameras + ' / ' + stats.photos],
-              ['Mesh triangles', stats.triangles.toLocaleString()],
+              [mesh.detail ? 'Preview triangles' : 'Mesh triangles', stats.triangles.toLocaleString()],
+              ...(mesh.detail
+                ? [
+                    ['Detailed triangles', mesh.detail.triangles.toLocaleString()],
+                    ['Largest image', mesh.detail.maxWidth + ' × ' + mesh.detail.maxHeight],
+                    ['Source pixels', (mesh.detail.pixels / 1e6).toFixed(1) + ' MP'],
+                    ['Model on capture device', mesh.detail.id.slice(0, 8)],
+                  ]
+                : []),
               ['Initial wall fit · median gap', (100 * stats.residual).toFixed(1) + ' cm'],
               native
-                ? ['Reconstruction', 'On device']
+                ? ['Reconstruction', mesh.detail ? 'Original resolution' : 'On device']
                 : ['Voxel size', (100 * stats.voxel).toFixed(1) + ' cm'],
             ].map(([term, value]) => (
               <div key={term}>
@@ -172,6 +180,12 @@ function Review({ mesh, project, apply, back }) {
             Inspect the entrance, roof edges and openings. Gaps can remain where photos had poor
             coverage.
           </p>
+          {mesh.detail && (
+            <small>
+              Export the detailed model from the capture device using Export GLB. Backups and mesh files
+              include the preview.
+            </small>
+          )}
           <button
             className="sf-link"
             onClick={() =>
@@ -181,7 +195,8 @@ function Review({ mesh, project, apply, back }) {
               )
             }
           >
-            <Download size={14} /> Save mesh with textures
+            <Download size={14} />{' '}
+            {mesh.detail ? 'Save preview mesh with textures' : 'Save mesh with textures'}
           </button>
         </div>
       </div>
@@ -338,8 +353,8 @@ export default function Photogrammetry({ project, close, apply, backup, scan }) 
                       </button>
                     )}
                     <small>
-                      Use locally saved photos or capture an area on supported devices. Keep Sitefold
-                      open while it processes the images.
+                      For large buildings, select Original resolution on supported iOS and iPadOS 26+
+                      devices. Keep Sitefold open during reconstruction.
                     </small>
                   </>
                 ) : local ? (

@@ -34,6 +34,7 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "sitefoldScan": editor.startScan(reply: replyHandler)
         case "sitefoldPhotos": editor.startPhotos(reply: replyHandler)
         case "sitefoldPhotoRead": editor.readPhotos(message.body, reply: replyHandler)
+        case "sitefoldDetail": editor.detailStatus(message.body, reply: replyHandler)
         case "sitefoldShare": editor.shareExport(message.body, reply: replyHandler)
         case "sitefoldPrint": editor.printEditor(web, reply: replyHandler)
         default: replyHandler(nil, "Unknown request.")
@@ -52,6 +53,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
     private weak var scanner: UIViewController?
     private var transfer: PhotoTransfer?
     private var request: UUID?
+    var pendingExport: Task<Void, Never>?
 
     fileprivate func isEditor(_ url: URL?) -> Bool {
         guard let url, let document else { return false }
@@ -73,7 +75,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         let bridge = Bridge()
         bridge.editor = self
-        for name in ["sitefoldScan", "sitefoldShare", "sitefoldPrint", "sitefoldPhotos", "sitefoldPhotoRead"] {
+        for name in ["sitefoldScan", "sitefoldShare", "sitefoldPrint", "sitefoldPhotos", "sitefoldPhotoRead", "sitefoldDetail"] {
             config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: name)
         }
         let web = WKWebView(frame: .zero, configuration: config)
@@ -99,6 +101,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        pendingExport?.cancel()
         transfer = nil
         if scanReply != nil { finishScan(nil, error: "Editor closed.") }
         if let document { webView.loadFileURL(document, allowingReadAccessTo: document) }

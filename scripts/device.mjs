@@ -75,16 +75,36 @@ try {
             ctx.fillRect(0, 0, 64, 64)
             const atlas = canvas.toDataURL('image/jpeg')
             const warnings = state.calls === 3 ? ['Inspect the roof edge before merging.'] : []
+            const detail =
+              state.calls === 5
+                ? {
+                    id: '10302040-a3b4-4474-ae30-201010101010',
+                    triangles: 2870000,
+                    pixels: 1650000000,
+                    views: 168,
+                    maxWidth: 8064,
+                    maxHeight: 6048,
+                    bytes: 357932941,
+                  }
+                : undefined
+            const frame = { ...mesh }
             // A valid but unusable model tests recovery without another camera pass.
             if (state.calls === 4) {
               const flat = new Float32Array(
                 Uint8Array.from(atob(mesh.positions), (c) => c.charCodeAt(0)).buffer,
               )
               for (let i = 1; i < flat.length; i += 3) flat[i] = 0
-              mesh.positions = btoa(String.fromCharCode(...new Uint8Array(flat.buffer)))
+              frame.positions = btoa(String.fromCharCode(...new Uint8Array(flat.buffer)))
             }
             bytes = new TextEncoder().encode(
-              JSON.stringify({ ...mesh, atlas, warnings, photos: 16, skipped: 0 }),
+              JSON.stringify({
+                ...frame,
+                atlas,
+                warnings,
+                photos: detail ? 168 : 16,
+                skipped: 0,
+                detail,
+              }),
             )
             return { token: 'mock', length: bytes.length }
           },
@@ -96,6 +116,7 @@ try {
             return btoa(String.fromCharCode(...bytes.slice(offset, offset + 333)))
           },
         },
+        sitefoldDetail: { postMessage: async ({ id }) => !!id && !state.missing },
         sitefoldShare: {
           postMessage: async (data) => {
             window.shared = data
@@ -178,6 +199,38 @@ try {
   await button('Retry alignment').waitFor({ state: 'detached' })
   await click('Close', modal)
   assert.ok(!(await backup()).exterior)
+  await open()
+  await click('Reconstruct on device')
+  await page.locator('.sf-building [aria-label="Photogrammetry"]').waitFor()
+  const master = (await backup()).exterior
+  assert.equal(master.detail.views, 168)
+  assert.equal(master.detail.triangles, 2870000)
+  assert.equal(master.stats.triangles, 12)
+  assert.equal(master.stats.source, 'sitefold')
+  const m = master.detail.fit
+  const origin = [6, -2, 1, 1]
+  for (let i = 0; i < 3; i++)
+    assert.ok(Math.abs(origin.reduce((t, v, j) => t + m[i * 4 + j] * v, 0)) < 0.03)
+  await click('Export GLB')
+  await button('Export full detail').waitFor()
+  await modal.getByLabel('Embed exterior photos').check()
+  await click('Export full detail')
+  await modal.waitFor({ state: 'detached' })
+  const exportRequest = await page.evaluate(() => window.shared)
+  assert.deepEqual(exportRequest.detail.fit, m)
+  assert.equal(exportRequest.detail.id, master.detail.id)
+  assert.equal(exportRequest.detail.textures, true)
+  assert.equal(exportRequest.detail.roof, true)
+  const payload = Buffer.from(exportRequest.base64, 'base64')
+  const gltf = JSON.parse(payload.toString('utf8', 20, 20 + payload.readUInt32LE(12)))
+  assert.ok(gltf.nodes.length > 0 && !gltf.nodes.some((n) => n.name === 'Survey exterior'))
+  await page.evaluate(() => {
+    window.capture.missing = true
+  })
+  await click('Export GLB')
+  await modal.getByText('Preview only.', { exact: false }).waitFor()
+  await button('Export preview').waitFor()
+  await click('Cancel', modal)
   assert.deepEqual(errors, [])
   console.log(
     'Passed offline native bridge cancellation, automatic registration, preserved measurements, undo, warning review and retry',

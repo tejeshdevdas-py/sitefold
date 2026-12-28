@@ -5,6 +5,7 @@ import { lengthText } from './geometry.js'
 import { download } from './storage.js'
 import { withoutTextures } from './exterior.js'
 import { Modal } from './ui.jsx'
+import { hasDetailedModel, shareDetailedModel, cancelDetailedExport } from './native.js'
 import './stairReview.css'
 
 export default function BuildingDownload({ project, units, align, close }) {
@@ -13,9 +14,27 @@ export default function BuildingDownload({ project, units, align, close }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const cancelled = useRef(false)
+  const detail = project.exterior?.detail
+  const [available, setAvailable] = useState(detail ? null : false)
+  const [full, setFull] = useState(!!detail)
+  useEffect(() => {
+    if (!detail) return
+    let active = true
+    hasDetailedModel(detail.id).then((ok) => {
+      if (active) {
+        setAvailable(ok)
+        setFull(ok)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [detail])
+  const exportingFull = useRef(false)
   useEffect(
     () => () => {
       cancelled.current = true
+      if (exportingFull.current) cancelDetailedExport()
     },
     [],
   )
@@ -30,13 +49,36 @@ export default function BuildingDownload({ project, units, align, close }) {
     try {
       const { exportBuildingGLB } = await import('./buildingExport.js')
       if (cancelled.current) return
+      if (full && available) {
+        exportingFull.current = true
+        // Only the measured interior crosses WebKit. Swift writes full geometry
+        // and textures directly to disk and opens the system share sheet.
+        const interior = await exportBuildingGLB(project.floors, { roof: false })
+        if (cancelled.current) return
+        const sent = await shareDetailedModel(
+          interior,
+          project.name + '.glb',
+          project.exterior,
+          textures,
+          roof,
+        )
+        exportingFull.current = false
+        if (sent) close()
+        else setBusy(false)
+        return
+      }
       const exterior = textures ? project.exterior : withoutTextures(project.exterior)
       const blob = await exportBuildingGLB(project.floors, { roof, exterior })
       if (cancelled.current) return
-      download(blob, project.name + '.glb')
+      download(blob, project.name + (detail ? ' - preview.glb' : '.glb'))
       close()
-    } catch {
-      setError('Could not generate the building. Save a project backup and retry.')
+    } catch (e) {
+      exportingFull.current = false
+      setError(
+        full
+          ? e?.message || String(e)
+          : 'Could not generate the building. Save a project backup and retry.',
+      )
       setBusy(false)
     }
   }
@@ -70,6 +112,32 @@ export default function BuildingDownload({ project, units, align, close }) {
             </button>
           </div>
         )}
+        {detail &&
+          (available === null ? (
+            <p>Checking this device for the detailed model…</p>
+          ) : available ? (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={full}
+                  disabled={busy}
+                  onChange={(e) => setFull(e.target.checked)}
+                />
+                Use full detail · {detail.triangles.toLocaleString()} triangles
+              </label>
+              <p>
+                {full
+                  ? 'Models over the GLB size limit are shared as a glTF folder. Keep all its files together.'
+                  : 'Exports the lighter editor preview.'}
+              </p>
+            </>
+          ) : (
+            <div className="sf-stair-warn">
+              Preview only. Open this project on the capture device with model {detail.id.slice(0, 8)}{' '}
+              for the detailed export.
+            </div>
+          ))}
         <label>
           <input
             type="checkbox"
@@ -96,7 +164,9 @@ export default function BuildingDownload({ project, units, align, close }) {
             </label>
             <p>
               {textures
-                ? 'Anyone with this file can extract the fitted photo textures. Check for faces, street numbers and reflections before sharing.'
+                ? full
+                  ? 'This file includes full image textures, including areas outside the mesh. Check for people, addresses and reflections before sharing.'
+                  : 'Anyone with this file can extract the fitted photo textures. Check for faces, street numbers and reflections before sharing.'
                 : 'The model will use plain materials unless you include the exterior photos.'}
             </p>
           </>
@@ -106,9 +176,15 @@ export default function BuildingDownload({ project, units, align, close }) {
           <button className="sf-secondary" onClick={close}>
             Cancel
           </button>
-          <button className="sf-primary" disabled={busy} onClick={save}>
+          <button className="sf-primary" disabled={busy || available === null} onClick={save}>
             <Download size={15} />
-            {busy ? 'Building…' : 'Download GLB'}
+            {busy
+              ? 'Building…'
+              : detail
+                ? full
+                  ? 'Export full detail'
+                  : 'Export preview'
+                : 'Download GLB'}
           </button>
         </footer>
       </div>

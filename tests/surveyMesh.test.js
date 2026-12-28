@@ -27,6 +27,32 @@ function fixture() {
     warnings: ['Inspect coverage.'],
   }
 }
+test('detailed model backups preserve scale without allowing paths or shear', () => {
+  const input = fixture()
+  input.stats = { source: 'sitefold', accepted: 243, photos: 246, confidence: 0.87, residual: 0.051 }
+  input.detail = {
+    id: '12345678-4455-4a2d-b1ef-098765432101',
+    triangles: 1518250,
+    pixels: 3192000000,
+    views: 243,
+    maxWidth: 8064,
+    maxHeight: 6048,
+    bytes: 2521203241,
+    fit: [22, 0, 0, 13, 0, 22, 0, 23, 0, 0, 22, 11, 0, 0, 0, 1],
+  }
+  const read = (overrides) => readExterior({ ...input, detail: { ...input.detail, ...overrides } })
+  assert.deepEqual(read({ path: 'file:///test' }).detail, input.detail)
+  assert.equal(read({}).stats.triangles, 2)
+  for (const item of [
+    { id: '../secret' },
+    { views: 243.4 },
+    { triangles: 0 },
+    { pixels: 1 },
+    { fit: [1, 1, ...identity.slice(2)] },
+    { fit: [-1, ...identity.slice(1)] },
+  ])
+    assert.throws(() => read(item))
+})
 test('reconstruction metadata survives backup, untrusted fields are discarded', () => {
   const source = alderHouse()
   const mesh = fixture()

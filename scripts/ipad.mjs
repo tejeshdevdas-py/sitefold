@@ -9,6 +9,7 @@ const dest = resolve(process.argv[2] || 'Sitefold.swiftpm')
 if (basename(dest) !== 'Sitefold.swiftpm') throw Error('Specify a new Sitefold.swiftpm path')
 await mkdir(dirname(dest), { recursive: true })
 await mkdir(dest)
+await include('ios/Sitefold/PrivacyInfo.xcprivacy')
 async function include(file) {
   await copyFile(resolve(root, file), resolve(dest, basename(file)))
 }

@@ -52,7 +52,7 @@ struct SurveyFusionCheck {
     typealias Scene = SurveyFusionFixture.Scene
     typealias Point = SIMD3<Float>
 
-    static func run(_ scene: Scene, preview: Bool = false,
+    static func run(_ scene: Scene, preview: Bool = false, progress: ((Int) -> Void)? = nil,
                     observe: (Point, Point, Point) -> Void) throws -> Int {
         var faces = 0, last = -1
         try SurveyFusion.fuse(cameras: scene.cameras, neighbors: scene.neighbors,
@@ -78,7 +78,7 @@ struct SurveyFusionCheck {
                 observe(a, b, c)
                 faces += 1
             }
-        }, preview: preview)
+        }, preview: preview, progress: progress)
         return faces
     }
 
@@ -132,6 +132,7 @@ struct SurveyFusionCheck {
         let large = SurveyFusionFixture.plane(url: url, width: 801, height: 451)
         let preview = try run(large, preview: true) { _, _, _ in }
         precondition(preview > 10_000 && preview <= 188_000)
+        try sparseFacade(large)
         var missing = plane
         missing.maps[1] = SurveyDepth(width: 0, height: 0, bytes: Data())
         missing.maps[2] = missing.maps[1]
@@ -149,6 +150,37 @@ struct SurveyFusionCheck {
             preconditionFailure("Ignored cancellation.")
         } catch is CancellationError { }
         print("Fused sloped roof and dormer into \(full) triangles. Planar area \(area), preview \(preview) faces.")
+    }
+
+    // Keep only three-by-three patches every seven pixels on a street-facing
+    // elevation, plus a wide occluded strip. Over 80% of the samples and most
+    // of the views are absent. The preview should preserve the supported wall.
+    static func sparseFacade(_ original: Scene) throws {
+        var scene = original
+        let w = original.cameras[0].width, h = original.cameras[0].height
+        for i in scene.cameras.indices {
+            let shift = 8 * i
+            var z = [Float](repeating: 0, count: w*h)
+            for y in 0..<h where y % 7 < 3 && !(190...250).contains(y) {
+                for x in 0..<w where (x + shift) % 7 < 3 { z[y*w+x] = 8 }
+            }
+            scene.maps[i] = SurveyDepth(width: w, height: h, bytes: z.withUnsafeBytes { Data($0) })
+        }
+        for _ in 0..<18 {
+            scene.cameras.append(original.cameras[0])
+            scene.neighbors.append([0, 1])
+            scene.maps.append(SurveyDepth(width: 0, height: 0, bytes: Data()))
+        }
+        var visits = [Int]()
+        var area: Double = 0
+        let faces = try run(scene, preview: true, progress: { visits.append($0) }) { a, b, c in
+            precondition(min(a.y, b.y, c.y) > 1 || max(a.y, b.y, c.y) < -1,
+                         "The preview crossed an occluder.")
+            area += Double(simd_length(simd_cross(b-a, c-a))) * 0.5
+        }
+        precondition(visits == [0, 1, 2])
+        precondition(faces <= 188_000 && area > 455 && area < 870, "Sparse preview area \(area)")
+        print("Sparse wall preview area \(area) of 778 supported square units, \(faces) triangles.")
     }
 }
 #endif

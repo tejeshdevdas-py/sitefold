@@ -13,8 +13,8 @@ permissions:
   contents: read
 jobs:
   solver:
-    runs-on: macos-26
-    timeout-minutes: 22
+    runs-on: ${{ github.run_attempt == 1 && 'macos-26-intel' || 'macos-26' }}
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
       - name: Type-check the device solver against the iPhone SDK
@@ -47,3 +47,11 @@ jobs:
         run: |
           swiftc -swift-version 5 ios/Sitefold/SurveyTypes.swift ios/Sitefold/SurveyArchive.swift ios/Sitefold/SurveyExport.swift ios/Tests/SurveyExportCheck.swift -o "$RUNNER_TEMP/export"
           "$RUNNER_TEMP/export"
+      - name: Recover original-size Rowan views with known cameras
+        if: ${{ !cancelled() }}
+        run: |
+          swiftc -O -swift-version 5 ios/Sitefold/Survey*.swift ios/Sitefold/StereoDepth.swift ios/Tests/SurveyRowan.swift -o "$RUNNER_TEMP/rowan"
+          curl --retry 3 -fsSL "https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Rowan-Capture.zip" -o "$RUNNER_TEMP/rowan.zip"
+          echo "48d0631b21e0890321a37e6ffc8c345a9ab8dbce169bb1d216ab7ecdcf8e6dae  $RUNNER_TEMP/rowan.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/rowan.zip" -d "$RUNNER_TEMP/rowan-input"
+          "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/rowan-input"

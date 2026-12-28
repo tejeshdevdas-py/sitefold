@@ -97,7 +97,7 @@ export async function reconstructOnDevice(project, progress, signal, retry = fal
 
 export function canAutoMerge(model) {
   return (
-    model.stats.source === 'realitykit' &&
+    (model.stats.source === 'realitykit' || (model.stats.source === 'sitefold' && !!model.detail)) &&
     model.stats.confidence >= 0.8 &&
     model.stats.residual <= 0.1 &&
     !model.warnings.length &&

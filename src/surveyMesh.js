@@ -16,6 +16,44 @@ function numbers(a, length) {
   return a.map((x) => finite(x, -1e5, 1e5))
 }
 
+// Only retain an opaque native key, never a path or a user-supplied URL.
+export function readDetail(raw, count) {
+  const { id, triangles, pixels, views, maxWidth, maxHeight, bytes } = raw
+  check(typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))
+  check(
+    [triangles, pixels, views, maxWidth, maxHeight, bytes].every(
+      (n) => Number.isSafeInteger(n) && n > 0,
+    ),
+  )
+  check(maxWidth <= 16384 && maxHeight <= 16384 && maxWidth * maxHeight <= 64000000)
+  check(
+    views === count &&
+      views >= 6 &&
+      views <= 400 &&
+      pixels >= maxWidth * maxHeight &&
+      pixels <= views * maxWidth * maxHeight,
+  )
+  return { id, triangles, pixels, views, maxWidth, maxHeight, bytes }
+}
+
+function readFit(input) {
+  const m = numbers(input, 16)
+  check(m[12] === 0 && m[13] === 0 && m[14] === 0 && m[15] === 1)
+  // The solve may be non-metric. Check a normalized proper similarity
+  // independently of the size of one unit in reconstruction space.
+  const s = Math.hypot(m[0], m[1], m[2])
+  check(s > 1e-6)
+  const rows = [0, 4, 8].map((i) => m.slice(i, i + 3).map((v) => v / s))
+  const dot = (a, b) => a.reduce((r, x, i) => r + x * b[i], 0)
+  for (const [i, row] of rows.entries()) {
+    check(Math.abs(dot(row, row) - 1) < 1e-4)
+    for (const other of rows.slice(0, i)) check(Math.abs(dot(row, other)) < 1e-4)
+  }
+  const [[a, b, c], [d, e, f], [g, h, i]] = rows
+  check(a * (e * i - f * h) + b * (f * g - d * i) + c * (d * h - e * g) > 0)
+  return m
+}
+
 function transform(a) {
   const m = numbers(a, 16)
   check(m[12] === 0 && m[13] === 0 && m[14] === 0 && m[15] === 1)
@@ -63,8 +101,9 @@ export function readSurveyMesh(data, validateJpeg) {
   const bounds = numbers(data.bounds, 5)
   check(bounds.slice(2).every((n) => n > 0 && n <= 1000))
   const { faces } = meshBuffers(data)
-  const photos = finite(stats.photos, 6, 120)
-  const native = stats.source === 'realitykit'
+  const detailed = stats.source === 'sitefold'
+  const photos = finite(stats.photos, 6, detailed ? 400 : 120)
+  const native = stats.source === 'realitykit' || detailed
   const used = finite(native ? stats.accepted : stats.cameras, 3, photos)
   check(Number.isInteger(photos) && Number.isInteger(used))
   return {
@@ -73,6 +112,9 @@ export function readSurveyMesh(data, validateJpeg) {
     indices,
     uv,
     bounds,
+    ...(detailed
+      ? { detail: { ...readDetail(data.detail, used), fit: readFit(data.detail.fit) } }
+      : {}),
     atlas: validateJpeg(atlas, 4096),
     warnings: warnings.map((w) => {
       check(typeof w === 'string' && w.length <= 500)
@@ -84,7 +126,7 @@ export function readSurveyMesh(data, validateJpeg) {
       photos,
       triangles: faces.length / 3,
       ...(native
-        ? { source: 'realitykit', accepted: used }
+        ? { source: stats.source, accepted: used }
         : {
             cameras: used,
             points: finite(stats.points, 0, 1e8),

@@ -4,6 +4,24 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		AF00000000000000000000E8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		AF00000000000000000000F8 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E8; };
+		AF00000000000000000000E0 /* SurveyTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurveyTypes.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000F0 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E0; };
+		AF00000000000000000000E1 /* SurveyArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurveyArchive.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000F1 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E1; };
+		AF00000000000000000000E2 /* SurveyExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurveyExport.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000F2 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E2; };
+		AF00000000000000000000E3 /* SurveyFusion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurveyFusion.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000F3 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E3; };
+		AF00000000000000000000E4 /* SurveyPoses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurveyPoses.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000F4 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E4; };
+		AF00000000000000000000E5 /* SurveyReconstruction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurveyReconstruction.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000F5 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E5; };
+		AF00000000000000000000E6 /* SurveyStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurveyStorage.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000F6 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E6; };
+		AF00000000000000000000E7 /* StereoDepth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StereoDepth.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000F7 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E7; };
 		AF00000000000000000000B0 /* PhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PhotoCapture.swift"; sourceTree = "<group>"; };
 		AF00000000000000000000C0 = {isa = PBXBuildFile; fileRef = AF00000000000000000000B0; };
 		AF00000000000000000000B1 /* PhotoMesh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PhotoMesh.swift"; sourceTree = "<group>"; };
@@ -37,7 +55,16 @@
 				AF00000000000000000000B0 /* PhotoCapture.swift */,
 				AF00000000000000000000B1 /* PhotoMesh.swift */,
 				AF00000000000000000000B2 /* PhotoTransfer.swift */,
+				AF00000000000000000000E0 /* SurveyTypes.swift */,
+				AF00000000000000000000E1 /* SurveyArchive.swift */,
+				AF00000000000000000000E2 /* SurveyExport.swift */,
+				AF00000000000000000000E3 /* SurveyFusion.swift */,
+				AF00000000000000000000E4 /* SurveyPoses.swift */,
+				AF00000000000000000000E5 /* SurveyReconstruction.swift */,
+				AF00000000000000000000E6 /* SurveyStorage.swift */,
+				AF00000000000000000000E7 /* StereoDepth.swift */,
 				AF0000000000000000000005 /* Assets.xcassets */,
+				AF00000000000000000000E8 /* PrivacyInfo.xcprivacy */,
 				AF0000000000000000000006 /* Sitefold.html */,
 			);
 			path = Sitefold;
@@ -67,6 +94,14 @@
 				AF00000000000000000000C0 /* PhotoCapture.swift */,
 				AF00000000000000000000C1 /* PhotoMesh.swift */,
 				AF00000000000000000000C2 /* PhotoTransfer.swift */,
+				AF00000000000000000000F0 /* SurveyTypes.swift */,
+				AF00000000000000000000F1 /* SurveyArchive.swift */,
+				AF00000000000000000000F2 /* SurveyExport.swift */,
+				AF00000000000000000000F3 /* SurveyFusion.swift */,
+				AF00000000000000000000F4 /* SurveyPoses.swift */,
+				AF00000000000000000000F5 /* SurveyReconstruction.swift */,
+				AF00000000000000000000F6 /* SurveyStorage.swift */,
+				AF00000000000000000000F7 /* StereoDepth.swift */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -76,6 +111,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AF0000000000000000000015 /* Assets.xcassets */,
+				AF00000000000000000000F8 /* PrivacyInfo.xcprivacy */,
 				AF0000000000000000000016 /* Sitefold.html */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -165,7 +201,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -200,7 +236,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

@@ -87,6 +87,18 @@ test('Native registration recovers metric scale, translation, yaw and tilt from 
     const input = moved(source, ...params)
     const original = input.vertices.slice()
     const result = alignNativeMesh(input, floors)
+    const mapped = input.vertices.map((_, i) => {
+      const start = i - (i % 3),
+        j = 4 * (i % 3)
+      const m = result.fit
+      return (
+        m[j] * input.vertices[start] +
+        m[j + 1] * input.vertices[start + 1] +
+        m[j + 2] * input.vertices[start + 2] +
+        m[j + 3]
+      )
+    })
+    check(mapped, result.vertices, 0.00001)
     assert.deepEqual(input.vertices, original)
     check(result.vertices, source.vertices, 0.07)
     assert.deepEqual(result.alternatives, [])

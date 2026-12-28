@@ -1,5 +1,5 @@
 import { exteriorWalls } from './exteriorGeometry.js'
-import { identity, meshBuffers } from './surveyMesh.js'
+import { identity, meshBuffers, readDetail } from './surveyMesh.js'
 import { validateJpeg } from './exterior.js'
 import { alignNativeMesh } from './nativeAlignment.js'
 
@@ -18,7 +18,7 @@ export function unpackReconstruction(bytes) {
   if (
     !Number.isInteger(photos) ||
     photos < 6 ||
-    photos > 120 ||
+    photos > (raw.detail ? 400 : 120) ||
     !Number.isInteger(skipped) ||
     skipped < 0 ||
     photos - skipped < 3 ||
@@ -28,7 +28,8 @@ export function unpackReconstruction(bytes) {
   )
     throw Error('Not enough usable photos. Include six or more overlapping views.')
   validateJpeg(atlas, 4096)
-  return { ...meshBuffers(raw), photos, skipped, atlas, warnings }
+  const detail = raw.detail ? readDetail(raw.detail, photos - skipped) : null
+  return { ...meshBuffers(raw), photos, skipped, atlas, warnings, detail }
 }
 
 function clearWallCores(vertices, floors) {
@@ -158,11 +159,12 @@ export function fitReconstruction(input, floors, pixels) {
     indices: encode(surface.faces),
     uv: encode(surface.coords),
     matrix: identity,
+    ...(input.detail ? { detail: { ...input.detail, fit: fit.fit } } : {}),
     alternatives: fit.alternatives,
     bounds: fit.bounds,
     warnings: warnings.slice(0, 12),
     stats: {
-      source: 'realitykit',
+      source: input.detail ? 'sitefold' : 'realitykit',
       photos,
       accepted: photos - skipped,
       residual: fit.residual,

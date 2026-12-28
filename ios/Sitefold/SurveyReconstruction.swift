@@ -86,6 +86,7 @@ enum SurveyReconstruction {
 
     static func reconstruct(cameras: [SurveyCamera], photos: Int, warnings: [String], work: URL,
                             forceCPU: Bool = false,
+                            store: (SurveyArchive) throws -> Void = { try $0.commit() },
                             update: @escaping @Sendable (String, Double) async -> Void) async throws -> String {
         let total = cameras.count
         guard total >= 6, total <= photos, photos <= 400 else { throw PoseError.insufficient }
@@ -100,7 +101,9 @@ enum SurveyReconstruction {
         guard active.count >= 6 else {
             throw SurveyError("Too few overlapping views with depth. Move between shots and include adjacent sides.")
         }
-        let peers = graph.map { $0.filter { active.contains($0) } }
+        let peers: [[Int]] = graph.enumerated().map { index, choices in
+            active.contains(index) ? choices.filter { active.contains($0) } : []
+        }
         let ids = active.sorted()
         var notices = warnings
         if ids.count < total { notices.append("Some camera views lacked two overlapping neighbours. Check coverage.") }
@@ -154,7 +157,10 @@ enum SurveyReconstruction {
         for i in ids { try? FileManager.default.removeItem(at: lumaURL(i)) }
         await update("Combining depth maps and preserving edges", 0.85)
         try SurveyFusion.fuse(cameras: cameras, neighbors: peers, load: depth,
-                              emit: { try archive.append($0) }, preview: false)
+                              emit: { try archive.append($0) }, preview: false, progress: { i in
+            let k = ids.firstIndex(of: i) ?? 0
+            Task { await update("Fusing view \(k + 1) of \(ids.count)", 0.85 + 0.1 * Double(k) / Double(ids.count)) }
+        })
         try Task.checkCancellation()
         await update("Building the alignment preview", 0.95)
         let preview = try SurveyPreview(images: ids, archive: archive)
@@ -162,7 +168,7 @@ enum SurveyReconstruction {
                               emit: { try preview.append($0) }, preview: true)
         let detail = try archive.finish(cameras: cameras, selected: ids)
         let json = try preview.json(detail: detail, photos: photos, notices: notices, work: work)
-        try archive.commit()
+        try store(archive)
         return json
     }
 }

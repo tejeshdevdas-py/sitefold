@@ -47,7 +47,21 @@ export async function scanRoom() {
   return response ? JSON.parse(response) : null
 }
 
-async function share(blob, name) {
+export async function hasDetailedModel(id) {
+  if (!handlers?.sitefoldDetail || !handlers.sitefoldShare) return false
+  return handlers.sitefoldDetail.postMessage({ id }).catch(() => false)
+}
+
+export function cancelDetailedExport() {
+  handlers?.sitefoldDetail?.postMessage({ cancel: true }).catch(() => {})
+}
+
+export async function shareDetailedModel(blob, name, model, textures, roof) {
+  const { id, fit } = model.detail
+  return share(blob, name, { id, fit, bounds: model.bounds, adjustment: model.matrix, roof, textures })
+}
+
+async function share(blob, name, detail) {
   if (blob.size > 32 * 1024 * 1024)
     throw Error(
       'Exports in the iOS app are limited to 32 MB. Reduce the amount of photo data and retry.',
@@ -58,7 +72,7 @@ async function share(blob, name) {
     reader.onload = () => resolve(reader.result.split(',')[1])
     reader.readAsDataURL(blob)
   })
-  return handlers.sitefoldShare.postMessage({ name, base64 })
+  return handlers.sitefoldShare.postMessage({ name, base64, ...(detail ? { detail } : {}) })
 }
 
 export function nativeShare(blob, name) {

@@ -7,14 +7,23 @@ import simd
 enum SurveyFusion {
     static func fuse(cameras: [SurveyCamera], neighbors: [[Int]],
                      load: (Int) throws -> SurveyDepth,
-                     emit: (SurveyPatch) throws -> Void, preview: Bool) throws {
+                     emit: (SurveyPatch) throws -> Void, preview: Bool,
+                     progress: ((Int) -> Void)? = nil) throws {
         guard cameras.count == neighbors.count else { throw Failure.inconsistent }
-        let budget = 94_000 / max(1, cameras.count)
+        var cellsLeft = 94_000
+        var camerasLeft = neighbors.filter { !$0.isEmpty }.count
         for i in cameras.indices {
             try Task.checkCancellation()
+            guard !neighbors[i].isEmpty else { continue }
+            // Return the unused share of empty or partially covered views
+            // to later ones without exceeding the preview's face budget.
+            let budget = cellsLeft / camerasLeft
+            camerasLeft -= 1
+            if preview && budget == 0 { continue }
             let source = cameras[i]
             let field = try load(i)
             guard try usable(field, source) else { continue }
+            progress?(i)
             var peers = [Peer]()
             var seen: Set<Int> = [i]
             for j in neighbors[i] where seen.insert(j).inserted {
@@ -27,7 +36,7 @@ enum SurveyFusion {
             guard !peers.isEmpty else { continue }
 
             let sampler = Sampler(index: i, camera: source, field: field, peers: peers)
-            let lattice = Lattice(camera: source, maximumCells: preview ? budget : nil)
+            let lattice = Lattice(camera: source, maximumCells: preview ? sampler.previewCells(budget) : nil)
             var mesh = Batch(camera: i)
             var previous: Band?
             // One band of look-ahead is enough to stitch every internal
@@ -46,6 +55,7 @@ enum SurveyFusion {
                 try last.triangulate(using: sampler, mesh: &mesh, emit: emit)
             }
             try mesh.flush(emit)
+            if preview { cellsLeft -= (mesh.faces + 1) / 2 }
         }
     }
 
@@ -153,20 +163,41 @@ enum SurveyFusion {
             return owned ? fused : -fused
         }
 
-        // At preview spacing, a missing single pixel should not remove an
-        // entire facade patch. Search only a small fraction of a cell.
-        func near(_ x: Int, _ y: Int, radius: Int) -> Float {
-            let direct = depth(x, y)
-            if direct != 0 { return direct }
-            var r = 1
-            while r <= radius {
-                for (i, j) in [(x - r, y), (x + r, y), (x, y - r), (x, y + r)] {
-                    let d = depth(i, j)
-                    if d != 0 { return d }
-                }
-                r *= 2
+        // Adapt the preview's probe spacing to local depth availability.
+        // A sparse wall of supported clusters should not disappear because
+        // all of the intervening lattice points fell between those clusters.
+        func previewCells(_ budget: Int) -> Int {
+            var supported = 0
+            // Jitter a regular grid so that repeated patterns do not alias it.
+            for i in 0..<256 {
+                let x = ((i % 16) * 16 + (i * 13 + i / 16 * 7) % 16) * camera.width / 256
+                let y = ((i / 16) * 16 + (i * 11 + i / 16 * 3) % 16) * camera.height / 256
+                if depth(x, y) != 0 { supported += 1 }
             }
-            return 0
+            if supported >= 96 { return budget }
+            // Bound the density correction on small images and when most
+            // samples saw sky. A missed probe never discards a whole view.
+            let maxSpacing = min(16, max(1, min(camera.width, camera.height) / 16))
+            let pixels = (camera.width - 1) * (camera.height - 1)
+            let bySupport = pixels * supported / (256 * 16)
+            return min(budget, max(bySupport, pixels / (maxSpacing * maxSpacing)))
+        }
+
+        // Search small square rings around an empty preview sample. Keep the
+        // actual hit coordinates for both geometry and texture projection.
+        func near(_ x: Int, _ y: Int, radius: Int) -> (Float, SIMD2<Float>) {
+            let direct = depth(x, y)
+            if direct == 0 && radius > 0 {
+                for r in 1...radius {
+                    for k in -r..<r {
+                        for (i, j) in [(x+k,y-r), (x+r,y+k), (x-k,y+r), (x-r,y-k)] {
+                            let d = depth(i, j)
+                            if d != 0 { return (d, SIMD2(Float(i), Float(j))) }
+                        }
+                    }
+                }
+            }
+            return (direct, SIMD2(Float(x), Float(y)))
         }
     }
 
@@ -205,6 +236,7 @@ enum SurveyFusion {
         let start: Int
         let rows: Int
         var depth: [Float]
+        var hits = [SIMD2<Float>]()
         var corner: [Bool]
         var leaves: [UInt8]
 
@@ -220,11 +252,14 @@ enum SurveyFusion {
             leaves = Array(repeating: 0, count: count * w)
             if grid.preview {
                 let radius = min(8, Int(min(grid.sx, grid.sy)) / 4)
+                hits.reserveCapacity(size)
                 for r in 0...count {
                     try Task.checkCancellation()
                     for x in 0..<w {
                         let p = grid.pixel(x, y + r)
-                        depth[r*w + x] = sampler.near(Int(p.x), Int(p.y), radius: radius)
+                        let hit = sampler.near(Int(p.x), Int(p.y), radius: radius)
+                        depth[r*w + x] = hit.0
+                        hits.append(hit.1)
                     }
                 }
                 return
@@ -331,7 +366,8 @@ enum SurveyFusion {
         }
 
         private func pixel(_ i: Int) -> SIMD2<Float> {
-            grid.pixel(i % grid.width, start + i / grid.width)
+            if grid.preview { return hits[i] }
+            return grid.pixel(i % grid.width, start + i / grid.width)
         }
 
         // A preview triangle spans several full-resolution pixels. Guard
@@ -341,9 +377,10 @@ enum SurveyFusion {
             let u = pixel(a), v = pixel(b)
             let da = 1 / abs(depth[a]), db = 1 / abs(depth[b])
             let tolerance = min(0.045, max(0.008, 4 * grid.pitch))
+            let radius = min(8, max(1, Int(min(grid.sx, grid.sy)) / 4))
             for t: Float in [0.25, 0.5, 0.75] {
                 let xy = u + (v - u) * t
-                let z = abs(sampler.near(Int(xy.x.rounded()), Int(xy.y.rounded()), radius: 1))
+                let z = abs(sampler.near(Int(xy.x.rounded()), Int(xy.y.rounded()), radius: radius).0)
                 if abs(z * (da + t * (db - da)) - 1) > tolerance { return false }
             }
             return true
@@ -359,6 +396,8 @@ enum SurveyFusion {
             let limit = min(grid.preview ? Float(0.3) : 0.065, max(0.006, span * grid.pitch * 7))
             if high - low > limit * low { return false }
             if !grid.preview || span < 2 { return true }
+            let ab = pixel(b) - pixel(a), ac = pixel(c) - pixel(a)
+            if ab.x * ac.y - ab.y * ac.x >= 0 { return false }
             return supported(a, b, sampler) && supported(b, c, sampler) && supported(c, a, sampler)
         }
 
@@ -440,6 +479,7 @@ enum SurveyFusion {
     private struct Batch {
         let camera: Int
         var base = 0
+        var faces = 0
         var positions = [SIMD3<Float>]()
         var uv = [SIMD2<Float>]()
         var indices = [UInt32]()
@@ -449,6 +489,7 @@ enum SurveyFusion {
             try Task.checkCancellation()
             try emit(SurveyPatch(camera: camera, positions: positions, uv: uv, indices: indices))
             base += positions.count
+            faces += indices.count / 3
             positions.removeAll(keepingCapacity: true)
             uv.removeAll(keepingCapacity: true)
             indices.removeAll(keepingCapacity: true)
