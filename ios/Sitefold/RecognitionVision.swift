@@ -33,8 +33,6 @@ enum RecognitionVision {
         var observations = [RoomRecognition.Opening]()
         var marker = [[RecognitionRay]]()
         var classified = [[RoomRecognition.FurnitureVote]](repeating: [], count: footprints.count)
-        // Run box classification on a bounded set spanning the whole capture.
-        // Read every calibrated view for the small printable marker.
         let count = min(36, cameras.count)
         let reviewed = Set((0..<count).map { $0*(cameras.count-1)/max(1,count-1) })
         for (i, camera) in cameras.enumerated() {

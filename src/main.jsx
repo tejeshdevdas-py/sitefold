@@ -21,6 +21,7 @@ import {
   ScanLine,
   Scan,
   ClipboardList,
+  Layers,
   Calculator,
   Check,
   HardDrive,
@@ -46,6 +47,11 @@ import Plan from './Plan.jsx'
 const Scene = lazy(() => import('./Scene.jsx'))
 const Compare = lazy(() => import('./Compare.jsx'))
 const PlanReview = lazy(() => import('./PlanReview.jsx'))
+const FieldStudio = lazy(() => import('./FieldStudio.jsx'))
+const TwinStudio = lazy(() => import('./TwinStudio.jsx'))
+const BuildingSheets = lazy(() => import('./BuildingSheets.jsx'))
+const MeasurementCheck = lazy(() => import('./MeasurementCheck.jsx'))
+const FormStudio = lazy(() => import('./FormStudio.jsx'))
 const Lidar = lazy(() => import('./Lidar.jsx'))
 const StairReview = lazy(() => import('./StairReview.jsx'))
 const BuildingDownload = lazy(() => import('./BuildingDownload.jsx'))
@@ -98,6 +104,7 @@ function App({ initial, library, storageOK }) {
     file = useRef(),
     plate = useRef()
   const floor = project.floors.find((f) => f.id === floorId) || project.floors[0]
+  const formRoom = floor.rooms.find((r) => r.id === sel.room) ?? floor.rooms[0]
   const mobile = () => window.matchMedia('(max-width: 760px)').matches
   const select = (s, reveal = false) => {
     setSel(s)
@@ -586,6 +593,9 @@ function App({ initial, library, storageOK }) {
                 <Choice icon={Box} onClick={() => open('photogrammetry')}>
                   Photogrammetry
                 </Choice>
+                <Choice icon={Layers} onClick={() => open('studio')}>
+                  Project studio
+                </Choice>
                 <Choice icon={ListChecks} onClick={() => open('review')}>
                   Plan review
                 </Choice>
@@ -871,6 +881,95 @@ function App({ initial, library, storageOK }) {
             close={close}
             addScan={addScan}
             addMergedRooms={addMergedRooms}
+            addBuilding={(name, floors) => buildFloors(floors, newProject(name))}
+          />
+        </Suspense>
+      )}
+      {modal === 'validate' && (
+        <Modal title="Verify measurements" close={close} wide>
+          <Suspense fallback={<div role="status">Opening measurement check…</div>}>
+            <MeasurementCheck
+              project={project}
+              floor={floor}
+              room={formRoom}
+              units={units}
+              close={close}
+            />
+          </Suspense>
+        </Modal>
+      )}
+      {modal === 'sheets' && (
+        <Modal title="Elevations and sections" close={close} wide>
+          <Suspense fallback={<div role="status">Preparing drawings…</div>}>
+            <BuildingSheets project={project} floor={floor} units={units} close={close} />
+          </Suspense>
+        </Modal>
+      )}
+      {modal === 'forms' && (
+        <Modal title="Architectural forms" close={close} wide>
+          {formRoom ? (
+            <Suspense fallback={<div role="status">Opening design tools…</div>}>
+              <FormStudio
+                key={formRoom.id}
+                project={project}
+                floor={floor}
+                room={formRoom}
+                units={units}
+                close={close}
+                apply={(next) => {
+                  readProject({ ...project, floors: replace(project.floors, next) })
+                  modify(next)
+                  reset()
+                  go('plan')
+                  close()
+                }}
+              />
+            </Suspense>
+          ) : (
+            <p>Add a room first to design architectural forms.</p>
+          )}
+        </Modal>
+      )}
+      {modal === 'twin' && (
+        <Modal title="Digital twin" close={close} wide>
+          <Suspense fallback={<div role="status">Opening viewer…</div>}>
+            <TwinStudio project={project} floor={floor} units={units} close={close} />
+          </Suspense>
+        </Modal>
+      )}
+      {(modal === 'studio' || modal.startsWith('studio-')) && (
+        <Suspense
+          fallback={
+            <div className="sf-toast" role="status">
+              Opening studio…
+            </div>
+          }
+        >
+          <FieldStudio
+            project={project}
+            floor={floor}
+            units={units}
+            close={close}
+            open={(name, id) => {
+              if (id) select({ room: id })
+              open(name)
+            }}
+            selected={sel.room}
+            initial={modal.split('-')[1]}
+            jump={(floorId, room) => {
+              switchFloor(floorId)
+              select({ room })
+              request({ type: 'focus', id: room })
+            }}
+            apply={(patch, message, done) => {
+              update(patch)
+              if (done) {
+                close()
+                reset()
+                go('plan')
+                toast(message)
+              }
+            }}
           />
         </Suspense>
       )}

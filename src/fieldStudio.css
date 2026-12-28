@@ -1,0 +1,282 @@
+.sf-modal.wide:has(.fs-studio) {
+  width: min(1080px, 96vw);
+  max-width: 96vw;
+}
+.fs-studio {
+  font-size: 14px;
+  line-height: 1.42;
+  --ink: #163733;
+  --sea: #087562;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.fs-studio * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.fs-studio button,
+.fs-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 39px;
+  background: #fff;
+  border: 1px solid #d5e0dc;
+  border-radius: 9px;
+  padding: 8px 13px;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.fs-studio button:hover,
+.fs-upload:hover {
+  border-color: var(--sea);
+}
+.fs-studio button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.fs-studio button[aria-pressed='true'] {
+  background: #e2f4ee;
+  color: #066c59;
+  border-color: #94cebf;
+}
+.fs-studio nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border-bottom: 1px solid #dce5e2;
+  padding-bottom: 13px;
+}
+.fs-studio nav button {
+  border-color: transparent;
+  padding: 6px 11px;
+}
+.fs-studio .fs-primary,
+.fs-controls .fs-upload {
+  background: var(--sea);
+  color: white;
+}
+.fs-upload {
+  position: relative;
+  overflow: hidden;
+}
+.fs-upload:focus-within {
+  outline: 2px solid #154ec7;
+}
+.fs-upload input {
+  opacity: 0;
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+.fs-level,
+.fs-buttons,
+.fs-stock {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.fs-level {
+  margin: 12px 0;
+  font-weight: 620;
+}
+.fs-level > span {
+  display: block;
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fs-level > button:first-of-type {
+  margin-left: auto;
+}
+.fs-level > select {
+  max-width: 260px;
+}
+.fs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.fs-view,
+.fs-controls,
+.fs-choice,
+.fs-controls form {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.fs-sheet {
+  overflow: hidden;
+  margin: 0;
+  background: #f4f8f6 radial-gradient(#dbe7e3 0.95px, transparent 1px) 0 0/14px 14px;
+  border: 1px solid #dbe5e1;
+  border-radius: 14px;
+}
+.fs-sheet > svg {
+  display: block;
+  width: 100%;
+  height: clamp(245px, 44vh, 480px);
+  padding: 10px;
+}
+.fs-sheet figcaption {
+  padding: 10px 14px;
+  border-top: 1px solid #dbe5e1;
+  background: #ffffffdf;
+  text-align: center;
+  color: #47675e;
+  font-size: 13px;
+}
+.fs-studio h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 670;
+  letter-spacing: -0.3px;
+}
+.fs-studio p {
+  margin: 0;
+  color: #516661;
+  font-size: 13px;
+  line-height: 1.48;
+}
+.fs-studio label:not(.fs-upload) {
+  display: grid;
+  gap: 5px;
+  font-weight: 570;
+  font-size: 13px;
+}
+.fs-studio input:not([type='file']),
+.fs-studio textarea,
+.fs-studio select {
+  padding: 9px 10px;
+  border: 1px solid #cedbd5;
+  color: var(--ink);
+  border-radius: 8px;
+  background: white;
+  font-size: 14px;
+  max-width: 100%;
+  min-height: 38px;
+  accent-color: var(--sea);
+}
+.fs-studio input[type='range'] {
+  width: 100%;
+  padding: 0;
+  min-height: 24px;
+}
+.fs-studio progress {
+  width: 100%;
+  accent-color: var(--sea);
+}
+.fs-view details {
+  border-top: 1px solid #e3ebe8;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.fs-view details p {
+  margin-top: 7px;
+}
+.fs-choice {
+  border: 1px solid #dce6e2;
+  padding: 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.fs-metrics,
+.fs-pair {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.fs-metrics > div {
+  background: #f3f7f6;
+  border-radius: 10px;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+}
+.fs-metrics strong {
+  font-size: clamp(14px, 1.55vw, 19px);
+  font-weight: 655;
+  letter-spacing: -0.3px;
+}
+.fs-metrics small {
+  font-size: 12px;
+  color: #516661;
+}
+.fs-pair {
+  grid-template-columns: 1fr 1fr;
+}
+.fs-buttons button {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 6px 9px;
+}
+.fs-stock > svg {
+  height: 95px;
+  width: 40%;
+}
+.fs-stock > div {
+  overflow: auto;
+  max-height: 120px;
+}
+.fs-empty {
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+  padding: 40px 10px;
+}
+.fs-warning {
+  padding: 10px 13px;
+  background: #fff1df;
+  color: #8b481c;
+  margin-bottom: 10px;
+  border-radius: 8px;
+}
+@media (max-width: 780px) {
+  .sf-modal.wide:has(.fs-studio) > div {
+    padding: 15px;
+  }
+  .fs-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .fs-studio nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+  }
+  .fs-studio nav button {
+    flex-direction: column;
+    font-size: 12px;
+    gap: 3px;
+    padding: 5px 2px;
+  }
+  .fs-sheet > svg {
+    height: clamp(200px, 32vh, 310px);
+  }
+  .fs-metrics > div {
+    padding: 9px 6px;
+  }
+  .fs-level > select {
+    max-width: 52%;
+  }
+  .fs-level > button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .fs-level > span {
+    font-size: 12px;
+  }
+  .fs-studio input:not([type='file']),
+  .fs-studio textarea,
+  .fs-studio select {
+    font-size: 16px;
+  }
+}

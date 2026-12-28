@@ -102,7 +102,51 @@ struct WalkCheck {
         check(!gate.update(WalkPoint(4.4,1.5),timestamp: 3.6), "Two poses beyond the door are insufficient")
         check(gate.update(WalkPoint(4.5,1.5),timestamp: 3.7), "A sustained crossing through the span splits the capture")
 
-        print("PASS WalkCheck: rotated rooms, revisit with outlier, false loops, partial capture, overlap rollback, undo, uncertainty, origin, doorway")
+        var storeys = WalkStoreys<String>(roomLimit: 12)
+        check(storeys.setFloor(-1.42), "The first floor uses the measured AR height")
+        check(storeys.capture("ground entrance",observation: footprint(roomA,anchorFeatures)) == .added,
+              "The ground floor records its first room")
+        check(storeys.capture("ground office",observation: footprint(roomB,[:])) == .added,
+              "The ground floor records a second room before going upstairs")
+        check(storeys.capture("ground entrance revisited",observation: footprint(revisited,driftedFeatures)) == .revisited(0),
+              "A downstairs revisit corrects the live camera transform before ascent")
+        let corrected = storeys.walk.cameraTransform
+        let originBeforeAscent = storeys.sharedOrigin
+        check(storeys.continueUpstairs(), "The reviewed ground floor can be saved before walking upstairs")
+        check(storeys.walk.cameraTransform == corrected && !storeys.walk.canUndo,
+              "A new level inherits loop correction but has independent undo history")
+        check(storeys.levels.count == 1 && storeys.sharedOrigin == originBeforeAscent,
+              "An unfinished ascent can export the ground floor in its original frame")
+        check(!storeys.setFloor(-1.42) && !storeys.setFloor(-0.2) && !storeys.setFloor(5.8),
+              "The previous floor, a low landing and a rise of over seven metres are rejected")
+        check(storeys.capture("stairs",observation: footprint(revisited,[:])) == .partial,
+              "Room evidence cannot be saved before confirming the floor upstairs")
+        check(storeys.setFloor(1.78), "The floor 3.20 metres above the ground floor can be confirmed")
+        check(storeys.capture("upstairs entrance",observation: footprint(revisited,driftedFeatures)) == .added,
+              "A room may overlap the outline and feature IDs of a room downstairs")
+        check(zip(storeys.walk.rooms[0].polygon,first).allSatisfy { walkDistance($0.0,$0.1) < 0.02 },
+              "The upstairs outline is placed with the carried camera correction")
+        check(storeys.continueUpstairs(), "A second completed level permits a continuous ascent")
+        var interrupted = storeys
+        interrupted.endTracking()
+        check(!interrupted.setFloor(4.92) && !interrupted.continueUpstairs(),
+              "A lost map cannot be used to confirm another level")
+        check(interrupted.levels.count == 2 && interrupted.roomCount == 3 && interrupted.sharedOrigin == originBeforeAscent,
+              "An interruption during ascent preserves the confirmed levels and shared frame")
+        check(storeys.setFloor(4.92), "The next rise is measured from the preceding level")
+        for i in 0..<9 {
+            let outline = roomA.map { $0 + WalkPoint(Double(i) * 6,0) }
+            check(storeys.capture("top room \(i)",observation: footprint(outline,[:])) == .added,
+                  "The top level uses the remaining room capacity")
+        }
+        let extra = roomA.map { $0 + WalkPoint(54,0) }
+        check(storeys.capture("over limit",observation: footprint(extra,[:])) == .roomLimit && !storeys.continueUpstairs(),
+              "The capture is capped at twelve rooms across all levels")
+        check(storeys.levels.count == 3 && near(storeys.levels[1].height - storeys.levels[0].height,3.2) &&
+              near(storeys.levels[2].height - storeys.levels[0].height,6.34) && storeys.sharedOrigin == originBeforeAscent,
+              "Three recorded levels share the original origin and have cumulative elevations")
+
+        print("PASS WalkCheck: rotated rooms, revisit with outlier, false loops, partial capture, overlap rollback, undo, uncertainty, origin, doorway, storeys")
     }
 
     private static func check(_ condition: @autoclosure () -> Bool, _ message: String) {

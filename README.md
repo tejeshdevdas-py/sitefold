@@ -8,11 +8,11 @@ Scan connected rooms, align floors by their staircases and reconstruct the outsi
 
 Choose **Room capture → Scan with camera** in the [native app](ios/README.md). Live scans use the rear camera and motion sensors to generate a floor plan, including wall lengths, floor area and perimeter. For images alone, choose **Photos only** and set the scale with one measured wall. Use a second measurement to check the plan. Review the ceiling and openings before adding the room to a floor.
 
-See the [camera room guide](ios/CameraRooms.md) for capture, measurement and accuracy limits. Both methods run locally on iOS and iPadOS 17 or later. A physical-device accuracy study is still needed. Try the [Studio example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Studio-Capture.zip) with its 64 indoor images, 5.20 m reference wall and generated room scan.
+See the [camera room guide](ios/CameraRooms.md) for capture, measurement and accuracy limits. Both methods run locally on iOS and iPadOS 17 or later. A physical-device accuracy study is still needed. Try the [Studio example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Studio-Capture.zip) with its 64 indoor images, 5.20 m reference wall and generated room scan.
 
 ## Reconstruct on iPhone and iPad
 
-The [native app](ios/README.md) processes overlapping photos, fits the textured mesh to the measured floors and exports the combined model on the device. It runs without a desktop, Python or a reconstruction service. Use [the app playground for iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Sitefold-iPad.zip) or [the Xcode project for iPhone and iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Sitefold-iOS.zip). The iPhone build needs signing before installation.
+The [native app](ios/README.md) processes overlapping photos, fits the textured mesh to the measured floors and exports the combined model on the device. It runs without a desktop, Python or a reconstruction service. Use [the app playground for iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-iPad.zip) or [the Xcode project for iPhone and iPad](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-iOS.zip). The iPhone build needs signing before installation.
 
 1. Use **Room capture** to scan the interior or open a measured project. Align multi-storey plans by their stairs first.
 2. Select **Project menu → Photogrammetry → Reconstruct on device** on an iPhone or iPad with iOS or iPadOS 17 or later and Metal. **Compact** reduces memory use on older devices. **Original resolution** keeps fine roof and balcony details. Both use [Sitefold’s camera calibration and reconstruction](ios/OriginalResolution.md). You can take photos or import existing images. Only the optional RoomPlan scanner needs LiDAR.
@@ -29,13 +29,13 @@ See the [capture guide](ios/README.md#add-a-photographic-exterior) for hardware 
 
 ![Rowan House recovered from forty unposed photos, with a cross gable, dormer and balcony](docs/photogrammetry.png)
 
-The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
+The [desktop engine](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Sitefold-Desktop.zip) estimates camera poses, matches depth across views and builds a textured exterior mesh. It fits that surface to the measured interior using walls, floor heights and openings. Visible dormers, balconies and intersecting roofs can be recovered without selecting a roof template.
 
 Extract the desktop package, run `python start_sitefold.py` and import your measured project backup. Choose **Photogrammetry → Choose photo set → Reconstruct and align**. Review the measured wall overlay, then **Merge with interior**. For unattended processing, the [batch command](photogrammetry/README.md#automatic-batch-merge) writes a merged project directly.
 
 Use overlapping views from multiple heights with visible roof details. The engine requires enough common wall geometry for registration. It can leave holes or noise where the images lack detail. See the [capture and setup guide](photogrammetry/README.md) for limitations, privacy and the synthetic verification procedure.
 
-Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.12.0/Rowan-Capture.zip)
+Try the synthetic Rowan House example in the browser with **Project menu → Import backup** followed by **3D view**. [Editable example](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-House.sitefold) · [Textured GLB](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-House.glb) · [Input photos and interior](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.20.0/Rowan-Capture.zip)
 
 ![Alder House with a fitted tile roof and brick elevations on a two-storey plan](docs/exterior.png)
 

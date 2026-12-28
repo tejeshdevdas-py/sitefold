@@ -1,4 +1,5 @@
 import { area, bounds, clockwise, perimeter } from './geometry.js'
+import { HALF_WALL, INFILL_HALF, physicalBuilding, wallProfile } from './bimModel.js'
 
 // STEP quoted strings are plain ASCII. Escape Unicode as code points, keeping
 // apostrophes, literal backslashes and control characters out of the syntax.
@@ -39,8 +40,6 @@ function globalId(key) {
   return quoted(result)
 }
 
-// Spatial exchange only. The plan describes room boundaries, not wall
-// constructions, exact floor-to-floor heights or surveyed site coordinates.
 export function exportIFC(project) {
   const rows = []
   function add(name, ...args) {
@@ -109,6 +108,170 @@ export function exportIFC(project) {
   group('project', root, [site])
   group('site', site, [building])
 
+  function body(item, kind) {
+    const rep = add('IFCSHAPEREPRESENTATION', context, "'Body'", quoted(kind), list([item]))
+    return add('IFCPRODUCTDEFINITIONSHAPE', '$', '$', list([rep]))
+  }
+
+  function brep(profile, delta) {
+    // Orient the profile in the extrusion direction. The start face uses
+    // the opposite winding so every edge has two oppositely directed uses.
+    let dot = 0
+    const first = profile[0]
+    for (let i = 1; i < profile.length - 1; i++) {
+      const [x, y, z] = profile[i].map((n, j) => n - first[j])
+      const [u, v, w] = profile[i + 1].map((n, j) => n - first[j])
+      dot += (y * w - z * v) * delta[0] + (z * u - x * w) * delta[1] + (x * v - y * u) * delta[2]
+    }
+    const ring = dot > 0 ? profile : [...profile].reverse()
+    const lower = ring.map((p) => point(...p))
+    const upper = ring.map((p) => point(...p.map((n, j) => n + delta[j])))
+    function face(refs) {
+      const loop = add('IFCPOLYLOOP', list(refs))
+      const boundary = add('IFCFACEOUTERBOUND', loop, '.T.')
+      return add('IFCFACE', list([boundary]))
+    }
+    const faces = [face([...lower].reverse()), face(upper)]
+    for (let i = 0; i < ring.length; i++) {
+      const j = (i + 1) % ring.length
+      faces.push(face([lower[i], lower[j], upper[j], upper[i]]))
+    }
+    return body(add('IFCFACETEDBREP', add('IFCCLOSEDSHELL', list(faces))), 'Brep')
+  }
+
+  function prism(points, bottom, top) {
+    return brep(
+      points.map((p) => [p.x, -p.y, bottom]),
+      [0, 0, top - bottom],
+    )
+  }
+
+  const placeAt = (parent) => add('IFCLOCALPLACEMENT', parent, origin)
+  function element(entity, key, label, placement, shape, ...attributes) {
+    return add(entity, id(key), '$', quoted(label), '$', '$', placement, shape, '$', ...attributes)
+  }
+
+  function voidElement(key, label, host, hostPlace, geometry) {
+    const placement = placeAt(hostPlace)
+    const opening = element('IFCOPENINGELEMENT', key, label, placement, geometry, '.OPENING.')
+    add('IFCRELVOIDSELEMENT', id('void:' + key), '$', '$', '$', host, opening)
+    return { opening, placement }
+  }
+
+  function products({ walls, slabs, fixtures, stairs }, key, parent, level) {
+    const contained = []
+    for (const w of walls) {
+      const wallKey = key + ':wall:' + w.key
+      const [edge, , , across] = wallProfile(w)
+      const n = w.line.normal
+      const d = [across.x - edge.x, edge.y - across.y, 0]
+      const profile = []
+      function vertex(s, h) {
+        const p = w.line.at(s)
+        const v = [p.x - n.x * HALF_WALL, -(p.y - n.y * HALF_WALL), h]
+        if (!profile.at(-1)?.every((x, i) => x === v[i])) profile.push(v)
+      }
+      vertex(w.start, 0)
+      vertex(w.end, 0)
+      for (const span of [...w.spans].reverse()) {
+        vertex(span.end, span.height)
+        vertex(span.start, span.height)
+      }
+      const at = placeAt(parent)
+      const host = element('IFCWALL', wallKey, 'Wall', at, brep(profile, d), '.NOTDEFINED.')
+      contained.push(host)
+      for (const o of w.openings) {
+        const openingKey = key + ':opening:' + o.key
+        const label = o.type === 'window' ? 'Window' : o.type === 'door' ? 'Door' : 'Passage'
+        const cut = prism(wallProfile(w, o.start, o.end, HALF_WALL + 0.003), o.bottom || -0.002, o.top)
+        const { opening, placement } = voidElement(openingKey, label + ' opening', host, at, cut)
+        if (o.type === 'passage') continue
+        const entity = o.type === 'window' ? 'IFCWINDOW' : 'IFCDOOR'
+        const infill = prism(wallProfile(w, o.start, o.end, INFILL_HALF[o.type]), o.bottom, o.top)
+        const fill = element(
+          entity,
+          key + ':fill:' + o.key,
+          label,
+          placeAt(placement),
+          infill,
+          real(o.top - o.bottom),
+          real(o.end - o.start),
+          '.' + label.toUpperCase() + '.',
+          '.NOTDEFINED.',
+          '$',
+        )
+        add('IFCRELFILLSELEMENT', id('fills:' + openingKey), '$', '$', '$', opening, fill)
+        contained.push(fill)
+      }
+    }
+    for (const s of slabs) {
+      const slabKey = key + ':slab:' + s.key
+      const at = placeAt(parent)
+      const slab = element(
+        'IFCSLAB',
+        slabKey,
+        s.name || 'Floor slab',
+        at,
+        prism(s.points, s.bottom, s.top),
+        '.FLOOR.',
+      )
+      contained.push(slab)
+      for (const hole of s.holes)
+        voidElement(
+          key + ':stair-opening:' + hole.key,
+          'Stair opening',
+          slab,
+          at,
+          prism(hole.points, s.bottom - 0.002, s.top + 0.002),
+        )
+    }
+    for (const f of fixtures) {
+      contained.push(
+        element(
+          f.entity,
+          key + ':fixture:' + f.key,
+          f.name,
+          placeAt(parent),
+          prism(f.points, f.bottom, f.top),
+          '.' + f.type + '.',
+        ),
+      )
+    }
+    for (const stair of stairs) {
+      const { a, b, far, profile, n, rise, run } = stair
+      const dx = (b.x - a.x) / (n * run)
+      const dy = (b.y - a.y) / (n * run)
+      const shape = brep(
+        profile.map(({ x, z }) => [a.x + dx * x, -(a.y + dy * x), z]),
+        [far.x - a.x, a.y - far.y, 0],
+      )
+      contained.push(
+        element(
+          'IFCSTAIRFLIGHT',
+          key + ':stair:' + stair.key,
+          'Stair flight',
+          placeAt(parent),
+          shape,
+          String(n),
+          String(n),
+          real(rise),
+          real(run),
+          '.STRAIGHT.',
+        ),
+      )
+    }
+    if (contained.length)
+      add(
+        'IFCRELCONTAINEDINSPATIALSTRUCTURE',
+        id('containment:' + key),
+        '$',
+        '$',
+        '$',
+        list(contained),
+        level,
+      )
+  }
+
   function space(room, key, parent) {
     // Keep the profile close to its local origin. Flipping Y changes the
     // winding, so reverse a screen-clockwise outline for positive extrusion.
@@ -118,8 +281,7 @@ export function exportIFC(project) {
     const loop = add('IFCPOLYLINE', list([...points, points[0]]))
     const profile = add('IFCARBITRARYCLOSEDPROFILEDEF', '.AREA.', '$', loop)
     const solid = add('IFCEXTRUDEDAREASOLID', profile, origin, up, real(room.height))
-    const rep = add('IFCSHAPEREPRESENTATION', context, "'Body'", "'SweptSolid'", list([solid]))
-    const shape = add('IFCPRODUCTDEFINITIONSHAPE', '$', '$', list([rep]))
+    const shape = body(solid, 'SweptSolid')
     const label = quoted(room.name || 'Room')
     const obj = add(
       'IFCSPACE',
@@ -155,8 +317,8 @@ export function exportIFC(project) {
     add('IFCRELDEFINESBYPROPERTIES', id('properties:' + key), '$', '$', '$', list([obj]), quantities)
     return obj
   }
-  let elevation = 0
-  const levels = project.floors.map((floor, i) => {
+  const levels = physicalBuilding(project.floors).levels.map((model, i) => {
+    const { floor, elevation } = model
     const key = 'floor:' + (floor.id || i)
     const place = add('IFCLOCALPLACEMENT', buildingAt, axis(0, 0, elevation))
     const level = add(
@@ -177,14 +339,14 @@ export function exportIFC(project) {
       level,
       floor.rooms.map((r, j) => space(r, 'space:' + (r.id || key + ':' + j), place)),
     )
-    elevation += floor.rooms.length ? Math.max(...floor.rooms.map((r) => r.height)) : 2.7
+    products(model, key, place, level)
     return level
   })
   group('building', building, levels)
   return [
     'ISO-10303-21;',
     'HEADER;',
-    "FILE_DESCRIPTION(('Sitefold spatial model'),'2;1');",
+    "FILE_DESCRIPTION(('Sitefold building model'),'2;1');",
     "FILE_NAME('Sitefold.ifc'," +
       quoted(new Date().toISOString().slice(0, 19)) +
       ",(''),(''),'Sitefold','Sitefold','');",

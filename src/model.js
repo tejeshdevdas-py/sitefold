@@ -226,6 +226,23 @@ function readFloor(f, ids, snapshot = false) {
     rooms: [],
     dimensions: array(f.dimensions, 500).map((l) => ({ id: id(l.id), a: point(l.a), b: point(l.b) })),
   }
+  if (!snapshot && f.rise != null) floor.rise = number(f.rise, 1.8, 7)
+  if (!snapshot && f.surveys != null) {
+    const seen = new Set()
+    floor.surveys = array(f.surveys, 24).map((entry) => {
+      const { id, name, rooms, dimensions } = readFloor(entry, new Set(), true)
+      if (seen.has(id)) throw Error('Duplicate visit')
+      seen.add(id)
+      return { id, name, rooms, dimensions, created: number(entry.created, 0, 8640000000000000) }
+    })
+  }
+  if (!snapshot && f.appliedChanges != null) {
+    floor.appliedChanges = array(f.appliedChanges, 200).map((v) => {
+      if (typeof v !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(v))
+        throw Error('Invalid change identifier')
+      return v
+    })
+  }
   if (f.underlay && !snapshot) {
     const u = f.underlay
     floor.underlay = { ...point(u), src: image(u.src), w: number(u.w, 0.01), h: number(u.h, 0.01) }

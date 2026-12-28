@@ -52,14 +52,14 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     @Published private(set) var ceiling: Double?
     @Published private(set) var failure: String?
     @Published var tool: Tool = .automatic
-    @Published private(set) var walk = WalkLedger<RoomPlanFit>()
+    @Published private(set) var storeys = WalkStoreys<RoomPlanFit>(roomLimit: Scan.roomLimit)
     @Published private(set) var coverage = WalkCoverage()
     @Published private(set) var walkMessage: String?
 
     let wholeFloor: Bool
     var walkPaused = false
 
-    private var lastTrackedPosition: FloorPoint?
+    private var lastTrackedPosition: SIMD3<Float>?
     private var nextRoomBoundary: [FloorPoint]?
     private var armedDoor: ArmedDoor?
 
@@ -89,13 +89,15 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
 
     var corners: [FloorPoint] { marks.filter { $0.kind == .corner }.map(\.position) }
     var jambs: [FloorPoint] { marks.filter { $0.kind == .door }.map(\.position) }
+    var walk: WalkLedger<RoomPlanFit> { storeys.walk }
+    var canContinueUpstairs: Bool { started && failure == nil && tracking && storeys.canContinue }
     var isReady: Bool {
         tracking && failure == nil && travelled && floorHeight != nil && nextRoomBoundary == nil &&
             (corners.isEmpty || corners.count >= 3) && jambs.count.isMultiple(of: 2)
     }
 
     func attach(_ view: ARSCNView) {
-        guard !started else { return }
+        guard !started, failure == nil else { return }
         started = true
         preview = view
         view.delegate = self
@@ -133,6 +135,7 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
 
     private func fail(_ message: String) {
         guard started else { return }
+        storeys.endTracking()
         stop()
         failure = message
     }
@@ -159,14 +162,26 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             tracking = false
             floorFrames = 0
             hint = "Hold steady. Face a well-lit, textured surface."
-            if floorHeight != nil, let lostSince, frame.timestamp - lostSince > 4 {
-                fail("Tracking was lost. Rescan the room from a well-lit starting point.")
+            if floorHeight != nil || storeys.roomCount > 0 {
+                switch frame.camera.trackingState {
+                case .limited(.relocalizing), .notAvailable:
+                    fail(trackingLostMessage)
+                default:
+                    if let lostSince, frame.timestamp - lostSince > 4 { fail(trackingLostMessage) }
+                }
             }
             return
         }
         lostSince = nil
         tracking = true
         let t = frame.camera.transform.columns.3
+        let cameraPosition = SIMD3(t.x,t.y,t.z)
+        if (floorHeight != nil || storeys.roomCount > 0), let prior = lastTrackedPosition,
+           simd_distance(prior,cameraPosition) > 0.9 {
+            return fail(wholeFloor ? "The camera position jumped. Review any saved rooms or restart in better light."
+                                  : "The camera position jumped. Restart in better light.")
+        }
+        lastTrackedPosition = cameraPosition
         let here = FloorPoint(Double(t.x),Double(t.z))
         position = here
         let axis = frame.camera.transform.columns.2
@@ -174,18 +189,23 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         heading = simd_length(direction) > 0.1 ? simd_normalize(direction) : nil
         let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         guard let floorHeight else {
-            hint = "Aim at a clear patch of floor. Move sideways until the circle turns green."
+            hint = storeys.completed.isEmpty
+                ? "Aim at a clear patch of floor. Move sideways until the circle turns green."
+                : "Keep the camera open as you go upstairs. On the next level, aim at a clear patch of floor."
             guard let query = view.raycastQuery(from: center, allowing: .existingPlaneGeometry, alignment: .horizontal),
                   let hit = view.session.raycast(query).first, let plane = hit.anchor as? ARPlaneAnchor else {
                 floorFrames = 0
                 return
             }
             let y = Double(hit.worldTransform.columns.3.y)
-            guard (0.55...2.35).contains(Double(t.y)-y) else { floorFrames = 0; return }
+            guard (0.55...2.35).contains(Double(t.y)-y),
+                  !wholeFloor || storeys.acceptsFloor(y) else { floorFrames = 0; return }
             if let (prior,level) = floorCandidate, prior == plane.identifier, abs(level-y) <= 0.025 {
                 floorFrames += 1
-            } else { floorFrames = 1 }
-            floorCandidate = (plane.identifier,y)
+            } else {
+                floorFrames = 1
+                floorCandidate = (plane.identifier,y)
+            }
             canMark = floorFrames >= 4
             if canMark {
                 hint = String(format: "Camera %.2f m above the surface. Check this is the floor.",Double(t.y)-y)
@@ -193,11 +213,6 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             return
         }
 
-        if let prior = lastTrackedPosition, floorDistance(prior,here) > 0.9 {
-            return fail(wholeFloor ? "The camera position jumped. Review any saved rooms or restart in better light."
-                                  : "The camera position jumped. Restart in better light.")
-        }
-        lastTrackedPosition = here
         let planes = frame.anchors.compactMap { $0 as? ARPlaneAnchor }
         // ARKit can replace an anchor when two horizontal patches merge.
         // A replacement must agree with the confirmed level and the last
@@ -381,6 +396,11 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         }
     }
 
+    private var trackingLostMessage: String {
+        wholeFloor ? "Tracking was lost. Review any saved rooms or start a new capture."
+                   : "Tracking was lost. Rescan the room from a well-lit starting point."
+    }
+
     // Use the finite boundary in anchor coordinates. The display rectangle
     // can rotate independently of a vertical plane's transform.
     private func wall(_ plane: ARPlaneAnchor, floor: Double) -> [Double]? {
@@ -415,7 +435,9 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             let center = CGPoint(x: view.bounds.midX,y: view.bounds.midY)
             guard let query = view.raycastQuery(from: center,allowing: .existingPlaneGeometry,alignment: .horizontal),
                   let hit = view.session.raycast(query).first, hit.anchor?.identifier == id,
-                  abs(Double(hit.worldTransform.columns.3.y)-level) < 0.025 else {
+                  abs(Double(hit.worldTransform.columns.3.y)-level) <= 0.025,
+                  (0.55...2.35).contains(Double(frame.camera.transform.columns.3.y)-level),
+                  !wholeFloor || storeys.setFloor(level) else {
                 floorFrames = 0
                 canMark = false
                 return
@@ -479,11 +501,9 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
         }
         let observation = WalkFootprint(outline: fit.corners,landmarks: nearby,coverage: segment.coverage,
                                         wallSupport: wallSupport(fit))
-        var next = walk
-        let outcome = next.capture(fit,observation: observation,limit: Scan.roomLimit)
+        let outcome = storeys.capture(fit,observation: observation)
         walkMessage = outcome.message
         guard outcome.accepted else { return false }
-        walk = next
         discardSegment()
         nextRoomBoundary = fit.corners
         walkMessage = outcome.message
@@ -520,13 +540,25 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
     }
 
     func undoRoom() {
-        var next = walk
-        guard next.undo() else { return }
-        walk = next
-        if let boundary = nextRoomBoundary, !next.rooms.contains(where: { $0.observation.outline == boundary }) {
+        guard storeys.undoRoom() else { return }
+        if let boundary = nextRoomBoundary, !walk.rooms.contains(where: { $0.observation.outline == boundary }) {
             nextRoomBoundary = nil
         }
         walkMessage = "Undid the last room save or alignment."
+    }
+
+    func continueUpstairs() -> Bool {
+        guard canContinueUpstairs, let frame = preview?.session.currentFrame,
+              case .normal = frame.camera.trackingState, storeys.continueUpstairs() else { return false }
+        discardSegment()
+        floorID = nil
+        floorHeight = nil
+        reference = nil
+        floorCandidate = nil
+        floorFrames = 0
+        missingFloorSince = nil
+        hint = "Keep the camera open as you go upstairs. On the next level, aim at a clear patch of floor."
+        return true
     }
 
     private func followDoorway(from here: FloorPoint, at time: TimeInterval) -> Bool {
@@ -541,7 +573,7 @@ final class RoomTracking: NSObject, ObservableObject, ARSCNViewDelegate {
             }
         }
         armedDoor = nil
-        guard isReady, !jambs.isEmpty, walk.rooms.count < Scan.roomLimit else { return false }
+        guard isReady, !jambs.isEmpty, storeys.roomCount < Scan.roomLimit else { return false }
         let height = floorHeight.flatMap { level in ceiling.map { $0 - level } }
         let candidate = corners.isEmpty ? outline : (try? RoomPlanFit.marked(corners,height: height))
         guard var fit = candidate, walkInside(here,fit.corners) else { return false }

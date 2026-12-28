@@ -34,6 +34,9 @@ export function transformFloor(floor, { turn = 0, dx = 0, dy = 0 }) {
     dimensions: floor.dimensions.map((l) => ({ ...l, a: move(l.a), b: move(l.b) })),
     ...(floor.underlay ? { underlay: rotate(floor.underlay) } : {}),
     ...(floor.baseline ? { baseline: transformFloor(floor.baseline, { turn, dx, dy }) } : {}),
+    ...(floor.surveys
+      ? { surveys: floor.surveys.map((visit) => transformFloor(visit, { turn, dx, dy })) }
+      : {}),
   }
 }
 

@@ -57,7 +57,7 @@ struct CameraRoom: View {
         }
         .onChange(of: scenePhase) { _,phase in
             if phase == .background && (tracking != nil || camera != nil || progress != nil) {
-                if let tracking, tracking.wholeFloor, !tracking.walk.rooms.isEmpty {
+                if let tracking, tracking.wholeFloor, tracking.storeys.roomCount > 0 {
                     tracking.disableWalk()
                 } else {
                     restart()
@@ -116,7 +116,7 @@ struct CameraRoom: View {
                         Label("Walk the whole floor",systemImage: "point.topleft.down.to.point.bottomright.curvepath").frame(maxWidth: .infinity)
                     }.buttonStyle(.bordered)
                         .accessibilityIdentifier("walkWholeFloor")
-                    Text("Save each room as you go. The camera keeps one map for this floor.").font(.footnote)
+                    Text("Save each room as you go. Review a level before continuing upstairs in the same camera session.").font(.footnote)
                 } else {
                     Text("Live tracking is unavailable here. You can still use overlapping photos.").foregroundStyle(.secondary)
                 }
@@ -334,7 +334,7 @@ private struct LiveRoomControls: View {
         if let failure = session.failure {
             VStack(spacing: 20) {
                 Text(failure).multilineTextAlignment(.center)
-                if session.wholeFloor, !session.walk.rooms.isEmpty {
+                if session.wholeFloor, session.storeys.roomCount > 0 {
                     Button("Review saved rooms",action: review).buttonStyle(.borderedProminent)
                 }
                 Button("Start over",action: restart).buttonStyle(.bordered)
@@ -371,6 +371,9 @@ private struct LiveRoomControls: View {
                         }
                     }
                 VStack(spacing: 10) {
+                    if session.wholeFloor, !session.storeys.completed.isEmpty {
+                        Text("Level \(session.storeys.levelNumber)").font(.headline)
+                    }
                     if session.floorHeight != nil {
                         Picker("Capture mode",selection: $session.tool) {
                             ForEach(RoomTracking.Tool.allCases,id: \.self) { tool in Text(tool.rawValue).tag(tool) }
@@ -383,6 +386,10 @@ private struct LiveRoomControls: View {
                     if session.floorHeight == nil {
                         Button("Set floor",action: session.mark)
                             .buttonStyle(.borderedProminent).disabled(!session.canMark)
+                        if session.wholeFloor, session.storeys.roomCount > 0 {
+                            Button("Review saved rooms",action: review)
+                                .font(.footnote).accessibilityIdentifier("reviewWalk")
+                        }
                     } else {
                         HStack(spacing: 12) {
                             if session.corners.isEmpty, let outline = session.outline {
@@ -391,7 +398,7 @@ private struct LiveRoomControls: View {
                                 Text(session.corners.isEmpty ? "\(session.walls.count/7) wall patches" : "\(session.corners.count) corners")
                             }
                             Text("\(session.jambs.count/2) doors")
-                            if session.wholeFloor { Text("\(session.walk.rooms.count) saved") }
+                            if session.wholeFloor { Text("\(session.storeys.roomCount) saved") }
                             else if session.ceiling != nil { Label("Ceiling",systemImage: "checkmark") }
                         }.font(.caption.monospacedDigit())
                         HStack {
@@ -408,7 +415,7 @@ private struct LiveRoomControls: View {
                         }
                         if session.wholeFloor {
                             HStack {
-                                Button("Review floor",action: review).disabled(session.walk.rooms.isEmpty)
+                                Button("Review scan",action: review).disabled(session.storeys.roomCount == 0)
                                     .accessibilityIdentifier("reviewWalk")
                                 Button("Discard segment",role: .destructive,action: session.discardSegment)
                                     .disabled(!session.travelled && session.marks.isEmpty)

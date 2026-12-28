@@ -123,7 +123,7 @@ struct CameraRoomReview: View {
     }
 
     private var difference: Double? {
-        guard let scale, let checkIndex, checkIndex != effectiveReference, let actual = number(comparison),
+        guard let scale, let checkIndex, checkIndex != reference, let actual = number(comparison),
               (0.12...100).contains(actual) else { return nil }
         return abs(fit.lengths[checkIndex]*scale - actual)
     }
@@ -202,7 +202,7 @@ struct CameraRoomReview: View {
                 Section {
                     Picker("Check another wall",selection: $checkIndex) {
                         Text("Optional").tag(Int?.none)
-                        ForEach(fit.corners.indices.filter { $0 != effectiveReference },id: \.self) { i in
+                        ForEach(fit.corners.indices.filter { $0 != reference },id: \.self) { i in
                             Text("Wall \(i+1)").tag(Optional(i))
                         }
                     }.onChange(of: checkIndex) { _,_ in comparison = "" }

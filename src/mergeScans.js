@@ -299,7 +299,14 @@ function extend(state, sources, base, options, budget) {
 
 export function mergeScans(
   scans,
-  { sharedFrame = false, anchors = [], pins = {}, includeObjects = true, kinds = [] } = {},
+  {
+    sharedFrame = false,
+    keepOrigin = false,
+    anchors = [],
+    pins = {},
+    includeObjects = true,
+    kinds = [],
+  } = {},
 ) {
   if (!Array.isArray(scans) || scans.length < 1 || scans.length > maxScans)
     throw Error('Choose one to twelve room scans for this floor.')
@@ -327,7 +334,11 @@ export function mergeScans(
   )
     throw Error('This floor is too complex for automatic matching. Try fewer scans or a new floor.')
   const nodes = Array(sources.length).fill(null)
-  if (!base.length) nodes[0] = root(sources[0])
+  if (!base.length)
+    nodes[0] =
+      sharedFrame && keepOrigin
+        ? describe(sources[0].room, 0, pose(pt(0, 0), pt(0, 0), 0))
+        : root(sources[0])
   let states = [{ nodes, score: 0, joins: [] }]
   const budget = { used: 0 }
   for (let i = 0; i < scans.length; i++) {

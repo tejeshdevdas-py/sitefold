@@ -105,7 +105,7 @@ enum WalkCaptureOutcome: Equatable {
         case .overlap: return "This outline overlaps a saved room. Rescan from inside the room or discard this segment."
         case .ambiguous: return "More than one revisit matches this room. Capture more distinctive surfaces."
         case .unsafeCorrection: return "The revisit would move rooms too far or make them overlap. Capture the doorway and nearby walls again."
-        case .roomLimit: return "This floor already has the maximum number of rooms."
+        case .roomLimit: return "This capture already has the maximum number of rooms."
         }
     }
 }
@@ -124,8 +124,12 @@ struct WalkLedger<Room> {
         var lastOutcome: WalkCaptureOutcome?
     }
 
-    private var state = Saved()
+    private var state: Saved
     private var history = [Saved]()
+
+    init(cameraTransform: WalkTransform = WalkTransform()) {
+        state = Saved(transform: cameraTransform)
+    }
 
     var rooms: [Placement] { state.rooms }
     var cameraTransform: WalkTransform { state.transform }
@@ -256,6 +260,62 @@ struct WalkLedger<Room> {
               sqrt(error / count) <= 0.08 else { return nil }
         return delta
     }
+}
+
+struct WalkStoreys<Room> {
+    struct Level {
+        let height: Double
+        let rooms: [WalkLedger<Room>.Placement]
+    }
+
+    let roomLimit: Int
+    private(set) var walk = WalkLedger<Room>()
+    private(set) var completed = [Level]()
+    private(set) var floorHeight: Double?
+    private var trackingEnded = false
+
+    init(roomLimit: Int) { self.roomLimit = roomLimit }
+
+    var roomCount: Int { completed.reduce(walk.rooms.count) { $0 + $1.rooms.count } }
+    var levelNumber: Int { completed.count + 1 }
+    var sharedOrigin: WalkPoint? { completed.first?.rooms.first?.polygon.first ?? walk.sharedOrigin }
+    var levels: [Level] {
+        guard let floorHeight, !walk.rooms.isEmpty else { return completed }
+        return completed + [Level(height: floorHeight,rooms: walk.rooms)]
+    }
+    var canContinue: Bool {
+        !trackingEnded && floorHeight != nil && !walk.rooms.isEmpty && roomCount < roomLimit
+    }
+
+    func acceptsFloor(_ height: Double) -> Bool {
+        guard !trackingEnded, floorHeight == nil, height.isFinite else { return false }
+        guard let previous = completed.last else { return true }
+        return (1.8...7).contains(height - previous.height)
+    }
+
+    mutating func setFloor(_ height: Double) -> Bool {
+        guard acceptsFloor(height) else { return false }
+        floorHeight = height
+        return true
+    }
+
+    mutating func capture(_ room: Room, observation: WalkFootprint) -> WalkCaptureOutcome {
+        guard !trackingEnded, floorHeight != nil else { return .partial }
+        let remaining = roomLimit - (roomCount - walk.rooms.count)
+        return walk.capture(room,observation: observation,limit: remaining)
+    }
+
+    mutating func undoRoom() -> Bool { walk.undo() }
+
+    mutating func continueUpstairs() -> Bool {
+        guard canContinue, let floorHeight else { return false }
+        completed.append(Level(height: floorHeight,rooms: walk.rooms))
+        walk = WalkLedger(cameraTransform: walk.cameraTransform)
+        self.floorHeight = nil
+        return true
+    }
+
+    mutating func endTracking() { trackingEnded = true }
 }
 
 func walkDistance(_ a: WalkPoint, _ b: WalkPoint) -> Double { hypot(a.x-b.x, a.y-b.y) }

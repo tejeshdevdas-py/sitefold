@@ -73,7 +73,6 @@ struct RoomRecognition: Sendable {
     var isMovie = false
 
     // Intersect full corner rays across independently translated cameras.
-    // A flat or ambiguously triangulated target cannot set the room scale.
     static func calibrate(_ observations: [[RecognitionRay]]) -> Marker? {
         guard observations.count >= 3, observations.allSatisfy({ $0.count == 4 }) else { return nil }
         func triangulate(_ rays: [RecognitionRay]) -> RecognitionPoint? {

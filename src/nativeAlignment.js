@@ -203,7 +203,7 @@ function survey(floors) {
   let total = 0,
     base = 0
   for (const floor of levels) {
-    const height = Math.max(0, ...floor.rooms.map((r) => r.height)) || 2.7
+    const height = floor.rise || Math.max(0, ...floor.rooms.map((r) => r.height)) || 2.7
     const grid = new Int32Array(gridWidth * gridDepth)
     const distances = new Float32Array(grid.length).fill(Infinity)
     for (const room of floor.rooms) {

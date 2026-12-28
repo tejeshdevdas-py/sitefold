@@ -34,7 +34,7 @@ export function facadeTargets(floors, angle) {
           if (h > 0) result[side].push({ x, y, w, h, door: !isWindow })
         }
       }
-    level += Math.max(0, ...floor.rooms.map((r) => r.height)) || 2.7
+    level += floor.rise || Math.max(0, ...floor.rooms.map((r) => r.height)) || 2.7
   }
   return result
 }

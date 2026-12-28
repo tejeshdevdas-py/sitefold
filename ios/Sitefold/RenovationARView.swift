@@ -25,19 +25,21 @@ struct RenovationARView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.055, green: 0.09, blue: 0.087).ignoresSafeArea()
-            if Self.isSupported, ar.phase.showsCamera {
-                RenovationARSurface(session: ar)
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
+            ZStack {
+                Color(red: 0.055, green: 0.09, blue: 0.087)
+                if Self.isSupported, ar.phase.showsCamera {
+                    RenovationARSurface(session: ar)
+                        .accessibilityHidden(true)
+                }
+                if ar.phase == .scanning || ar.phase == .ready {
+                    Image(systemName: "plus.circle")
+                        .font(.system(size: 43, weight: .light))
+                        .foregroundStyle(ar.phase == .ready ? Color.mint : .white)
+                        .shadow(color: .black, radius: 5)
+                        .accessibilityHidden(true)
+                }
             }
-            if ar.phase == .scanning || ar.phase == .ready {
-                Image(systemName: "plus.circle")
-                    .font(.system(size: 43, weight: .light))
-                    .foregroundStyle(ar.phase == .ready ? Color.mint : .white)
-                    .shadow(color: .black, radius: 5)
-                    .accessibilityHidden(true)
-            }
+            .ignoresSafeArea()
             VStack(spacing: 8) {
                 header
                 Spacer(minLength: 4)
@@ -300,13 +302,16 @@ private final class RenovationARSession: NSObject, ObservableObject, ARSessionDe
                                               allowing: .existingPlaneGeometry, alignment: .horizontal)
         else { return nil }
         let cameraY = frame.camera.transform.columns.3.y
+        var fallback: ARRaycastResult?
         for result in camera.session.raycast(query) {
             guard let plane = result.anchor as? ARPlaneAnchor else { continue }
             let drop = cameraY - result.worldTransform.columns.3.y
             if plane.classification == .floor && drop > 0.15 { return result }
-            if plane.classification == .none && (0.65...2.3).contains(drop) { return result }
+            if fallback == nil, plane.classification == .none, (0.65...2.3).contains(drop) {
+                fallback = result
+            }
         }
-        return nil
+        return fallback
     }
 
     func place() {

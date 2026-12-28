@@ -21,6 +21,8 @@ struct Scan: Encodable {
     var openings: [Opening] = []
     var objects: [Fixture] = []
     var camera: CameraDetails?
+    var storey: Int?
+    var elevation: Double?
 
     struct CameraDetails: Encodable {
         let method: String
@@ -122,6 +124,6 @@ struct Scan: Encodable {
     }
 
     private struct ScanCountError: LocalizedError {
-        var errorDescription: String? { "Capture between 1 and \(Scan.roomLimit) rooms on one floor." }
+        var errorDescription: String? { "Capture between 1 and \(Scan.roomLimit) rooms in one session." }
     }
 }

@@ -14,7 +14,7 @@ const layouts = {
 
 // All inferred walls are orthogonal in the scan's own frame. Keep that
 // frame for collision tests even if the paper was rotated in the photo.
-function arrange(room, cuts) {
+function arrange(room, cuts, variant) {
   const list = layouts[room.kind]
   if (!list || room.items.length) return room
   const [a, b] = room.points
@@ -108,6 +108,11 @@ function arrange(room, cuts) {
           }
           if (type === 'dining') score -= dist(mid, p)
           else score += Math.min(2, dist(mid, p))
+          if (variant) {
+            const facing = (variant - 1) % 4
+            if ((angle + 360) % 360 === facing * 90) score += 12
+            score += (variant > 4 ? f : 1 - f) * 3
+          }
           tryPlace(p, angle, score)
         }
       }
@@ -135,9 +140,9 @@ function arrange(room, cuts) {
   return { ...room, items, label: world(label) }
 }
 
-export function furnishRooms(rooms) {
+export function furnishRooms(rooms, variant = 0, targetId = null) {
   const cuts = rooms.flatMap((r) =>
     r.openings.map((o) => ({ type: o.type, width: o.width, points: openingLine(r, o) })),
   )
-  return rooms.map((r) => arrange(r, cuts))
+  return rooms.map((r) => (targetId && targetId !== r.id ? r : arrange(r, cuts, variant)))
 }

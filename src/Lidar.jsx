@@ -29,6 +29,7 @@ import { sampleScan } from './sampleScan.js'
 import { sampleFloor, sampleKinds } from './sampleFloor.js'
 import { readScans, unpackScans, packScans } from './scanBundle.js'
 import MergeReview from './MergeReview.jsx'
+import WalkBuildingReview from './WalkBuildingReview.jsx'
 import './lidar.css'
 
 function Preview({ room, units, markers, referenceEdge }) {
@@ -277,7 +278,7 @@ function Review({ raw, origin, units, floor, addScan, setError, back, combine })
   )
 }
 
-export default function Lidar({ close, units, floor, addScan, addMergedRooms }) {
+export default function Lidar({ close, units, floor, addScan, addMergedRooms, addBuilding }) {
   const [scan, setScan] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -299,7 +300,9 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
       input = await read()
       if (origin === 'native' && input === null) return
       const batch = origin === 'file' ? input : unpackScans([input])
-      if (batch.scans.length === 1) setScan({ origin, raw: batch.scans[0] })
+      if (batch.scans.some((s) => s.storey != null || s.elevation != null))
+        setScan({ origin, walk: batch })
+      else if (batch.scans.length === 1) setScan({ origin, raw: batch.scans[0] })
       else setScan({ origin, batch, kinds: origin === 'sample' ? sampleKinds : [] })
     } catch (e) {
       // Unlike an imported file, a live scan might be the only copy. Keep it
@@ -333,7 +336,15 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
   }
   return (
     <Modal
-      title={scan?.batch ? 'Align room scans' : scan ? 'Review room' : captureLabel}
+      title={
+        scan?.walk
+          ? 'Review building'
+          : scan?.batch
+            ? 'Align room scans'
+            : scan
+              ? 'Review room'
+              : captureLabel
+      }
       close={() => leave(close)}
     >
       {error && (
@@ -369,6 +380,19 @@ export default function Lidar({ close, units, floor, addScan, addMergedRooms }) 
             )}
           </div>
         </div>
+      ) : scan?.walk ? (
+        <WalkBuildingReview
+          batch={scan.walk}
+          units={units}
+          accept={addBuilding}
+          setError={setError}
+          back={() =>
+            leave(() => {
+              setScan(null)
+              setError('')
+            })
+          }
+        />
       ) : scan?.batch ? (
         <MergeReview
           {...scan}

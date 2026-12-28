@@ -33,7 +33,14 @@ export function unpackScans(documents) {
     } catch (e) {
       throw Error(scans.length > 1 ? 'Room ' + (i + 1) + ' · ' + e.message : e.message)
     }
-    const key = JSON.stringify([scan.name, scan.floors, scan.walls, scan.openings, scan.objects])
+    const key = JSON.stringify([
+      sharedFrame ? scan.storey : null,
+      scan.name,
+      scan.floors,
+      scan.walls,
+      scan.openings,
+      scan.objects,
+    ])
     if (seen.has(key))
       throw Error('The same scan was selected twice. Remove the duplicate and try again.')
     seen.add(key)

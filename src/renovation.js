@@ -78,6 +78,7 @@ export function shiftFloor(floor, dx, dy) {
     dimensions: floor.dimensions.map((d) => ({ ...d, a: shift(d.a), b: shift(d.b) })),
     ...(floor.underlay ? { underlay: shift(floor.underlay) } : {}),
     ...(floor.baseline ? { baseline: shiftFloor(floor.baseline, dx, dy) } : {}),
+    ...(floor.surveys ? { surveys: floor.surveys.map((visit) => shiftFloor(visit, dx, dy)) } : {}),
   }
 }
 

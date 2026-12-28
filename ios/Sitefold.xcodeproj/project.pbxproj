@@ -319,7 +319,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.12.0;
+				MARKETING_VERSION = 0.20.0;
 				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -359,7 +359,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.12.0;
+				MARKETING_VERSION = 0.20.0;
 				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";

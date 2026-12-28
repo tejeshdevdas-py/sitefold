@@ -179,6 +179,7 @@ export function readSurveyMesh(data, validateJpeg) {
 
 export function surveyInput(floors) {
   return floors.map((f) => ({
+    ...(f.rise ? { rise: f.rise } : {}),
     rooms: f.rooms.map(({ points, height, openings, kind }) => ({
       points: points.map(({ x, y }) => ({ x, y })),
       height,
@@ -195,7 +196,7 @@ export function meshMismatch(mesh, floors) {
     bottom = -Infinity,
     height = 0
   for (const f of floors) {
-    height += Math.max(0, ...f.rooms.map((r) => r.height)) || 2.7
+    height += f.rise || Math.max(0, ...f.rooms.map((r) => r.height)) || 2.7
     for (const r of f.rooms)
       for (const p of r.points) {
         left = Math.min(p.x, left)

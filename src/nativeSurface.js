@@ -39,7 +39,7 @@ function clearWallCores(vertices, floors) {
   const levels = floors.map((f) => {
     const cells = new Map()
     const walls = []
-    const height = Math.max(0, ...f.rooms.map((r) => r.height)) || 2.7
+    const height = f.rise || Math.max(0, ...f.rooms.map((r) => r.height)) || 2.7
     for (const { a, b, n } of exteriorWalls(f.rooms)) {
       const length = Math.hypot(a.x - b.x, a.y - b.y)
       walls.push([a.x, a.y, n.x, n.y, length])

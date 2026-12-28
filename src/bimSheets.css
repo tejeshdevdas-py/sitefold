@@ -1,0 +1,109 @@
+.sf-bim {
+  display: grid;
+  gap: 12px;
+}
+.sf-bim-toolbar,
+.sf-bim-controls {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+.sf-bim-toolbar {
+  justify-content: space-between;
+  align-items: center;
+}
+.sf-bim-layout {
+  display: grid;
+  gap: 10px;
+}
+.sf-bim-layout > * {
+  min-width: 0;
+}
+.sf-bim-choice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: #f0f3f1;
+  border-radius: 9px;
+}
+.sf-bim-choice button {
+  min-height: 36px;
+  border-radius: 6px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+.sf-bim-choice button[aria-pressed='true'] {
+  background: white;
+  color: var(--deep);
+  box-shadow: var(--shadow);
+  font-weight: 650;
+}
+.sf-bim-slider {
+  display: grid;
+  gap: 4px;
+  min-width: min(185px, 100%);
+}
+.sf-bim-slider span {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+.sf-bim-slider output {
+  color: var(--deep);
+  font-variant-numeric: tabular-nums;
+}
+.sf-bim-slider input {
+  margin: 0;
+  min-height: 28px;
+  width: 100%;
+  accent-color: var(--teal);
+}
+.sf-bim-plan {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sf-bim-plan svg {
+  display: block;
+  width: 118px;
+  height: 74px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #f9fbfa;
+}
+.sf-bim-sheet {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: auto;
+  background: white;
+}
+.sf-bim-sheet img {
+  vertical-align: middle;
+  width: 100%;
+  height: auto;
+}
+.sf-bim-empty,
+.sf-bim-message {
+  color: var(--muted);
+}
+@media (max-width: 480px) {
+  .sf-bim-toolbar {
+    gap: 6px;
+  }
+  .sf-bim-toolbar > button {
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+  .sf-bim-choice button {
+    min-height: 38px;
+    padding-inline: 8px;
+  }
+  .sf-bim-slider {
+    flex-grow: 1;
+  }
+}

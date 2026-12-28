@@ -298,7 +298,8 @@ export function buildStorey(
     furniture.name = 'Furniture'
     group.add(furniture)
   }
-  for (const link of level?.stairs || []) group.add(stairFlight(link.flight, level.height))
+  for (const link of level?.stairs || [])
+    group.add(stairFlight(link.flight, level.floor.rise ?? level.height))
   if (caps.length) {
     const cover = new T.Mesh(
       mergeGeometries(caps),

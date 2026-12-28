@@ -108,54 +108,92 @@ struct WalkReview: View {
 
     private func export() {
         do {
-            let placed = tracking.walk.rooms.map { $0.room.placed($0.transform) }
-            guard let origin = tracking.walk.sharedOrigin else { return }
-            accept(try placed.map { try $0.scan(photos: false,sharedOrigin: origin) })
+            let levels = tracking.storeys.levels
+            guard let origin = tracking.storeys.sharedOrigin, let base = levels.first else { return }
+            let scans = try levels.enumerated().flatMap { index, level in
+                try level.rooms.map { placement in
+                    var scan = try placement.room.placed(placement.transform).scan(photos: false,sharedOrigin: origin)
+                    if levels.count > 1 {
+                        scan.storey = index
+                        scan.elevation = level.height - base.height
+                    }
+                    return scan
+                }
+            }
+            accept(scans)
         } catch { issue = error.localizedDescription }
+    }
+
+    private func continueUpstairs() {
+        guard tracking.continueUpstairs() else {
+            issue = "Tracking is unavailable. You can still use the saved rooms."
+            return
+        }
+        close()
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    WalkMap(walk: tracking.walk,light: true).frame(height: 246)
-                    HStack {
-                        Label("Stronger coverage",systemImage: "square.fill").foregroundStyle(.teal)
-                        Spacer()
-                        Label("Weak coverage",systemImage: "square.fill").foregroundStyle(.orange)
-                    }.font(.caption)
-                    if case .revisited(let room)? = tracking.walk.lastOutcome {
-                        Text("Revisiting room \(room + 1) updated the alignment. Undo to restore the previous placement.")
-                    }
-                }
-                Section("Saved rooms") {
-                    ForEach(Array(tracking.walk.rooms.enumerated()),id: \.offset) { index, room in
-                        VStack(alignment: .leading,spacing: 4) {
-                            LabeledContent("Room \(index+1)",value: String(format: "%.2f m²",room.room.area))
-                            Text("\(room.room.corners.count) walls · \(room.room.doors.count) marked doors")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    if tracking.walk.canUndo {
-                        Button("Undo last room or alignment",systemImage: "arrow.uturn.backward") {
-                            tracking.undoRoom()
-                            checked = false
+                if !tracking.storeys.completed.isEmpty {
+                    Section("Saved levels") {
+                        ForEach(Array(tracking.storeys.completed.enumerated()),id: \.offset) { index, level in
+                            LabeledContent("Level \(index + 1)",value: "\(level.rooms.count) saved")
                         }
                     }
                 }
                 if !tracking.walk.rooms.isEmpty {
+                    Section("Level \(tracking.storeys.levelNumber)") {
+                        WalkMap(walk: tracking.walk,light: true).frame(height: 246)
+                        HStack {
+                            Label("Stronger coverage",systemImage: "square.fill").foregroundStyle(.teal)
+                            Spacer()
+                            Label("Weak coverage",systemImage: "square.fill").foregroundStyle(.orange)
+                        }.font(.caption)
+                        if case .revisited(let room)? = tracking.walk.lastOutcome {
+                            Text("Revisiting room \(room + 1) updated the alignment. Undo to restore the previous placement.")
+                        }
+                    }
+                    Section("Saved rooms on this level") {
+                        ForEach(Array(tracking.walk.rooms.enumerated()),id: \.offset) { index, room in
+                            VStack(alignment: .leading,spacing: 4) {
+                                LabeledContent("Room \(index+1)",value: String(format: "%.2f m²",room.room.area))
+                                Text("\(room.room.corners.count) walls · \(room.room.doors.count) marked doors")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        if tracking.walk.canUndo {
+                            Button("Undo last room or alignment",systemImage: "arrow.uturn.backward") {
+                                tracking.undoRoom()
+                                checked = false
+                            }
+                        }
+                    }
+                }
+                if tracking.storeys.roomCount > 0 {
                     Section {
                         Toggle("I checked the room outlines and alignment",isOn: $checked)
-                        Button("Use floor plan",action: export).disabled(!checked)
+                        Button("Use saved rooms",action: export).disabled(!checked)
+                        if tracking.storeys.canContinue {
+                            Button("Continue upstairs",action: continueUpstairs)
+                                .disabled(!checked || !tracking.canContinueUpstairs)
+                        }
                     } footer: {
                         Text("Only saved rooms are included. Verify important measurements on site. Rooms without a detected ceiling use 2.70 m.")
+                        if tracking.storeys.canContinue {
+                            Text("Continuing upstairs clears the in-progress room. Save it before leaving this level.")
+                        }
                     }
                 }
                 if let issue { Text(issue).foregroundStyle(.orange) }
             }
-            .navigationTitle("Review floor")
+            .navigationTitle("Review scan")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Keep scanning",action: close) } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(tracking.failure == nil ? "Keep scanning" : "Back",action: close)
+                }
+            }
         }
     }
 }

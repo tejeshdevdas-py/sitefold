@@ -6,7 +6,7 @@ import { fitsObject } from './lidar.js'
 // Each flight and both slab penetrations use one footprint. Never triangulate
 // a hole that crosses a wall, touches the outside ring, or intersects a second
 // stairwell. Unusable markers remain visible so the survey can be corrected.
-function connections(lower, upper) {
+export function connections(lower, upper) {
   const pairs = alignedStairs(lower, upper)
   if (!pairs.length) return []
   const markers = new Map()
@@ -51,7 +51,7 @@ export function buildingModel(floors) {
   })
   floors.forEach((floor, index) => {
     if (!floor.rooms.length) {
-      elevation += 2.7
+      elevation += floor.rise ?? 2.7
       return
     }
     // Duplicated floors can share mesh buffers. Exclude photos, project
@@ -91,7 +91,7 @@ export function buildingModel(floors) {
       stairs,
       landings,
     })
-    elevation += height
+    elevation += floor.rise ?? height
   })
   const extent = bounds([...models.values()].flatMap((m) => m.points))
   const gap = clamp(Math.round(Math.max(extent.w, extent.d) * 1.1) / 2, 2, 30)

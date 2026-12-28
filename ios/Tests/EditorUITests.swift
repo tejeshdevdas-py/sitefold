@@ -23,11 +23,12 @@ final class EditorUITests: XCTestCase {
         XCTAssertTrue(camera.waitForExistence(timeout: 20))
         camera.tap()
         let fixtureWalls = app.buttons["testRoomWalls"].firstMatch
-        XCTAssertTrue(fixtureWalls.waitForExistence(timeout: 25))
+        XCTAssertTrue(app.navigationBars["Camera room"].firstMatch.waitForExistence(timeout: 25))
         for _ in 0..<4 {
-            if fixtureWalls.isHittable { break }
+            if fixtureWalls.exists && fixtureWalls.isHittable { break }
             app.swipeUp()
         }
+        XCTAssertTrue(fixtureWalls.waitForExistence(timeout: 10))
         fixtureWalls.tap()
         let checked = app.switches["roomChecked"].firstMatch
         let review = app.navigationBars["Check measurements"].firstMatch

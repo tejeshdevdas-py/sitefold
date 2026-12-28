@@ -177,9 +177,22 @@ try {
             throw Error('No LiDAR sensor.')
           },
         },
+        sitefoldRenovationAR: {
+          postMessage: async (body) => {
+            window.preview = JSON.parse(body)
+            return true
+          },
+        },
         sitefoldCameraRoom: {
           postMessage: async () => {
             attempts++
+            if (window.walkThrough)
+              return JSON.stringify({
+                format: 'sitefold-lidar-floor',
+                version: 1,
+                sharedFrame: true,
+                scans: [0, 1, 2].map((storey) => ({ ...scan, storey, elevation: storey * 3.25 })),
+              })
             if (attempts === 1) throw Error('Camera permission denied.')
             return attempts === 2 ? null : JSON.stringify(scan)
           },
@@ -216,6 +229,29 @@ try {
   await phone.locator('[aria-label="Saved"]').waitFor({ state: 'attached' })
   await phone.reload()
   assert.deepEqual((await backup(phone)).floors[0].rooms[0], savedRoom)
+  await phone.locator('.sf-project>button').click()
+  await click(phone.locator('.sf-project'), 'Project studio')
+  await click(sheet, 'Design')
+  await click(sheet, 'Use walnut flooring')
+  await click(sheet, 'Preview change')
+  await click(sheet, 'Preview in AR')
+  const preview = await phone.evaluate(() => window.preview)
+  assert.equal(preview.current.finish, 'walnut')
+  assert.equal(preview.baseline.room.finish, 'oak')
+  assert.ok(!JSON.stringify(preview).includes('notes'))
+  await phone.keyboard.press('Escape')
+  await phone.evaluate(() => {
+    window.walkThrough = true
+  })
+  await phone.locator('.sf-project>button').click()
+  await click(phone.locator('.sf-project'), 'Room capture')
+  await click(sheet, 'Scan with camera')
+  await sheet.getByLabel(/I checked all levels/).check()
+  await click(sheet, 'Open building in 3D')
+  await phone.locator('.sf-project>button').filter({ hasText: 'Building survey' }).waitFor()
+  const multi = await backup(phone)
+  assert.equal(multi.floors.length, 3)
+  assert.equal(multi.floors[1].rise, 3.25)
   assert.deepEqual(errors, [])
   console.log(
     'Passed offline camera-only capture handoff, scale review, missing height, save, undo and reload',
