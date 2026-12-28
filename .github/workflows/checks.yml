@@ -35,6 +35,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Rebuild the portable training kernel and compare the shipped binary
+        run: |
+          python -m pip install --only-binary=:all: ziglang==0.14.1
+          export ZIG="$(python -c 'import pathlib, ziglang; print(pathlib.Path(ziglang.__file__).parent / "zig")')"
+          npm run build:trainer
+          git diff --exit-code -- src/gaussian.wasm
       - run: npm test
       - name: Test native measurements in the editor
         run: |

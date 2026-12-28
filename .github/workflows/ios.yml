@@ -27,8 +27,10 @@ jobs:
           npm ci
           npm run build
       - name: Build for iPhone and iPad without signing
+        id: device
         run: |
           xcodebuild -version
+          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios17.0 -I ios/Vision/include -typecheck ios/Sitefold/*.swift
           xcodebuild -quiet -project ios/Sitefold.xcodeproj -scheme Sitefold \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/Device" CODE_SIGNING_ALLOWED=NO build
@@ -55,7 +57,7 @@ jobs:
           swiftc -swift-version 5 ios/Sitefold/PhotoMesh.swift ios/Tests/PhotoMeshCheck.swift -o "$RUNNER_TEMP/photo-mesh"
           "$RUNNER_TEMP/photo-mesh" ios/Tests/Rooms.usdz
       - name: Exercise the embedded editor on a clean iPhone simulator
-        if: ${{ !cancelled() && hashFiles('dist/Sitefold.html') != '' }}
+        if: ${{ !cancelled() && steps.device.outcome == 'success' }}
         run: |
           simulator=$(xcrun simctl list devices available --json | node --input-type=module -e '
             import { readFileSync } from "node:fs"
