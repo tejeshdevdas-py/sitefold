@@ -18,7 +18,7 @@ import { download } from './storage.js'
 import { buildingModel, stack } from './building.js'
 import { mountBuilding } from './buildingRenderer.js'
 import { engine, reconstruct } from './reconstruct.js'
-import { identity, meshMismatch } from './surveyMesh.js'
+import { identity, meshMismatch, reconstructionMode } from './surveyMesh.js'
 import { readExterior } from './exterior.js'
 import { nativePhotos } from './native.js'
 import {
@@ -76,7 +76,7 @@ function Preview({ floors, mesh, matrix }) {
 }
 
 function Review({ mesh, project, apply, back }) {
-  const { stats } = mesh
+  const { stats, detail } = mesh
   const native = stats.source === 'realitykit' || stats.source === 'sitefold'
   const [candidate, select] = useState(0),
     [shift, setShift] = useState([0, 0, 0]),
@@ -109,18 +109,21 @@ function Review({ mesh, project, apply, back }) {
               native
                 ? ['Accepted photos', stats.accepted + ' / ' + stats.photos]
                 : ['Registered views', stats.cameras + ' / ' + stats.photos],
-              [mesh.detail ? 'Preview triangles' : 'Mesh triangles', stats.triangles.toLocaleString()],
-              ...(mesh.detail
+              ...(detail?.reprojection != null
+                ? [['Camera fit · RMS error', detail.reprojection.toFixed(2) + ' px']]
+                : []),
+              [detail ? 'Preview triangles' : 'Mesh triangles', stats.triangles.toLocaleString()],
+              ...(detail
                 ? [
-                    ['Detailed triangles', mesh.detail.triangles.toLocaleString()],
-                    ['Largest image', mesh.detail.maxWidth + ' × ' + mesh.detail.maxHeight],
-                    ['Source pixels', (mesh.detail.pixels / 1e6).toFixed(1) + ' MP'],
-                    ['Model on capture device', mesh.detail.id.slice(0, 8)],
+                    ['Detailed triangles', detail.triangles.toLocaleString()],
+                    ['Largest image', detail.maxWidth + ' × ' + detail.maxHeight],
+                    ['Processed pixels', (detail.pixels / 1e6).toFixed(1) + ' MP'],
+                    ['Model on capture device', detail.id.slice(0, 8)],
                   ]
                 : []),
               ['Initial wall fit · median gap', (100 * stats.residual).toFixed(1) + ' cm'],
               native
-                ? ['Reconstruction', mesh.detail ? 'Original resolution' : 'On device']
+                ? ['Reconstruction', detail ? reconstructionMode(detail) : 'On device']
                 : ['Voxel size', (100 * stats.voxel).toFixed(1) + ' cm'],
             ].map(([term, value]) => (
               <div key={term}>
@@ -129,6 +132,12 @@ function Review({ mesh, project, apply, back }) {
               </div>
             ))}
           </dl>
+          {detail?.reprojection != null && (
+            <small>
+              Camera fit measures how closely matching points line up across photos sampled at up to
+              1,600 px on the long side. Lower is better.
+            </small>
+          )}
           {choices.length > 1 && (
             <label>
               Orientation
@@ -180,7 +189,7 @@ function Review({ mesh, project, apply, back }) {
             Inspect the entrance, roof edges and openings. Gaps can remain where photos had poor
             coverage.
           </p>
-          {mesh.detail && (
+          {detail && (
             <small>
               Export the detailed model from the capture device using Export GLB. Backups and mesh files
               include the preview.
@@ -196,7 +205,7 @@ function Review({ mesh, project, apply, back }) {
             }
           >
             <Download size={14} />{' '}
-            {mesh.detail ? 'Save preview mesh with textures' : 'Save mesh with textures'}
+            {detail ? 'Save preview mesh with textures' : 'Save mesh with textures'}
           </button>
         </div>
       </div>
@@ -353,8 +362,9 @@ export default function Photogrammetry({ project, close, apply, backup, scan }) 
                       </button>
                     )}
                     <small>
-                      For large buildings, select Original resolution on supported iOS and iPadOS 26+
-                      devices. Keep Sitefold open during reconstruction.
+                      Choose Original resolution for fine roof and balcony details. Compact uses photos
+                      up to 1,600 px on the long side for both geometry and textures. Keep Sitefold open
+                      during reconstruction.
                     </small>
                   </>
                 ) : local ? (
@@ -396,8 +406,9 @@ export default function Photogrammetry({ project, close, apply, backup, scan }) 
                 ) : (
                   <>
                     <p>
-                      Run the local engine on a computer with Python. Import your project backup there
-                      and choose <strong>Photogrammetry</strong> to process the photos.
+                      The Sitefold app for iOS and iPadOS 17 or later can reconstruct photos on the
+                      device. For desktop processing, run the local engine with Python and import your
+                      project backup there.
                     </p>
                     <a className="sf-primary" href={release + 'Sitefold-Desktop.zip'}>
                       <Download size={16} />

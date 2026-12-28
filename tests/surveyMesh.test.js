@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Group } from 'three'
 import { alderHouse } from '../src/exteriorExample.js'
 import { readProject } from '../src/model.js'
-import { identity, meshMismatch, surveyInput } from '../src/surveyMesh.js'
+import { identity, meshMismatch, reconstructionMode, surveyInput } from '../src/surveyMesh.js'
 import { photoBatch } from '../src/reconstruct.js'
 import { buildingModel } from '../src/building.js'
 import { addExterior } from '../src/exteriorGeometry.js'
@@ -43,12 +43,22 @@ test('detailed model backups preserve scale without allowing paths or shear', ()
   }
   const read = (overrides) => readExterior({ ...input, detail: { ...input.detail, ...overrides } })
   assert.deepEqual(read({ path: 'file:///test' }).detail, input.detail)
+  assert.equal(reconstructionMode(read({}).detail), 'Original resolution')
   assert.equal(read({}).stats.triangles, 2)
   for (const item of [
     { id: '../secret' },
     { views: 243.4 },
     { triangles: 0 },
     { pixels: 1 },
+    { compact: 1 },
+    { compact: 'false' },
+    { compact: null },
+    { reprojection: -0.01 },
+    { reprojection: 3.01 },
+    { reprojection: NaN },
+    { reprojection: Infinity },
+    { reprojection: '0' },
+    { reprojection: null },
     { sections: [{ low: 0, high: 5.6, walls: [[0, 0, 0, -1, Infinity]] }] },
     { sections: [{ low: 0, high: 5.6, walls: [[0, 0, 0, 0, 12.8]] }] },
     { sections: [{ low: 1, high: 5.6, walls: [] }] },
@@ -56,6 +66,35 @@ test('detailed model backups preserve scale without allowing paths or shear', ()
     { fit: [-1, ...identity.slice(1)] },
   ])
     assert.throws(() => read(item))
+})
+test('native resolution and camera fit survive project backups independently', () => {
+  const project = alderHouse()
+  const detail = {
+    id: '12345678-4455-4a2d-b1ef-098765432101',
+    triangles: 420000,
+    pixels: 38400000,
+    views: 20,
+    maxWidth: 1600,
+    maxHeight: 1200,
+    bytes: 25780000,
+    sections: [{ low: 0, high: 5.6, walls: [[0, 0, 0, -1, 12.8]] }],
+    fit: identity,
+  }
+  const stats = { source: 'sitefold', accepted: 20, photos: 20, confidence: 0.94, residual: 0.02 }
+  for (const fields of [
+    { compact: true },
+    { reprojection: 0.63 },
+    { compact: false, reprojection: 0 },
+    { compact: true, reprojection: 3 },
+  ]) {
+    const exterior = { ...fixture(), stats, detail: { ...detail, ...fields } }
+    const result = readProject(JSON.parse(JSON.stringify({ ...project, exterior })))
+    assert.deepEqual(result.exterior.detail, exterior.detail)
+    assert.equal(
+      reconstructionMode(result.exterior.detail),
+      fields.compact ? 'Compact' : 'Original resolution',
+    )
+  }
 })
 test('reconstruction metadata survives backup, untrusted fields are discarded', () => {
   const source = alderHouse()

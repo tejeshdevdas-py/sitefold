@@ -10,7 +10,7 @@ let package = Package(
             name: "Sitefold",
             targets: ["AppModule"],
             bundleIdentifier: "io.github.tejeshdevdas-py.Sitefold",
-            displayVersion: "0.10.0",
+            displayVersion: "0.11.0",
             bundleVersion: "1",
             appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.green),
@@ -25,9 +25,17 @@ let package = Package(
         )
     ],
     targets: [
+        .target(
+            name: "SitefoldVision",
+            path: "Vision",
+            publicHeadersPath: "include",
+            linkerSettings: [.linkedLibrary("c++")]
+        ),
         .executableTarget(
             name: "AppModule",
+            dependencies: ["SitefoldVision"],
             path: ".",
+            exclude: ["Vision"],
             resources: [
                 .process("Assets.xcassets"),
                 .copy("PrivacyInfo.xcprivacy"),
@@ -36,5 +44,6 @@ let package = Package(
                 .copy("THIRD_PARTY.txt")
             ]
         )
-    ]
+    ],
+    cxxLanguageStandard: .cxx17
 )

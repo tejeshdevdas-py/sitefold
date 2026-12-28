@@ -9,7 +9,7 @@ import UIKit
 import AppKit
 #endif
 
-/// Converts only the private, locally generated .reduced RealityKit model.
+/// Converts the bundled legacy USDZ simulator fixture used by UI tests.
 /// Geometry stays in the reconstruction's Y-up frame until the plan fit.
 enum PhotoMesh {
     enum Failure: LocalizedError {

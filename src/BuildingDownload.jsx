@@ -4,6 +4,7 @@ import { buildingModel } from './building.js'
 import { lengthText } from './geometry.js'
 import { download } from './storage.js'
 import { withoutTextures } from './exterior.js'
+import { reconstructionMode } from './surveyMesh.js'
 import { Modal } from './ui.jsx'
 import { hasDetailedModel, shareDetailedModel, cancelDetailedExport } from './native.js'
 import './stairReview.css'
@@ -124,7 +125,8 @@ export default function BuildingDownload({ project, units, align, close }) {
                   disabled={busy}
                   onChange={(e) => setFull(e.target.checked)}
                 />
-                Use full detail · {detail.triangles.toLocaleString()} triangles
+                Use detailed mesh · {reconstructionMode(detail)} · {detail.triangles.toLocaleString()}{' '}
+                triangles
               </label>
               <p>
                 {full
@@ -134,8 +136,8 @@ export default function BuildingDownload({ project, units, align, close }) {
             </>
           ) : (
             <div className="sf-stair-warn">
-              Preview only. Open this project on the capture device with model {detail.id.slice(0, 8)}{' '}
-              for the detailed export.
+              Preview only. Open this project on the capture device with model {detail.id.slice(0, 8)} (
+              {reconstructionMode(detail)}) for the detailed export.
             </div>
           ))}
         <label>
@@ -165,7 +167,9 @@ export default function BuildingDownload({ project, units, align, close }) {
             <p>
               {textures
                 ? full
-                  ? 'This file includes full image textures, including areas outside the mesh. Check for people, addresses and reflections before sharing.'
+                  ? detail.compact
+                    ? 'Compact textures include photos up to 1,600 px on the long side, including areas outside the mesh. Check for people, addresses and reflections before sharing.'
+                    : 'Original resolution textures include areas outside the mesh. Check for people, addresses and reflections before sharing.'
                   : 'Anyone with this file can extract the fitted photo textures. Check for faces, street numbers and reflections before sharing.'
                 : 'The model will use plain materials unless you include the exterior photos.'}
             </p>
@@ -182,7 +186,7 @@ export default function BuildingDownload({ project, units, align, close }) {
               ? 'Building…'
               : detail
                 ? full
-                  ? 'Export full detail'
+                  ? 'Export detailed model'
                   : 'Export preview'
                 : 'Download GLB'}
           </button>

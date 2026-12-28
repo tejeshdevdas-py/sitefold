@@ -85,7 +85,7 @@ enum SurveyReconstruction {
     }
 
     static func reconstruct(cameras: [SurveyCamera], photos: Int, warnings: [String], work: URL,
-                            forceCPU: Bool = false,
+                            forceCPU: Bool = false, compact: Bool = false, reprojection: Double? = nil,
                             store: (SurveyArchive) throws -> Void = { try $0.commit() },
                             update: @escaping @Sendable (String, Double) async -> Void) async throws -> String {
         let total = cameras.count
@@ -166,7 +166,7 @@ enum SurveyReconstruction {
         let preview = try SurveyPreview(images: ids, archive: archive)
         try SurveyFusion.fuse(cameras: cameras, neighbors: peers, load: depth,
                               emit: { try preview.append($0) }, preview: true)
-        let detail = try archive.finish(cameras: cameras, selected: ids)
+        let detail = try archive.finish(cameras: cameras, selected: ids, compact: compact, reprojection: reprojection)
         let json = try preview.json(detail: detail, photos: photos, notices: notices, work: work)
         try archive.savePreview(json)
         try store(archive)

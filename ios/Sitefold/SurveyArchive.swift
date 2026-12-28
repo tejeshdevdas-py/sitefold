@@ -14,6 +14,8 @@ struct SurveyDetail: Codable {
     let maxWidth, maxHeight: Int
     var bytes: Int
     let created: Date
+    var compact: Bool?
+    var reprojection: Double?
 }
 
 struct SurveyManifest: Codable {
@@ -141,7 +143,8 @@ final class SurveyArchive {
         triangles += patch.indices.count / 3
     }
 
-    func finish(cameras: [SurveyCamera], selected: [Int]? = nil) throws -> SurveyDetail {
+    func finish(cameras: [SurveyCamera], selected: [Int]? = nil,
+                compact: Bool = false, reprojection: Double? = nil) throws -> SurveyDetail {
         try mesh.close()
         let originals = (selected ?? Array(cameras.indices)).map { cameras[$0] }
         guard let largest = originals.max(by: { $0.width * $0.height < $1.width * $1.height }),
@@ -158,7 +161,7 @@ final class SurveyArchive {
         let detail = SurveyDetail(id: id, triangles: triangles,
                                   pixels: originals.reduce(0) { $0 + $1.width * $1.height },
                                   views: originals.count, maxWidth: largest.width, maxHeight: largest.height,
-                                  bytes: size, created: Date())
+                                  bytes: size, created: Date(), compact: compact, reprojection: reprojection)
         try JSONEncoder().encode(SurveyManifest(detail: detail, parts: parts))
             .write(to: directory.appendingPathComponent("manifest.json"), options: .atomic)
         return detail

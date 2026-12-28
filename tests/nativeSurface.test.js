@@ -106,6 +106,10 @@ test('automatic application requires an unambiguous high-confidence native fit',
   const stats = { source: 'realitykit', confidence: 0.8, residual: 0.1 }
   const fit = { stats, warnings: [], alternatives: [] }
   assert.ok(canAutoMerge(fit))
+  const detailed = { ...fit, stats: { ...stats, source: 'sitefold' } }
+  assert.equal(canAutoMerge(detailed), false)
+  for (const compact of [false, true])
+    assert.ok(canAutoMerge({ ...detailed, detail: { compact, reprojection: 0.53 } }))
   for (const overrides of [{ source: 'desktop' }, { confidence: 0.799 }, { residual: 0.101 }])
     assert.equal(canAutoMerge({ ...fit, stats: { ...stats, ...overrides } }), false)
   assert.equal(canAutoMerge({ ...fit, warnings: ['Check coverage.'] }), false)

@@ -3,6 +3,8 @@ on:
   push:
     branches: ['**']
     paths:
+      - 'ios/Vision/**'
+      - 'ios/Tests/*.cpp'
       - 'ios/Sitefold/Survey*.swift'
       - 'ios/Sitefold/StereoDepth.swift'
       - 'ios/Tests/Survey*'
@@ -20,19 +22,25 @@ jobs:
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
-      - name: Select an iOS 26 SDK
+      - name: Build the independent camera solver for iOS and macOS
         run: |
-          xcode=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)
-          test -d "$xcode/Contents/Developer"
-          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/vision"
+          for file in ios/Vision/*.cpp; do
+            xcrun --sdk iphoneos clang++ -std=c++17 -target arm64-apple-ios17.0 -fsyntax-only "$file"
+            clang++ -O3 -std=c++17 -c "$file" -o "$RUNNER_TEMP/vision/$(basename "$file").o"
+          done
+          clang++ -O2 -std=c++17 -Iios/Vision ios/Tests/FeatureCheck.cpp "$RUNNER_TEMP/vision/Features.cpp.o" -o "$RUNNER_TEMP/features"
+          clang++ -O2 -std=c++17 -Iios/Vision ios/Tests/PairCheck.cpp "$RUNNER_TEMP/vision/Pair.cpp.o" -o "$RUNNER_TEMP/pair"
+          "$RUNNER_TEMP/features"
+          "$RUNNER_TEMP/pair"
       - name: Type-check the device solver against the iPhone SDK
         run: |
           xcodebuild -version
-          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios17.0 -typecheck ios/Sitefold/*.swift
-      - name: Test full-size camera lifting and batch alignment
+          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios17.0 -I ios/Vision/include -typecheck ios/Sitefold/*.swift
+      - name: Test focal metadata and full-size optical correction
         if: ${{ !cancelled() }}
         run: |
-          swiftc -swift-version 5 ios/Sitefold/SurveyTypes.swift ios/Sitefold/SurveyPoses.swift ios/Tests/SurveyPosesCheck.swift -o "$RUNNER_TEMP/poses"
+          swiftc -swift-version 5 -I ios/Vision/include -lc++ "$RUNNER_TEMP/vision/"*.o ios/Sitefold/SurveyTypes.swift ios/Sitefold/SurveyPoses.swift ios/Tests/SurveyPosesCheck.swift -o "$RUNNER_TEMP/poses"
           "$RUNNER_TEMP/poses"
       - name: Test multi-view stereo across tile boundaries
         if: ${{ !cancelled() }}
@@ -61,12 +69,17 @@ jobs:
       - name: Recover original-size Rowan views with known cameras
         if: ${{ !cancelled() }}
         run: |
-          swiftc -O -swift-version 5 ios/Sitefold/Survey*.swift ios/Sitefold/StereoDepth.swift ios/Tests/SurveyRowan.swift -o "$RUNNER_TEMP/rowan"
+          swiftc -O -swift-version 5 -I ios/Vision/include -lc++ "$RUNNER_TEMP/vision/"*.o ios/Sitefold/Survey*.swift ios/Sitefold/StereoDepth.swift ios/Tests/SurveyRowan.swift -o "$RUNNER_TEMP/rowan"
           curl --retry 3 -fsSL "https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Rowan-Capture.zip" -o "$RUNNER_TEMP/rowan.zip"
           echo "48d0631b21e0890321a37e6ffc8c345a9ab8dbce169bb1d216ab7ecdcf8e6dae  $RUNNER_TEMP/rowan.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/rowan.zip" -d "$RUNNER_TEMP/rowan-input"
           "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/rowan-input"
-          "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/rowan-input" --metal --orbit
+          unzip -q "$RUNNER_TEMP/rowan.zip" -d "$RUNNER_TEMP/baseline"
+          "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/baseline" --metal --orbit
+      - name: Calibrate from unposed photos and score against withheld cameras
+        run: |
+          swiftc -O -swift-version 5 -I ios/Vision/include -lc++ "$RUNNER_TEMP/vision/"*.o ios/Sitefold/Survey*.swift ios/Sitefold/StereoDepth.swift ios/Tests/SurveyUnposed.swift -o "$RUNNER_TEMP/unposed"
+          "$RUNNER_TEMP/unposed" "$RUNNER_TEMP/rowan-input"
       - uses: actions/setup-node@v4
         with:
           node-version: 24

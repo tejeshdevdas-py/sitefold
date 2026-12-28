@@ -4,6 +4,51 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		AF00000000000000000000B3 /* LiveCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LiveCamera.swift"; sourceTree = "<group>"; };
+		AF00000000000000000000C3 = {isa = PBXBuildFile; fileRef = AF00000000000000000000B3; };
+		AF0000000000000000000100 /* Features.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "Features.cpp"; sourceTree = "<group>"; };
+		AF0000000000000000000110 = {isa = PBXBuildFile; fileRef = AF0000000000000000000100; };
+		AF0000000000000000000101 /* Pair.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "Pair.cpp"; sourceTree = "<group>"; };
+		AF0000000000000000000111 = {isa = PBXBuildFile; fileRef = AF0000000000000000000101; };
+		AF0000000000000000000102 /* Mapper.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "Mapper.cpp"; sourceTree = "<group>"; };
+		AF0000000000000000000112 = {isa = PBXBuildFile; fileRef = AF0000000000000000000102; };
+		AF0000000000000000000103 /* Bundle.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "Bundle.cpp"; sourceTree = "<group>"; };
+		AF0000000000000000000113 = {isa = PBXBuildFile; fileRef = AF0000000000000000000103; };
+		AF0000000000000000000104 /* Resection.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "Resection.cpp"; sourceTree = "<group>"; };
+		AF0000000000000000000114 = {isa = PBXBuildFile; fileRef = AF0000000000000000000104; };
+		AF0000000000000000000105 /* CameraBridge.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "CameraBridge.cpp"; sourceTree = "<group>"; };
+		AF0000000000000000000115 = {isa = PBXBuildFile; fileRef = AF0000000000000000000105; };
+		AF0000000000000000000106 /* Vision.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = "Vision.hpp"; sourceTree = "<group>"; };
+		AF0000000000000000000107 /* Math.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = "Math.hpp"; sourceTree = "<group>"; };
+		AF0000000000000000000108 /* Solver.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = "Solver.hpp"; sourceTree = "<group>"; };
+		AF0000000000000000000109 /* SitefoldVision.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "SitefoldVision.h"; sourceTree = "<group>"; };
+		AF000000000000000000010A /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.module-map; path = "module.modulemap"; sourceTree = "<group>"; };
+		AF0000000000000000000120 /* Vision */ = {
+			isa = PBXGroup;
+			children = (
+				AF0000000000000000000100 /* Features.cpp */,
+				AF0000000000000000000101 /* Pair.cpp */,
+				AF0000000000000000000102 /* Mapper.cpp */,
+				AF0000000000000000000103 /* Bundle.cpp */,
+				AF0000000000000000000104 /* Resection.cpp */,
+				AF0000000000000000000105 /* CameraBridge.cpp */,
+				AF0000000000000000000106 /* Vision.hpp */,
+				AF0000000000000000000107 /* Math.hpp */,
+				AF0000000000000000000108 /* Solver.hpp */,
+				AF0000000000000000000121 /* include */,
+			);
+			path = Vision;
+			sourceTree = "<group>";
+		};
+		AF0000000000000000000121 /* include */ = {
+			isa = PBXGroup;
+			children = (
+				AF0000000000000000000109 /* SitefoldVision.h */,
+				AF000000000000000000010A /* module.modulemap */,
+			);
+			path = include;
+			sourceTree = "<group>";
+		};
 		AF00000000000000000000E8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		AF00000000000000000000F8 = {isa = PBXBuildFile; fileRef = AF00000000000000000000E8; };
 		AF00000000000000000000E0 /* SurveyTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurveyTypes.swift"; sourceTree = "<group>"; };
@@ -43,7 +88,7 @@
 		AF0000000000000000000006 /* ../../dist/Sitefold.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "../../dist/Sitefold.html"; sourceTree = "<group>"; };
 		AF0000000000000000000016 = {isa = PBXBuildFile; fileRef = AF0000000000000000000006; };
 		AF0000000000000000000020 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Sitefold.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		AF0000000000000000000021 = {isa = PBXGroup; children = (AF0000000000000000000022, AF0000000000000000000040, AF00000000000000000000D0, AF0000000000000000000023, ); sourceTree = "<group>"; };
+		AF0000000000000000000021 = {isa = PBXGroup; children = (AF0000000000000000000022, AF0000000000000000000120, AF0000000000000000000040, AF00000000000000000000D0, AF0000000000000000000023, ); sourceTree = "<group>"; };
 		AF0000000000000000000022 = {
 			isa = PBXGroup;
 			children = (
@@ -53,6 +98,7 @@
 				AF0000000000000000000003 /* Scan.swift */,
 				AF0000000000000000000004 /* RoomPlanAdapter.swift */,
 				AF00000000000000000000B0 /* PhotoCapture.swift */,
+				AF00000000000000000000B3 /* LiveCamera.swift */,
 				AF00000000000000000000B1 /* PhotoMesh.swift */,
 				AF00000000000000000000B2 /* PhotoTransfer.swift */,
 				AF00000000000000000000E0 /* SurveyTypes.swift */,
@@ -92,6 +138,7 @@
 				AF0000000000000000000013 /* Scan.swift */,
 				AF0000000000000000000014 /* RoomPlanAdapter.swift */,
 				AF00000000000000000000C0 /* PhotoCapture.swift */,
+				AF00000000000000000000C3 /* LiveCamera.swift */,
 				AF00000000000000000000C1 /* PhotoMesh.swift */,
 				AF00000000000000000000C2 /* PhotoTransfer.swift */,
 				AF00000000000000000000F0 /* SurveyTypes.swift */,
@@ -102,6 +149,12 @@
 				AF00000000000000000000F5 /* SurveyReconstruction.swift */,
 				AF00000000000000000000F6 /* SurveyStorage.swift */,
 				AF00000000000000000000F7 /* StereoDepth.swift */,
+				AF0000000000000000000110 /* Features.cpp */,
+				AF0000000000000000000111 /* Pair.cpp */,
+				AF0000000000000000000112 /* Mapper.cpp */,
+				AF0000000000000000000113 /* Bundle.cpp */,
+				AF0000000000000000000114 /* Resection.cpp */,
+				AF0000000000000000000115 /* CameraBridge.cpp */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -193,19 +246,24 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				CLANG_CXX_LIBRARY = "libc++";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/Vision/include", );
 				INFOPLIST_KEY_NSCameraUsageDescription = "Scan rooms with LiDAR and capture exterior photos to reconstruct a building on this device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.10.0;
+				MARKETING_VERSION = 0.11.0;
+				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/Vision/include", );
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -228,19 +286,24 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				CLANG_CXX_LIBRARY = "libc++";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/Vision/include", );
 				INFOPLIST_KEY_NSCameraUsageDescription = "Scan rooms with LiDAR and capture exterior photos to reconstruct a building on this device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.10.0;
+				MARKETING_VERSION = 0.11.0;
+				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.tejeshdevdas-py.Sitefold";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/Vision/include", );
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;

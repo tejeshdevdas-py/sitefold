@@ -33,7 +33,18 @@ export function readDetail(raw, count) {
       pixels >= maxWidth * maxHeight &&
       pixels <= views * maxWidth * maxHeight,
   )
-  return { id, triangles, pixels, views, maxWidth, maxHeight, bytes }
+  const detail = { id, triangles, pixels, views, maxWidth, maxHeight, bytes }
+  if ('compact' in raw) {
+    check(typeof raw.compact === 'boolean')
+    detail.compact = raw.compact
+  }
+  if ('reprojection' in raw) detail.reprojection = finite(raw.reprojection, 0, 3)
+  return detail
+}
+
+export function reconstructionMode(detail) {
+  // Archives made before Compact was introduced used original resolution.
+  return detail.compact ? 'Compact' : 'Original resolution'
 }
 
 function readSections(input) {

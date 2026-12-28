@@ -76,17 +76,31 @@ try {
             const atlas = canvas.toDataURL('image/jpeg')
             const warnings = state.calls === 3 ? ['Inspect the roof edge before merging.'] : []
             const detail =
-              state.calls === 5
+              state.calls === 2
                 ? {
-                    id: '10302040-a3b4-4474-ae30-201010101010',
-                    triangles: 2870000,
-                    pixels: 1650000000,
-                    views: 168,
-                    maxWidth: 8064,
-                    maxHeight: 6048,
-                    bytes: 357932941,
+                    id: '23405060-a3b4-4474-ae30-201010101010',
+                    triangles: 420000,
+                    pixels: 30720000,
+                    views: 16,
+                    maxWidth: 1600,
+                    maxHeight: 1200,
+                    bytes: 25780000,
+                    compact: true,
+                    reprojection: 0.42,
                   }
-                : undefined
+                : state.calls === 5
+                  ? {
+                      id: '10302040-a3b4-4474-ae30-201010101010',
+                      triangles: 2870000,
+                      pixels: 1650000000,
+                      views: 168,
+                      maxWidth: 8064,
+                      maxHeight: 6048,
+                      bytes: 357932941,
+                      compact: false,
+                      reprojection: 0,
+                    }
+                  : undefined
             const frame = { ...mesh }
             // A valid but unusable model tests recovery without another camera pass.
             if (state.calls === 4) {
@@ -101,7 +115,7 @@ try {
                 ...frame,
                 atlas,
                 warnings,
-                photos: detail ? 168 : 16,
+                photos: detail?.views ?? 16,
                 skipped: 0,
                 detail,
               }),
@@ -166,21 +180,35 @@ try {
   assert.equal(await modal.count(), 0)
   assert.ok(await page.evaluate(() => window.capture.reads > 1))
   const auto = (await backup()).exterior
-  assert.equal(auto.stats.source, 'realitykit')
+  assert.equal(auto.stats.source, 'sitefold')
+  assert.equal(auto.detail.compact, true)
+  assert.equal(auto.detail.reprojection, 0.42)
   assert.equal(auto.stats.accepted, 16)
   assert.equal(auto.stats.triangles, 12)
   assert.deepEqual(auto.warnings, [])
+  await open()
+  await modal.getByText('Compact', { exact: true }).waitFor()
+  await modal.getByText('0.42 px', { exact: true }).waitFor()
+  await click('Close', modal)
+  await click('Export GLB')
+  await modal.getByLabel(/Use detailed mesh · Compact/).waitFor()
+  await modal.getByLabel('Embed exterior photos').check()
+  await modal.getByText(/Compact textures/).waitFor()
+  await click('Cancel', modal)
   await click('Undo')
   await page.locator('.sf-building [aria-label="Exterior photos"]').waitFor()
   assert.ok(!(await backup()).exterior)
   await open()
   await click('Reconstruct on device')
   await modal.getByText('Inspect the roof edge before merging.').waitFor()
+  assert.equal(await modal.getByText(/Camera fit/).count(), 0)
   assert.ok(await button('Merge with interior').isDisabled())
   await modal.getByRole('checkbox').check()
   await click('Merge with interior')
   await page.locator('.sf-building [aria-label="Photogrammetry"]').waitFor()
-  assert.deepEqual((await backup()).exterior.warnings, ['Inspect the roof edge before merging.'])
+  const legacy = (await backup()).exterior
+  assert.equal(legacy.stats.source, 'realitykit')
+  assert.deepEqual(legacy.warnings, ['Inspect the roof edge before merging.'])
   await click('Undo')
   await page.locator('.sf-building [aria-label="Exterior photos"]').waitFor()
   await open()
@@ -204,6 +232,8 @@ try {
   await page.locator('.sf-building [aria-label="Photogrammetry"]').waitFor()
   const master = (await backup()).exterior
   assert.equal(master.detail.views, 168)
+  assert.equal(master.detail.compact, false)
+  assert.equal(master.detail.reprojection, 0)
   assert.equal(master.detail.triangles, 2870000)
   assert.equal(master.stats.triangles, 12)
   assert.equal(master.stats.source, 'sitefold')
@@ -211,10 +241,14 @@ try {
   const origin = [6, -2, 1, 1]
   for (let i = 0; i < 3; i++)
     assert.ok(Math.abs(origin.reduce((t, v, j) => t + m[i * 4 + j] * v, 0)) < 0.03)
+  await open()
+  await modal.getByText('Original resolution', { exact: true }).waitFor()
+  await modal.getByText('0.00 px', { exact: true }).waitFor()
+  await click('Close', modal)
   await click('Export GLB')
-  await button('Export full detail').waitFor()
+  await modal.getByLabel(/Use detailed mesh · Original resolution/).waitFor()
   await modal.getByLabel('Embed exterior photos').check()
-  await click('Export full detail')
+  await click('Export detailed model')
   await modal.waitFor({ state: 'detached' })
   const exportRequest = await page.evaluate(() => window.shared)
   assert.deepEqual(exportRequest.detail.fit, m)

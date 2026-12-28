@@ -17,6 +17,7 @@ for (const path of ['ios/Playground/Package.swift', 'dist/Sitefold.html', 'LICEN
   await include(path)
 for (const name of await readdir(resolve(root, 'ios/Sitefold')))
   if (name.endsWith('.swift')) await include('ios/Sitefold/' + name)
+await cp(resolve(root, 'ios/Vision'), resolve(dest, 'Vision'), { recursive: true })
 await cp(resolve(root, 'ios/Sitefold/Assets.xcassets'), resolve(dest, 'Assets.xcassets'), {
   recursive: true,
 })

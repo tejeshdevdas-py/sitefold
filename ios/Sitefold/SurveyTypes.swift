@@ -10,8 +10,7 @@ struct SurveyCamera: Sendable {
     let center: SIMD3<Float>
     let rotation: simd_float3x3
     let near, far: Float
-    var distortion: [Float] = []
-    var opticalCenter: SIMD2<Float> = .zero
+    var radial: Float = 0
 }
 
 struct SurveyLuma: Sendable {
