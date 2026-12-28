@@ -65,6 +65,10 @@ export async function roofDetail(file) {
     release(ctx)
   }
 }
+// Control-point edits retain the original input. Reuse its decoded pixels
+// until the bake succeeds, then keep only the JPEG for later adjustments.
+const prepared = new WeakMap()
+
 function analyse(ctx, name, aspect) {
   const { width, height } = ctx.canvas
   const k = Math.min(1, 880 / Math.max(width, height))
@@ -74,6 +78,15 @@ function analyse(ctx, name, aspect) {
     const px = pixels(small)
     const { quad, ridge, confidence } = detectElevation(px, { aspect })
     const preview = rectifyElevation(px, { quad, ridge }, { maxSize: 240 }).wall
+    const original = { quad, ridge }
+    if (k === 1) prepared.set(original, px)
+    else {
+      try {
+        prepared.set(original, pixels(ctx))
+      } catch (error) {
+        if (error.name !== 'InvalidStateError') throw error
+      }
+    }
     return {
       name,
       width,
@@ -82,7 +95,7 @@ function analyse(ctx, name, aspect) {
       quad,
       ridge,
       confidence,
-      original: { quad, ridge },
+      original,
       preview,
     }
   } finally {
@@ -187,7 +200,8 @@ export async function bakeExterior(photos, frame, angle, roof, progress) {
       continue
     }
     await progress('Fitting ' + side + ' elevation…')
-    const projection = rectifyElevation(await elevationPixels(p, side), p, {
+    const image = prepared.get(p.original) ?? (await elevationPixels(p, side))
+    const projection = rectifyElevation(image, p, {
       aspect: sideAspect(frame, side),
       maxSize: 1536,
     })
@@ -197,6 +211,7 @@ export async function bakeExterior(photos, frame, angle, roof, progress) {
     if (projection.gable) faces[side].gable = jpeg(projection.gable)
   }
   const value = readExterior({ version: 1, angle, faces, roof })
+  for (const photo of Object.values(photos)) prepared.delete(photo.original)
   originals.set(value, photos)
   return value
 }

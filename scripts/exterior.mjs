@@ -8,6 +8,17 @@ const browser = await chromium.launch({
   headless: true,
 })
 const errors = []
+async function blockCanvasReads(page) {
+  await page.evaluate(() => {
+    const read = CanvasRenderingContext2D.prototype.getImageData
+    window.restoreReads = () => (CanvasRenderingContext2D.prototype.getImageData = read)
+    window.readAttempts = 0
+    CanvasRenderingContext2D.prototype.getImageData = function () {
+      window.readAttempts++
+      throw new DOMException('The object is in an invalid state.', 'InvalidStateError')
+    }
+  })
+}
 async function editor(width) {
   const p = await browser.newPage({ viewport: { width, height: 872 }, acceptDownloads: true })
   p.setDefaultTimeout(25000)
@@ -52,15 +63,17 @@ try {
   const views = await modal.locator('.sf-ext-example img').evaluate(async (image) => {
     await image.decode()
     const c = document.createElement('canvas')
-    c.width = image.naturalWidth / 2
-    c.height = image.naturalHeight / 2
+    const w = image.naturalWidth / 2
+    const h = image.naturalHeight / 2
+    c.width = w * 1.5
+    c.height = h * 1.5
     return [0, 1, 2, 3].map((i) => {
       c.getContext('2d').drawImage(
         image,
-        (i % 2) * c.width,
-        Math.floor(i / 2) * c.height,
-        c.width,
-        c.height,
+        (i % 2) * w,
+        Math.floor(i / 2) * h,
+        w,
+        h,
         0,
         0,
         c.width,
@@ -83,7 +96,19 @@ try {
   await click('Hip', modal)
   await modal.getByRole('slider').waitFor()
   await click('Fit from photos')
-  // Simulate an unavailable WebKit canvas pixel buffer after the elevation review.
+  // WebKit can lose access to every readback after the preview has rendered.
+  await blockCanvasReads(p)
+  await click('Build example')
+  await p.locator('.sf-building, .sf-ext [role=alert]').first().waitFor()
+  await p.evaluate(() => window.restoreReads())
+  assert.equal(await modal.getByRole('alert').count(), 0)
+  assert.equal(await p.evaluate(() => window.readAttempts), 0)
+  await p.locator('.sf-building').waitFor()
+  const fitted = await project()
+
+  // Reopening reconstructs the inputs from the local JPEGs after the buffers were released.
+  await click('Exterior photos', p.locator('.sf-building'))
+  await btn('Build exterior', modal).waitFor()
   await p.evaluate(() => {
     const read = CanvasRenderingContext2D.prototype.getImageData
     let expected, offset
@@ -109,13 +134,13 @@ try {
       return pixels
     }
   })
-  await click('Build example')
-  await p.locator('.sf-building, .sf-ext [role=alert]').first().waitFor()
-  assert.equal(await modal.getByRole('alert').count(), 0)
+  await click('Build exterior')
+  await modal.waitFor({ state: 'hidden' })
   assert.equal(await p.evaluate(() => window.failedReads), 4)
   assert.equal(await p.evaluate(() => window.verifiedFaces), 4)
+  await click('Undo')
+  assert.deepEqual((await project()).exterior, fitted.exterior)
   await p.locator('.sf-building').waitFor()
-  const fitted = await project()
   assert.equal(fitted.floors.length, 2)
   assert.equal(fitted.exterior.roof.type, 'gable')
   assert.equal(fitted.exterior.roof.axis, 'x')
@@ -187,8 +212,11 @@ try {
   await mobile.click('Fit from photos')
   const review = mobile.modal.locator('.sf-ext-confirm input')
   if (await review.count()) await review.check()
+  await blockCanvasReads(mobile.p)
   await mobile.click('Build exterior')
   await mobile.p.locator('.sf-building').waitFor()
+  await mobile.p.evaluate(() => window.restoreReads())
+  assert.equal(await mobile.p.evaluate(() => window.readAttempts), 0)
   const result = await mobile.project()
   assert.equal(result.floors[0].rooms.length, 4)
   assert.deepEqual(result.floors, survey.floors)
