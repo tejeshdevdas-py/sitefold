@@ -138,6 +138,7 @@ private struct ExteriorInput: View {
     @State private var selected: [PhotosPickerItem] = []
     @State private var choosingFiles = false
     @State private var showingStorage = false
+    @State private var savedPreview: String?
     @State private var fullResolution: Bool = {
         if #available(iOS 26, *) { return true }
         return false
@@ -186,7 +187,15 @@ private struct ExteriorInput: View {
             }
         }
         .interactiveDismissDisabled()
-        .sheet(isPresented: $showingStorage) { SurveyStorage() }
+        .sheet(isPresented: $showingStorage, onDismiss: {
+            // Return through the normal transfer and alignment review only
+            // after the storage sheet has left the presentation stack.
+            guard let payload = savedPreview else { return }
+            savedPreview = nil
+            close(.success(payload))
+        }) {
+            SurveyStorage(selection: $savedPreview)
+        }
         .tint(Color(red: 0, green: 0.47, blue: 0.39))
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, progress != nil || camera != nil {

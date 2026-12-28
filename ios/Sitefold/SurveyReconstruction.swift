@@ -168,8 +168,9 @@ enum SurveyReconstruction {
                               emit: { try preview.append($0) }, preview: true)
         let detail = try archive.finish(cameras: cameras, selected: ids)
         let json = try preview.json(detail: detail, photos: photos, notices: notices, work: work)
+        try archive.savePreview(json)
         try store(archive)
-        return json
+        return String(decoding: json, as: UTF8.self)
     }
 }
 
@@ -224,7 +225,7 @@ final class SurveyPreview {
         }
     }
 
-    func json(detail: SurveyDetail, photos: Int, notices: [String], work: URL) throws -> String {
+    func json(detail: SurveyDetail, photos: Int, notices: [String], work: URL) throws -> Data {
         guard !indices.isEmpty, let image = atlas.makeImage() else {
             throw SurveyError("No matching surface for alignment. Include clear views of adjoining walls.")
         }
@@ -243,8 +244,6 @@ final class SurveyPreview {
                               warnings: Array(notices.prefix(6)), detail: detail)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
-        let result = try encoder.encode(payload)
-        guard result.count <= 30 * 1024 * 1024 else { throw SurveyError("The preview could not fit in the editor.") }
-        return String(decoding: result, as: UTF8.self)
+        return try encoder.encode(payload)
     }
 }

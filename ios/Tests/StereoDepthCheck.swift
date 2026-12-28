@@ -84,6 +84,49 @@ struct StereoDepthCheck {
         }
     }
 
+    // A native 48 MP frame and two shifted peers. Depth steps fall on
+    // 512-pixel tile boundaries. Detail at different scales lets the solver
+    // independently choose depth at both the coarse and fine pyramid levels.
+    static func fullFrame(_ gpu: StereoDepth) throws {
+        let w = 8064, h = 6048
+        func photo(_ shift: Int) -> (SurveyCamera, SurveyLuma) {
+            let camera = SurveyCamera(url: URL(fileURLWithPath: "/large"), width: w, height: h,
+                                      fx: 5400, fy: 5400, cx: 4032, cy: 3024,
+                                      center: SIMD3(Float(shift) * 0.4, 0, 0),
+                                      rotation: matrix_identity_float3x3, near: 6, far: 16)
+            var pixels = Data(count: w*h)
+            pixels.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+                for y in 0..<h {
+                    for x in 0..<w {
+                        let front = (3072..<5120).contains(x + shift*270) && (2048..<4096).contains(y)
+                        let u = x + shift * (front ? 270 : 180) + 300
+                        let v = front ? y + 7000 : y
+                        func grain(_ k: Int) -> Int {
+                            let a = UInt32((u >> k) + (v >> k) * 9109) &* 0x9e3779b9
+                            return Int(((a ^ (a >> 16)) &* 0x85ebca6b) >> 26)
+                        }
+                        bytes[y*w+x] = UInt8(grain(0) + grain(1) + grain(3) + grain(5))
+                    }
+                }
+            }
+            return (camera, SurveyLuma(width: w, height: h, bytes: pixels))
+        }
+        let (reference, pixels) = photo(0)
+        let depths = try gpu.estimate(reference: reference, image: pixels, neighbors: [photo(1), photo(-1)])
+        precondition(depths.count == w*h)
+        var correct = [0, 0], total = [0, 0]
+        for y in stride(from: 100, to: h-100, by: 13) {
+            for x in stride(from: 360, to: w-360, by: 13) {
+                let front = (3072..<5120).contains(x) && (2048..<4096).contains(y)
+                let index = front ? 1 : 0
+                total[index] += 1
+                if abs(depths[y*w+x] - (front ? 8 : 12)) < 0.08 { correct[index] += 1 }
+            }
+        }
+        print("Metal 8064 × 6048 depth samples within 8 cm: \(correct) of \(total)")
+        for i in 0...1 { precondition(correct[i] * 2 > total[i]) }
+    }
+
     static func main() throws {
         if CommandLine.arguments.contains("--metal-source") {
             print(StereoDepth.metalSource)
@@ -112,6 +155,7 @@ struct StereoDepthCheck {
         if MTLCreateSystemDefaultDevice() != nil {
             let gpu = try StereoDepth()
             check(try gpu.estimate(reference: c, image: reference, neighbors: neighbors), name: "Metal")
+            try fullFrame(gpu)
         } else {
             print("No Metal device. Measured the scalar reference only.")
         }

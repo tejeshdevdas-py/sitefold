@@ -7,6 +7,12 @@ struct SurveyPlacement: Decodable, Sendable {
     let id: UUID
     let fit, adjustment, bounds: [Float]
     let roof, textures: Bool
+    let sections: [SurveyPlacement.Section]
+
+    struct Section: Decodable, Sendable {
+        let low, high: Float
+        let walls: [[Float]]
+    }
 
     func validate() throws {
         for m in [fit, adjustment] {
@@ -17,6 +23,20 @@ struct SurveyPlacement: Decodable, Sendable {
               bounds[2...].allSatisfy({ $0 > 0 && $0 <= 1000 }) else {
             throw SurveyError("Invalid building dimensions.")
         }
+        let invalid = SurveyError("Invalid exterior wall sections.")
+        guard (1...50).contains(sections.count) else { throw invalid }
+        var samples = 0
+        for section in sections {
+            guard section.low >= 0, section.high > section.low, section.high <= 1000,
+                  section.walls.count <= 50_000 else { throw invalid }
+            for wall in section.walls {
+                guard wall.count == 5, wall.allSatisfy({ $0.isFinite && abs($0) < 1e6 }),
+                      wall[4] > 0, wall[4] <= 2000,
+                      abs(wall[2] * wall[2] + wall[3] * wall[3] - 1) < 0.001 else { throw invalid }
+                samples += 1 + Int(ceil(wall[4] * 2))
+                guard samples <= 200_000 else { throw invalid }
+            }
+        }
     }
 
     private func transform(_ m: [Float], _ p: SIMD3<Float>) -> SIMD3<Float> {
@@ -26,9 +46,8 @@ struct SurveyPlacement: Decodable, Sendable {
             m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11])
     }
 
-    func position(_ p: SIMD3<Float>) -> SIMD3<Float> {
-        transform(adjustment, transform(fit, p))
-    }
+    func fitted(_ p: SIMD3<Float>) -> SIMD3<Float> { transform(fit, p) }
+    func adjusted(_ p: SIMD3<Float>) -> SIMD3<Float> { transform(adjustment, p) }
 
     func keep(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>) -> Bool {
         let w = max(bounds[2], bounds[3])
@@ -39,6 +58,64 @@ struct SurveyPlacement: Decodable, Sendable {
             && lo.y >= -0.45 && hi.y <= bounds[4] + max(4, w) && hi.y >= 0.06
             && (hi.y >= 0.22 || hi.y - lo.y >= 0.035)
             && (roof || (a.y + b.y + c.y) / 3 <= bounds[4] - 0.045)
+    }
+}
+
+/// Match clearWallCores in nativeSurface.js. Index once for the whole archive,
+/// keeping wall order for vertices equidistant from two exposed segments.
+private struct WallIndex {
+    private struct Level {
+        let section: SurveyPlacement.Section
+        var cells = [SIMD2<Int>: [Int]]()
+    }
+    private let levels: [Level]
+
+    init(_ placement: SurveyPlacement) throws {
+        try placement.validate()
+        levels = try placement.sections.map { section in
+            var level = Level(section: section)
+            for (id, w) in section.walls.enumerated() {
+                let count = Int(ceil(w[4] * 2))
+                var previous: SIMD2<Int>?
+                for j in 0...count {
+                    let t = w[4] * Float(j) / Float(count)
+                    let x = Int(floor(w[0] - w[3] * t)), z = Int(floor(w[1] + w[2] * t))
+                    let cell = SIMD2(x, z)
+                    if cell == previous { continue }
+                    previous = cell
+                    for l in (x - 1)...(x + 1) {
+                        for m in (z - 1)...(z + 1) {
+                            let key = SIMD2(l, m)
+                            if level.cells[key]?.last == id { continue }
+                            guard (level.cells[key]?.count ?? 0) < 512 else {
+                                throw SurveyError("Too many overlapping exterior walls.")
+                            }
+                            level.cells[key, default: []].append(id)
+                        }
+                    }
+                }
+            }
+            return level
+        }
+    }
+
+    func clear(_ p: SIMD3<Float>) -> SIMD3<Float> {
+        guard let level = levels.first(where: { p.y >= $0.section.low - 0.01 && p.y < $0.section.high + 0.01 }),
+              let nearby = level.cells[SIMD2(Int(floor(p.x)), Int(floor(p.z)))] else { return p }
+        var best = Float.infinity, result = p
+        for id in nearby {
+            let w = level.section.walls[id]
+            let x = p.x - w[0], z = p.z - w[1]
+            let offset = x * w[2] + z * w[3]
+            let t = z * w[2] - x * w[3]
+            let gap = max(0, -t, t - w[4])
+            let distance = gap * gap + offset * offset
+            guard gap <= 0.08, offset >= -0.18, offset <= 0.085, distance < best else { continue }
+            best = distance
+            result.x = p.x + w[2] * (0.085 - offset)
+            result.z = p.z + w[3] * (0.085 - offset)
+        }
+        return result
     }
 }
 
@@ -121,7 +198,7 @@ final class SurveyExport {
     }
 
     private func append(_ part: SurveyManifest.Part, from file: FileHandle,
-                        placement: SurveyPlacement, archive: URL) throws {
+                        placement: SurveyPlacement, walls: WallIndex, archive: URL) throws {
         let v = part.vertices, n = part.indices
         guard v > 0, n > 0, n % 3 == 0, v < 5_000_000, n < 30_000_000,
               let vb = try file.read(upToCount: v * 20), vb.count == v * 20,
@@ -139,13 +216,17 @@ final class SurveyExport {
             func value(_ i: Int) -> Float { vertices.loadUnaligned(fromByteOffset: i * 4, as: Float.self) }
             for i in 0..<v {
                 let j = i * 5
-                points.append(placement.position(SIMD3<Float>(value(j), value(j+1), value(j+2))))
+                let fitted = placement.fitted(SIMD3<Float>(value(j), value(j+1), value(j+2)))
+                guard fitted.x.isFinite, fitted.y.isFinite, fitted.z.isFinite else {
+                    throw SurveyError("Invalid mesh vertex.")
+                }
+                points.append(fitted)
             }
             try ib.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
                 func index(_ i: Int) -> Int { Int(raw.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self)) }
                 func appendPoint(_ i: Int) {
                     if ids[i] < 0 {
-                        let p = points[i]
+                        let p = placement.adjusted(walls.clear(points[i]))
                         ids[i] = packed.count / (textured ? 5 : 3)
                         packed.append(p.x)
                         packed.append(p.y)
@@ -250,7 +331,7 @@ final class SurveyExport {
 
     static func build(interior: Data, archive: URL, placement: SurveyPlacement,
                       output: URL, splitAt: Int = Int(UInt32.max)) throws -> URL {
-        try placement.validate()
+        let walls = try WallIndex(placement)
         let manifest = try SurveyArchive.read(archive)
         guard manifest.detail.id == placement.id else { throw SurveyError("Missing detailed model.") }
         let writer = try SurveyExport(interior: interior, folder: output.deletingPathExtension())
@@ -258,7 +339,9 @@ final class SurveyExport {
         defer { try? source.close() }
         for part in manifest.parts {
             try Task.checkCancellation()
-            try autoreleasepool { try writer.append(part, from: source, placement: placement, archive: archive) }
+            try autoreleasepool {
+                try writer.append(part, from: source, placement: placement, walls: walls, archive: archive)
+            }
         }
         return try writer.finish(output: output, splitAt: min(Int(UInt32.max), splitAt))
     }

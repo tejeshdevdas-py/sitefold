@@ -36,6 +36,28 @@ export function readDetail(raw, count) {
   return { id, triangles, pixels, views, maxWidth, maxHeight, bytes }
 }
 
+function readSections(input) {
+  check(Array.isArray(input) && input.length > 0 && input.length <= 50)
+  let base = 0
+  let segments = 0
+  return input.map(({ low, high, walls }) => {
+    check(low === base && finite(high, low, 1000) > low && Array.isArray(walls))
+    base = high
+    segments += walls.length
+    check(segments <= 100000)
+    return {
+      low,
+      high,
+      walls: walls.map((line) => {
+        const wall = numbers(line, 5)
+        const [, , nx, ny, length] = wall
+        check(Math.abs(Math.hypot(nx, ny) - 1) < 1e-4 && length > 0 && length <= 1500)
+        return wall
+      }),
+    }
+  })
+}
+
 function readFit(input) {
   const m = numbers(input, 16)
   check(m[12] === 0 && m[13] === 0 && m[14] === 0 && m[15] === 1)
@@ -113,7 +135,13 @@ export function readSurveyMesh(data, validateJpeg) {
     uv,
     bounds,
     ...(detailed
-      ? { detail: { ...readDetail(data.detail, used), fit: readFit(data.detail.fit) } }
+      ? {
+          detail: {
+            ...readDetail(data.detail, used),
+            fit: readFit(data.detail.fit),
+            sections: readSections(data.detail.sections),
+          },
+        }
       : {}),
     atlas: validateJpeg(atlas, 4096),
     warnings: warnings.map((w) => {

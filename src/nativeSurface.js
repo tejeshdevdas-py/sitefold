@@ -38,9 +38,11 @@ function clearWallCores(vertices, floors) {
   let base = 0
   const levels = floors.map((f) => {
     const cells = new Map()
+    const walls = []
     const height = Math.max(0, ...f.rooms.map((r) => r.height)) || 2.7
     for (const { a, b, n } of exteriorWalls(f.rooms)) {
       const length = Math.hypot(a.x - b.x, a.y - b.y)
+      walls.push([a.x, a.y, n.x, n.y, length])
       const segment = { a, n, length }
       const count = Math.ceil(length * 2)
       for (let j = 0; j <= count; j++) {
@@ -56,7 +58,7 @@ function clearWallCores(vertices, floors) {
     }
     const low = base
     base += height
-    return { low, high: base, cells }
+    return { low, high: base, cells, walls }
   })
   for (let i = 0; i < vertices.length; i += 3) {
     const x = vertices[i],
@@ -81,6 +83,9 @@ function clearWallCores(vertices, floors) {
     vertices[i] += dx
     vertices[i + 2] += dz
   }
+  // Freeze the same wall correction as the preview, even if a floor
+  // changes between fitting and exporting the high-resolution archive.
+  return levels.map(({ low, high, walls }) => ({ low, high, walls }))
 }
 
 // Reject distant context and ground triangles after the similarity fit.
@@ -145,7 +150,7 @@ export function fitReconstruction(input, floors, pixels) {
   const { photos, skipped } = input
   const fit = alignNativeMesh(input, floors, pixels)
   const surface = cropSurface(fit.vertices, input.faces, input.coords, fit.bounds)
-  clearWallCores(surface.vertices, floors)
+  const sections = clearWallCores(surface.vertices, floors)
   const warnings = [...new Set([...input.warnings, ...fit.warnings])]
   if (skipped && !input.warnings.length)
     warnings.push('Some photos could not be used. Check the model for gaps.')
@@ -159,7 +164,7 @@ export function fitReconstruction(input, floors, pixels) {
     indices: encode(surface.faces),
     uv: encode(surface.coords),
     matrix: identity,
-    ...(input.detail ? { detail: { ...input.detail, fit: fit.fit } } : {}),
+    ...(input.detail ? { detail: { ...input.detail, fit: fit.fit, sections } } : {}),
     alternatives: fit.alternatives,
     bounds: fit.bounds,
     warnings: warnings.slice(0, 12),

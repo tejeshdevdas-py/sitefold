@@ -57,14 +57,24 @@ export function cancelDetailedExport() {
 }
 
 export async function shareDetailedModel(blob, name, model, textures, roof) {
-  const { id, fit } = model.detail
-  return share(blob, name, { id, fit, bounds: model.bounds, adjustment: model.matrix, roof, textures })
+  const { id, fit, sections } = model.detail
+  return share(blob, name, {
+    id,
+    fit,
+    sections,
+    bounds: model.bounds,
+    adjustment: model.matrix,
+    roof,
+    textures,
+  })
 }
 
 async function share(blob, name, detail) {
   if (blob.size > 32 * 1024 * 1024)
     throw Error(
-      'Exports in the iOS app are limited to 32 MB. Reduce the amount of photo data and retry.',
+      detail
+        ? 'The measured interior exceeds the 32 MB transfer limit. Simplify the interior furnishings and retry.'
+        : 'Exports in the iOS app are limited to 32 MB. Reduce the amount of photo data and retry.',
     )
   const base64 = await new Promise((resolve, reject) => {
     const reader = new FileReader()

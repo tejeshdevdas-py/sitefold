@@ -11,7 +11,8 @@ struct SurveyError: LocalizedError {
 struct SurveyDetail: Codable {
     let id: UUID
     let triangles, pixels, views: Int
-    let maxWidth, maxHeight, bytes: Int
+    let maxWidth, maxHeight: Int
+    var bytes: Int
     let created: Date
 }
 
@@ -26,6 +27,8 @@ struct SurveyManifest: Codable {
 /// One archive per reconstruction. Positions are in camera-solve space so
 /// adjusting the measured wall fit never rewrites the detailed mesh.
 final class SurveyArchive {
+    static let previewLimit = 30 * 1024 * 1024
+    private static let previewFile = "preview.json"
     let id = UUID()
     let directory: URL
     private let mesh: FileHandle
@@ -52,6 +55,38 @@ final class SurveyArchive {
         return try JSONDecoder().decode(SurveyManifest.self, from: Data(contentsOf: url))
     }
 
+    // Store exactly the bounded, unaligned editor payload. Never archive
+    // source filenames, EXIF, camera inputs or a previous project's fit.
+    func savePreview(_ data: Data) throws {
+        try Task.checkCancellation()
+        guard !data.isEmpty, data.count <= Self.previewLimit else {
+            throw SurveyError("The preview could not fit in the editor.")
+        }
+        try data.write(to: directory.appendingPathComponent(Self.previewFile), options: .atomic)
+    }
+
+    static func preview(in folder: URL, id: UUID) throws -> String {
+        struct Header: Decodable { let detail: SurveyDetail }
+        let url = folder.appendingPathComponent(previewFile)
+        let unavailable = SurveyError("This model has no usable alignment preview. Its existing project is unchanged.")
+        try Task.checkCancellation()
+        guard let manifest = try? read(folder), manifest.detail.id == id,
+              FileManager.default.fileExists(atPath: folder.appendingPathComponent("mesh.bin").path),
+              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              (1...previewLimit).contains(size),
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe), data.count == size,
+              let header = try? JSONDecoder().decode(Header.self, from: data),
+              header.detail.id == id, let payload = String(data: data, encoding: .utf8) else {
+            throw unavailable
+        }
+        try Task.checkCancellation()
+        return payload
+    }
+
+    static func loadPreview(_ id: UUID) async throws -> String {
+        try preview(in: directory(for: id), id: id)
+    }
+
     static func saved() -> [SurveyDetail] {
         guard let root = try? library(),
               let files = try? FileManager.default.contentsOfDirectory(at: root,
@@ -59,7 +94,12 @@ final class SurveyArchive {
         return files.compactMap { folder -> SurveyDetail? in
             guard let id = UUID(uuidString: folder.lastPathComponent),
                   let data = try? read(folder), data.detail.id == id else { return nil }
-            return data.detail
+            // The payload contains the geometry and texture byte count.
+            // Include the additional preview copy in the storage manager.
+            var detail = data.detail
+            let url = folder.appendingPathComponent(previewFile)
+            detail.bytes += (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            return detail
         }.sorted { $0.created > $1.created }
     }
 

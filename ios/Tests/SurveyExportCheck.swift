@@ -33,11 +33,27 @@ struct SurveyExportCheck {
         }
         let detail = try survey.finish(cameras: [camera, camera])
         precondition(detail.triangles == 2 && detail.pixels == 97542144)
+        func placement(_ include: Bool, _ roof: Bool, _ walls: [[Float]]) -> SurveyPlacement {
+            // Both triangles move outside the crop and above the roof after review.
+            SurveyPlacement(id: detail.id,
+                            fit: [0,0,-2,1, 0,2,0,0, 2,0,0,2, 0,0,0,1],
+                            adjustment: [1,0,0,20, 0,1,0,6, 0,0,1,0, 0,0,0,1],
+                            bounds: [0,0,14,9,5], roof: roof, textures: include,
+                            sections: [.init(low: 0, high: 1.8, walls: walls),
+                                       .init(low: 1.8, high: 5, walls: [[1,4,0,1,1]])])
+        }
+        let invalidWalls: [[Float]] = [[0,0,1,0], [0,0,2,0,1], [0,0,1,0,-1],
+                                       [0,0,1,0,.greatestFiniteMagnitude], [.infinity,0,1,0,3]]
+        for wall in invalidWalls {
+            do {
+                try placement(false, false, [wall]).validate()
+                preconditionFailure("Invalid wall accepted")
+            } catch is SurveyError {}
+        }
         func export(_ name: String, _ include: Bool, _ roof: Bool, _ splitAt: Int) throws -> URL {
-            let tx = SurveyPlacement(id: detail.id,
-                                     fit: [0,0,-2,1, 0,2,0,0, 2,0,0,2, 0,0,0,1],
-                                     adjustment: [1,0,0,0.2, 0,1,0,0, 0,0,1,0, 0,0,0,1],
-                                     bounds: [0,0,14,9,5], roof: roof, textures: include)
+            // The nearest wall starts 5 cm past the first vertex. The second
+            // segment is farther away, and the third ends too soon to qualify.
+            let tx = placement(include, roof, [[1.1,2.05,1,0,2], [1.15,2,1,0,2], [1,1,1,0,0.9]])
             return try SurveyExport.build(interior: interior(), archive: survey.directory,
                                           placement: tx, output: work.appendingPathComponent(name + ".glb"),
                                           splitAt: splitAt)
@@ -53,10 +69,19 @@ struct SurveyExportCheck {
             precondition(nodes.count == 2 && nodes[0]["name"] as? String == "Interior")
             let accessors = json["accessors"] as! [Object]
             let point = accessors[0]["min"] as! [Double]
-            precondition(abs(point[0] - 1.2) < 0.0001 && point[2] == 2)
+            let upper = accessors[0]["max"] as! [Double]
+            precondition(point == [21, 6, 2])
+            precondition(abs(upper[0] - 21.185) < 0.0001 && upper[1] == 8 && abs(upper[2] - 4.085) < 0.0001)
             let images = json["images"] as? [Object] ?? []
             precondition(images.count == (textured ? 2 : 0))
             let views = json["bufferViews"] as! [Object]
+            let start = end + 8 + (views[accessors[0]["bufferView"] as! Int]["byteOffset"] as! Int)
+            let x = data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: start, as: Float.self) }
+            precondition(abs(x - 21.185) < 0.0001)
+            if textured {
+                let roofPoint = accessors[3]["min"] as! [Double]
+                precondition(roofPoint == [21, 12, 2])
+            }
             for image in images {
                 let view = views[image["bufferView"] as! Int]
                 let start = end + 8 + (view["byteOffset"] as! Int)
@@ -71,6 +96,6 @@ struct SurveyExportCheck {
             let file = try Data(contentsOf: folder.appendingPathComponent(buffer["uri"] as! String))
             precondition(file.count == buffer["byteLength"] as! Int)
         }
-        print("Passed high-resolution archive, transform, roof visibility, opt-in textures, GLB and external glTF.")
+        print("Passed archive, fit, crop, wall clearance, adjustment, roof visibility, textures, GLB and glTF.")
     }
 }

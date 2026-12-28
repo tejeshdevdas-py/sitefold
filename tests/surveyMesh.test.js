@@ -38,6 +38,7 @@ test('detailed model backups preserve scale without allowing paths or shear', ()
     maxWidth: 8064,
     maxHeight: 6048,
     bytes: 2521203241,
+    sections: [{ low: 0, high: 5.6, walls: [[0, 0, 0, -1, 12.8]] }],
     fit: [22, 0, 0, 13, 0, 22, 0, 23, 0, 0, 22, 11, 0, 0, 0, 1],
   }
   const read = (overrides) => readExterior({ ...input, detail: { ...input.detail, ...overrides } })
@@ -48,6 +49,9 @@ test('detailed model backups preserve scale without allowing paths or shear', ()
     { views: 243.4 },
     { triangles: 0 },
     { pixels: 1 },
+    { sections: [{ low: 0, high: 5.6, walls: [[0, 0, 0, -1, Infinity]] }] },
+    { sections: [{ low: 0, high: 5.6, walls: [[0, 0, 0, 0, 12.8]] }] },
+    { sections: [{ low: 1, high: 5.6, walls: [] }] },
     { fit: [1, 1, ...identity.slice(2)] },
     { fit: [-1, ...identity.slice(1)] },
   ])

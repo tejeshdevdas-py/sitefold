@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import ImageIO
+import Metal
 import simd
 
 /// Six unchanged 1152 × 900 images from the public synthetic Rowan capture.
@@ -9,6 +10,12 @@ import simd
 @main
 struct SurveyRowan {
     static func main() async throws {
+        let metal = CommandLine.arguments.contains("--metal")
+        if metal && MTLCreateSystemDefaultDevice() == nil {
+            print("Metal unavailable. Skipped the second reconstruction.")
+            return
+        }
+        print(metal ? "Metal stereo" : "CPU reference")
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let work = root.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
@@ -46,7 +53,7 @@ struct SurveyRowan {
                   [0.16608372,-0.51349195,-0.84186829]]),
         ]
         let json = try await SurveyReconstruction.reconstruct(cameras: cameras, photos: cameras.count,
-            warnings: [], work: work, forceCPU: true, store: { _ in }) { label, _ in print(label) }
+            warnings: [], work: work, forceCPU: !metal, store: { _ in }) { label, _ in print(label) }
         struct Preview: Decodable {
             let detail: SurveyDetail
             let indices, positions, uv: Data
@@ -56,6 +63,13 @@ struct SurveyRowan {
         precondition(preview.indices.count == preview.uv.count && !preview.positions.isEmpty)
         let folder = work.appendingPathComponent("Master", isDirectory: true)
         let manifest = try SurveyArchive.read(folder)
+        // A failed alignment can be retried from the local model alone.
+        // The editor receives the same unaligned mesh, with no source path.
+        let recovered = try SurveyArchive.preview(in: folder, id: manifest.detail.id)
+        precondition(recovered == json && !recovered.contains("IMG_0001.jpg") && !recovered.contains(root.path))
+        precondition((try? SurveyArchive.preview(in: folder, id: UUID())) == nil)
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("preview.json"))
+        precondition((try? SurveyArchive.preview(in: folder, id: manifest.detail.id)) == nil)
         let bytes = try Data(contentsOf: folder.appendingPathComponent("mesh.bin"), options: .mappedIfSafe)
         var pitch = 0, crossGable = 0, dormer = 0, balcony = 0
         var distance = [Float]()

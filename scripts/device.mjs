@@ -218,6 +218,12 @@ try {
   await modal.waitFor({ state: 'detached' })
   const exportRequest = await page.evaluate(() => window.shared)
   assert.deepEqual(exportRequest.detail.fit, m)
+  assert.deepEqual(exportRequest.detail.sections, master.detail.sections)
+  const [section] = master.detail.sections
+  assert.equal(section.low, 0)
+  assert.equal(section.high, 3)
+  assert.equal(section.walls.length, 6)
+  assert.deepEqual(section.walls[0], [0, 0, 0, -1, 10])
   assert.equal(exportRequest.detail.id, master.detail.id)
   assert.equal(exportRequest.detail.textures, true)
   assert.equal(exportRequest.detail.roof, true)

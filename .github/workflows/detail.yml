@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   solver:
-    runs-on: ${{ github.run_attempt == 1 && 'macos-15' || 'macos-26-intel' }}
+    runs-on: ${{ github.run_attempt == 1 && 'macos-26-intel' || 'macos-15' }}
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
@@ -63,3 +63,4 @@ jobs:
           echo "48d0631b21e0890321a37e6ffc8c345a9ab8dbce169bb1d216ab7ecdcf8e6dae  $RUNNER_TEMP/rowan.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/rowan.zip" -d "$RUNNER_TEMP/rowan-input"
           "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/rowan-input"
+          "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/rowan-input" --metal
