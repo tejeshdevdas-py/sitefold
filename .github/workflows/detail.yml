@@ -7,6 +7,9 @@ on:
       - 'ios/Sitefold/StereoDepth.swift'
       - 'ios/Tests/Survey*'
       - 'ios/Tests/StereoDepthCheck.swift'
+      - 'src/nativeSurface.js'
+      - 'src/nativeAlignment.js'
+      - 'src/surveyMesh.js'
       - '.github/workflows/detail.yml'
   workflow_dispatch:
 permissions:
@@ -63,4 +66,23 @@ jobs:
           echo "48d0631b21e0890321a37e6ffc8c345a9ab8dbce169bb1d216ab7ecdcf8e6dae  $RUNNER_TEMP/rowan.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/rowan.zip" -d "$RUNNER_TEMP/rowan-input"
           "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/rowan-input"
-          "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/rowan-input" --metal
+          "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/rowan-input" --metal --orbit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Align the full orbit to both floors and stream the detailed GLB
+        run: |
+          npm ci
+          node ios/Tests/SurveyFit.mjs "$RUNNER_TEMP/rowan-input"
+          "$RUNNER_TEMP/rowan" "$RUNNER_TEMP/rowan-input" --export
+      - name: Keep the synthetic detail model for inspection
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rowan-native
+          retention-days: 3
+          path: |
+            ${{ runner.temp }}/rowan-input/Master/preview.json
+            ${{ runner.temp }}/rowan-input/Rowan-Preview.sfmesh
+            ${{ runner.temp }}/rowan-input/Rowan-Detail.glb

@@ -43,7 +43,7 @@ After calibration the app checks for approximately seven bytes per active source
 
 ## Verification
 
-The [native checks](../.github/workflows/detail.yml) cover projection math, distortion correction, overlapping camera groups, stereo at tile boundaries, depth fusion, texture handling and the GLB and glTF writers. The Rowan regression uses six original 1152 × 900 photos from the public synthetic [Rowan capture](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Rowan-Capture.zip) and known camera matrices. It tests stereo independently of RealityKit camera estimation. The tests exercise Metal when the host exposes a Metal device. A simulator cannot establish camera or GPU accuracy on physical hardware.
+The [native checks](../.github/workflows/detail.yml) cover projection math, distortion correction, overlapping camera groups, stereo at tile boundaries, depth fusion, texture handling and the GLB and glTF writers. The Rowan regression processes six original 1152 × 900 photos from the public synthetic [Rowan capture](https://github.com/tejeshdevdas-py/sitefold/releases/download/v0.9.0/Rowan-Capture.zip) on the CPU and the full 40-photo orbit on Metal when available. It uses known camera matrices to test stereo independently of RealityKit camera estimation. The full run sends the resulting preview through the editor’s alignment code and uses the fitted transform and measured interior to export a textured GLB. A simulator cannot establish camera or GPU accuracy on physical hardware.
 
 On a Metal host the checks also run three synthetic 8064 × 6048 images through stereo. This checks one complete 48 MP depth map with two known surface depths. It does not measure the memory or battery required to reconstruct a whole building.
 
