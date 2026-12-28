@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { chmodSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const compiler = process.env.ZIG || 'zig'
@@ -26,4 +27,5 @@ const args = [
 ]
 const result = spawnSync(compiler, args, { stdio: 'inherit' })
 if (result.error) throw result.error
+if (result.status === 0 && process.platform !== 'win32') chmodSync('src/gaussian.wasm', 0o644)
 process.exitCode = result.status ?? 1

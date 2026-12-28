@@ -273,7 +273,7 @@ final class EditorController: UIViewController, WKNavigationDelegate {
                     let event: [String: Any] = ["token": token, "walls": walls as Any? ?? NSNull()]
                     web.callAsyncJavaScript(
                         "window.dispatchEvent(new CustomEvent('sitefold-live-capture', {detail: event}))",
-                        arguments: ["event": event], in: nil, contentWorld: .page, completionHandler: nil)
+                        arguments: ["event": event], in: nil, in: .page, completionHandler: nil)
                 }
             }
             let capture = CaptureScanner(onCapture: { [weak self] scans in

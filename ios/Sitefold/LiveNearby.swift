@@ -121,7 +121,7 @@ final class LiveNearby: NSObject {
         let event = fields.merging(["type": type, "token": token]) { _, value in value }
         webView.callAsyncJavaScript(
             "window.dispatchEvent(new CustomEvent('sitefold-nearby', { detail: event }))",
-            arguments: ["event": event], in: nil, contentWorld: .page,
+            arguments: ["event": event], in: nil, in: .page,
             completionHandler: nil
         )
     }
@@ -179,13 +179,19 @@ extension LiveNearby: MCNearbyServiceAdvertiserDelegate {
 }
 
 extension LiveNearby: MCBrowserViewControllerDelegate {
-    func browserViewControllerDidFinish(_ browserViewController: MCBrowserViewController) {
-        if connectedPeer == nil { left() }
-        else { browserViewController.dismiss(animated: true) }
+    nonisolated func browserViewControllerDidFinish(_ browserViewController: MCBrowserViewController) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.browser === browserViewController else { return }
+            if self.connectedPeer == nil { self.left() }
+            else { browserViewController.dismiss(animated: true) }
+        }
     }
 
-    func browserViewControllerWasCancelled(_ browserViewController: MCBrowserViewController) {
-        left()
+    nonisolated func browserViewControllerWasCancelled(_ browserViewController: MCBrowserViewController) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.browser === browserViewController else { return }
+            self.left()
+        }
     }
 }
 
